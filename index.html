@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=64">
+<link rel="stylesheet" href="ng-prazos.css?v=1">
 </head>
 <body>
 <div class="app">
@@ -386,6 +387,7 @@
 
       <!-- ── ABA: PRAZOS ── -->
       <div id="subtab-prazos" class="subtab-panel hidden">
+<div id="lhub-prazos-switcher" hidden><button class="btn-primary" id="lhub-integrated-prazos">Controle sincronizado</button><button class="btn-secondary" id="lhub-legacy-prazos">Cadastros anteriores do Legal Hub</button></div><div id="ng-prazos-preview" hidden></div><div id="lhub-native-prazos">
         <div class="pane-toolbar" style="margin-bottom:18px">
           <label class="search-field">
             <svg class="search-ico" width="14" height="14" viewBox="0 0 14 14" fill="none">
@@ -460,7 +462,7 @@
             </div>
           </div>
         </div>
-      </div>
+      </div></div>
 
       <!-- ── ABA: TAREFAS ── -->
       <div id="subtab-tarefas" class="subtab-panel hidden">
@@ -3389,7 +3391,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/core.js?v=68"></script>
-<script src="js/auth.js?v=62"></script>
+<script src="js/auth.js?v=63"></script>
 <script src="js/mappers.js?v=62"></script>
 <script src="js/dashboard.js?v=61"></script>
 <script src="js/nav.js?v=59"></script>
@@ -3407,6 +3409,7 @@
 <script src="js/documentos.js?v=59"></script>
 <script src="js/financeiro.js?v=71"></script>
 <script src="js/realtime.js?v=61"></script>
+<script src="js/ng-prazos.js?v=1"></script>
 <script src="js/bootstrap.js?v=1"></script>
 </body>
 </html>

@@ -14,6 +14,8 @@ O motivo continua obrigatório e é enviado ao endpoint existente com versão e 
 
 Verificação isolada com o código atual de `Store`: payload gerado pelo próprio controlador aceito, motivo e ator preservados no histórico, repetição com uma única operação na fila, confirmação do Claudinho reconciliada e nenhuma distribuição ou protocolo inferido. Os testes de interface também cobrem erro de confirmação/reenvio e reabertura. A checagem completa passou com 43 arquivos JavaScript, 15 arquivos de testes e coletores.
 
+Conferência na versão publicada: aberto um prazo pendente e acionado apenas “Dar baixa” para exibir o formulário. Confirmados um único campo obrigatório (`reason`) e o botão “Confirmar baixa”. Nenhum campo foi preenchido nem formulário enviado; a aba de teste foi fechada.
+
 ## Visão inicial e filtros dos prazos
 
 Implementado em 07/12/2026 após autorização específica, em etapa posterior à revisão estrutural.

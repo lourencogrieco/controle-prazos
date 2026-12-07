@@ -140,13 +140,12 @@ async function carregarClientesPagina() {
   const { data, count, error } = await query.range(inicio, inicio + clientesLinhas - 1);
   if (error) throw error;
   const lista = (data || []).map(dbParaCliente);
-  lista.forEach(c => _stateUpsert(state.clientes, c));
-  state.clientes.sort((a, b) => a.nome.localeCompare(b.nome));
   return { lista, total: count ?? lista.length };
 }
 
 async function renderListaClientes() {
   const seq = ++_clientesListSeq;
+  const empresaId = state.empresaId;
   const el = document.getElementById('listaClientes');
   if (!el) return;
   el.innerHTML = '<p style="color:var(--mu);font-size:var(--text-sm);padding:8px 0">Carregando clientes…</p>';
@@ -156,11 +155,14 @@ async function renderListaClientes() {
   try {
     ({ lista: clientes, total } = await carregarClientesPagina());
   } catch (err) {
-    if (seq !== _clientesListSeq) return;
+    if (seq !== _clientesListSeq || empresaId !== state.empresaId) return;
     el.innerHTML = `<p style="color:var(--danger);font-size:var(--text-sm);padding:8px 0">Erro ao carregar clientes: ${escHtml(err.message)}</p>`;
     return;
   }
-  if (seq !== _clientesListSeq) return;
+  if (seq !== _clientesListSeq || empresaId !== state.empresaId) return;
+  // Descartar respostas antigas antes de atualizar também os cadastros em memória.
+  clientes.forEach(c => _stateUpsert(state.clientes, c));
+  state.clientes.sort((a, b) => a.nome.localeCompare(b.nome));
 
   const pages = Math.max(1, Math.ceil(total / clientesLinhas));
   if (clientesPagAtual > pages) {

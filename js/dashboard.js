@@ -1,9 +1,9 @@
 // Integrated deadlines are a projection only; native historical rows stay intact.
-function _dashboardPrazos() {
+function _dashboardPrazos(todos = _dashboardMostrarTodos()) {
   const ng=window.NGPrazos;
-  if(!ng?.active) return state.prazos.filter(p=>_dashboardResponsavelEhUsuario(p.responsavel));
+  if(!ng?.active) return state.prazos.filter(p=>_dashboardResponsavelEhUsuario(p.responsavel, todos));
   const d=ng.getDashboard();
-  return d.tasks.filter(t=>_dashboardVisaoEmpresa()||t.lawyer===d.user?.id).map(t=>({
+  return d.tasks.filter(t=>todos || (!!d.user?.id && t.lawyer===d.user.id)).map(t=>({
     id:t.id,integrated:true,cliente:t.client||t.cnj||t.title,pastaNr:t.cnj,
     tipoPrazo:t.title,prazoFatal:t.due,status:t.phase,responsavel:d.lawyers[t.lawyer]||'Não informado'
   }));
@@ -22,8 +22,29 @@ function _dashboardNomeNormalizado(valor) {
     .replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-function _dashboardResponsavelEhUsuario(responsaveis) {
-  if (_dashboardVisaoEmpresa()) return true;
+let _dashboardFiltroSessao = null;
+function _dashboardPrepararFiltro() {
+  const select = document.getElementById('dashboardEscopo');
+  if (!select) return;
+  const sessao = JSON.stringify([state.empresaId, state.user?.id || state.meuPerfil?.id,
+    _dashboardNomeNormalizado(state.meuPerfil?.nome)]);
+  if (sessao !== _dashboardFiltroSessao) {
+    select.value = 'meu';
+    _dashboardFiltroSessao = sessao;
+  }
+}
+
+function _dashboardMostrarTodos() {
+  _dashboardPrepararFiltro();
+  return document.getElementById('dashboardEscopo')?.value === 'todos';
+}
+
+function _dashboardHoje() {
+  return new Intl.DateTimeFormat('en-CA', {timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+}
+
+function _dashboardResponsavelEhUsuario(responsaveis, todos = _dashboardMostrarTodos()) {
+  if (todos) return true;
   const meuNome = _dashboardNomeNormalizado(state.meuPerfil?.nome);
   if (!meuNome) return false;
   return String(responsaveis || '').split(/[;,]/)
@@ -34,18 +55,18 @@ function _dashboardResponsavelEhUsuario(responsaveis) {
 
 function _dashboardEventoDoUsuario(evento) {
   if (_dashboardVisaoEmpresa()) return true;
-  return _dashboardResponsavelEhUsuario(evento?.responsavel)
-    || _dashboardResponsavelEhUsuario(evento?.participantes);
+  return _dashboardResponsavelEhUsuario(evento?.responsavel, false)
+    || _dashboardResponsavelEhUsuario(evento?.participantes, false);
 }
 
 function _dashboardIntimacaoDoUsuario(intimacao) {
   if (_dashboardVisaoEmpresa()) return true;
   const pasta = state.pastas.find(p => p.id === intimacao?.pastaId);
-  return !!pasta && _dashboardResponsavelEhUsuario(pasta.advogado);
+  return !!pasta && _dashboardResponsavelEhUsuario(pasta.advogado, false);
 }
 
 function renderNavBadges() {
-  const urgentes = _dashboardPrazos().filter(p => {
+  const urgentes = _dashboardPrazos(_dashboardVisaoEmpresa()).filter(p => {
     if (p.status === 'Concluído') return false;
     return daysUntil(p.prazoFatal) <= 3;
   }).length;
@@ -95,6 +116,9 @@ function navegarParaTarefa(tarefaId) {
     if (filtroStatus) filtroStatus.value = '';
     if (filtroTipo) filtroTipo.value = '';
     if (busca) busca.value = '';
+    if (typeof atualizarFiltroResponsaveisTarefas === 'function') atualizarFiltroResponsaveisTarefas();
+    const responsavel = document.getElementById('filtroTarefasResponsavel');
+    if (responsavel) responsavel.value = _dashboardMostrarTodos() ? '' : 'meu';
     if (typeof renderTarefasAba === 'function') renderTarefasAba();
     setTimeout(() => {
       const card = document.querySelector(`.tarefa-card[data-id="${CSS.escape(tarefaId)}"]`);
@@ -105,6 +129,24 @@ function navegarParaTarefa(tarefaId) {
       }
     }, 200);
   }, 100);
+}
+
+function navegarParaPrazosDeHoje() {
+  navegarPara('atividades');
+  document.querySelector('.subtab[data-subtab="prazos"]')?.click();
+  window.NGPrazos?.showToday?.(_dashboardMostrarTodos());
+}
+
+function navegarParaTarefasDoPainel() {
+  navegarPara('atividades');
+  document.querySelector('.subtab[data-subtab="tarefas"]')?.click();
+  if (typeof atualizarFiltroResponsaveisTarefas === 'function') atualizarFiltroResponsaveisTarefas();
+  const responsavel = document.getElementById('filtroTarefasResponsavel');
+  if (responsavel) responsavel.value = _dashboardMostrarTodos() ? '' : 'meu';
+  for (const id of ['buscaTarefas','filtroTarefasTipo','filtroTarefasStatus']) {
+    const el = document.getElementById(id); if (el) el.value = '';
+  }
+  if (typeof renderTarefasAba === 'function') renderTarefasAba();
 }
 
 function navegarParaEvento(eventoId) {
@@ -162,15 +204,18 @@ function abrirRisco(tipo) {
 // DASHBOARD
 // ──────────────────────────────────────────────────────────────────────
 function renderDashboard() {
+  _dashboardPrepararFiltro();
+  const hojePainel = _dashboardHoje();
+  const dataEl = document.getElementById('dashboardData');
+  if (dataEl) dataEl.textContent = `Hoje · ${hojePainel.split('-').reverse().join('/')}`;
   const tarefasPainel = state.tarefas.filter(t => _dashboardResponsavelEhUsuario(t.responsavel));
   const prazosPainel = _dashboardPrazos();
   const eventosPainel = agendaEventos.filter(_dashboardEventoDoUsuario);
 
-  const tarefasPendentes = tarefasPainel.filter(t => t.status === 'Pendente').length;
+  const tarefasPendentes = tarefasPainel.filter(t => t.status !== 'Concluída').length;
   const prazosSemana     = prazosPainel.filter(p => {
     if (p.status === 'Concluído') return false;
-    const d = daysUntil(p.prazoFatal);
-    return d >= 0 && d <= 7;
+    return p.prazoFatal === hojePainel;
   }).length;
   const prazosVencidos = prazosPainel.filter(p =>
     p.status !== 'Concluído' && daysUntil(p.prazoFatal) < 0
@@ -190,7 +235,7 @@ function renderDashboard() {
   // ── Alertas de prazos urgentes ─────────────────────────────────────
   const alertas = prazosPainel.filter(p => {
     if (p.status === 'Concluído') return false;
-    return daysUntil(p.prazoFatal) <= 3;
+    return p.prazoFatal === hojePainel;
   }).sort((a, b) => (a.prazoFatal || '').localeCompare(b.prazoFatal || ''));
 
   const alertaEl = document.getElementById('dashAlertasPrazos');
@@ -198,11 +243,11 @@ function renderDashboard() {
     if (alertas.length > 0) {
       alertaEl.innerHTML = `<div class="dash-alerta-strip">
         <span class="dash-alerta-icon">⚠</span>
-        <span class="dash-alerta-msg"><strong>${alertas.length} prazo${alertas.length > 1 ? 's' : ''}</strong> vence${alertas.length > 1 ? 'm' : ''} nos próximos 3 dias:</span>
+        <span class="dash-alerta-msg"><strong>${alertas.length} prazo${alertas.length > 1 ? 's' : ''}</strong> para hoje:</span>
         <span class="dash-alerta-list">${alertas.slice(0, 4).map(p => {
           const d = daysUntil(p.prazoFatal);
           const label = d < 0 ? 'Vencido' : d === 0 ? 'Hoje' : `${d}d`;
-          return `<span class="dash-alerta-item" onclick="document.querySelector('[data-view=atividades]').click();document.querySelector('[data-subtab=prazos]').click()" title="${escAttr(p.tipoPrazo || '')}">${escHtml(p.cliente || p.pastaNr || '—')} (${escHtml(label)})</span>`;
+          return `<span class="dash-alerta-item" onclick="navegarParaPrazo('${escAttr(p.id)}')" title="${escAttr(p.tipoPrazo || '')}">${escHtml(p.cliente || p.pastaNr || '—')} (${escHtml(label)})</span>`;
         }).join('')}${alertas.length > 4 ? `<span class="dash-alerta-item" style="color:var(--mu)">+${alertas.length - 4} mais</span>` : ''}</span>
       </div>`;
       alertaEl.classList.remove('hidden');
@@ -214,7 +259,7 @@ function renderDashboard() {
 
   // ── Próximos prazos ────────────────────────────────────────────────
   const proximos = prazosPainel
-    .filter(p => p.status !== 'Concluído' && daysUntil(p.prazoFatal) >= 0)
+    .filter(p => p.status !== 'Concluído' && p.prazoFatal === hojePainel)
     .sort((a, b) => (a.prazoFatal || '').localeCompare(b.prazoFatal || ''))
     .slice(0, 6);
 
@@ -233,7 +278,7 @@ function renderDashboard() {
             <span class="dash-item-days" style="color:${cor}">${escHtml(label)}</span>
           </div>`;
         }).join('')
-      : '<div class="dash-empty">Nenhum prazo próximo.</div>';
+      : '<div class="dash-empty">Nenhum prazo pendente para hoje neste filtro.</div>';
   }
 
   // ── Tarefas pendentes ──────────────────────────────────────────────
@@ -312,7 +357,7 @@ function renderDashboardRiscos() {
     .filter(i => (i.status || 'pendente') === 'pendente')
     .sort((a, b) => (b.dataPublicacao || '').localeCompare(a.dataPublicacao || ''));
   const tarefasSemResp = state.tarefas
-    .filter(t => _dashboardVisaoEmpresa() && t.status !== 'Concluída' && !(t.responsavel || '').trim());
+    .filter(t => _dashboardMostrarTodos() && _dashboardVisaoEmpresa() && t.status !== 'Concluída' && !(t.responsavel || '').trim());
   const cobrancasVencidas = state.cobrancas
     .filter(c => _dashboardVisaoEmpresa() && c.status !== 'pago' && c.vencimento && c.vencimento < hoje)
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
@@ -390,7 +435,7 @@ function renderDashProdutividade() {
     return stats.get(nome);
   };
 
-  for (const p of _dashboardPrazos()) {
+  for (const p of _dashboardPrazos(true)) {
     const resps = (p.responsavel || '').split(';').map(n => n.trim()).filter(Boolean);
     for (const nome of resps) {
       const s = _s(nome);
@@ -462,3 +507,5 @@ function renderDashProdutividade() {
       <tbody>${rows}</tbody>
     </table>`;
 }
+
+document.getElementById('dashboardEscopo')?.addEventListener('change', renderDashboard);

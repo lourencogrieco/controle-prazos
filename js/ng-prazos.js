@@ -4,7 +4,8 @@
     dashboardData = null,
     dashboardError = '',
     dashboardUpdatedAt = '',
-    openTask = null;
+    openTask = null,
+    showToday = null;
   const root = document.getElementById('ng-prazos-preview'),
     legacy = document.getElementById('lhub-native-prazos'),
     switcher = document.getElementById('lhub-prazos-switcher');
@@ -27,6 +28,13 @@
       openTask?.(id);
       return true;
     },
+    showToday(todos = false) {
+      if (!this.active || !showToday) return false;
+      legacy.hidden = true;
+      root.hidden = false;
+      showToday(todos);
+      return true;
+    },
     mount(office) {
       this.unmount();
       if (office !== OFFICE) return;
@@ -45,6 +53,7 @@
       dashboardError = '';
       dashboardUpdatedAt = '';
       openTask = null;
+      showToday = null;
       root.hidden = true;
       legacy.hidden = false;
       switcher.hidden = true;
@@ -680,6 +689,17 @@
       render();
     });
 
+    showToday = (todos) => {
+      view = 'prazos';
+      selected = null;
+      page = 0;
+      editing = false;
+      reviewOnly = false;
+      $('#ngp-week').value = 'hoje';
+      $('#ngp-lawyer').value = todos ? '' : 'meu';
+      $('#ngp-search').value = '';
+      render();
+    };
     openTask = (id) => {
       view = 'prazos';
       selected = id;

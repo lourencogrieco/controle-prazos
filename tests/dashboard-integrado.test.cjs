@@ -1,12 +1,20 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const elements=new Map();const el=id=>{if(!elements.has(id))elements.set(id,{textContent:'',innerHTML:'',hidden:false,style:{},classList:{add(){},remove(){}}});return elements.get(id)};
+const elements=new Map();const el=id=>{if(!elements.has(id))elements.set(id,{textContent:'',innerHTML:'',hidden:false,value:'',addEventListener(){},style:{},classList:{add(){},remove(){}}});return elements.get(id)};
+class Clock extends Date {constructor(...args){super(...(args.length?args:['2026-12-07T15:00:00Z']));}}
 let data={loaded:true,error:'',updatedAt:'2026-12-07T14:00:00Z',user:{id:'lourenco'},lawyers:{lourenco:'Lourenço',lucca:'Lucca',jeronimo:'Jerônimo'},tasks:[
  {id:'a',title:'Manifestação',due:'2026-12-07',phase:'Pendente',lawyer:'lourenco'},
  {id:'b',title:'Recurso vencido',due:'2026-12-04',phase:'Pendente',lawyer:'lucca'},
  {id:'c',title:'Concluído',due:'2026-12-09',phase:'Concluído',lawyer:'jeronimo'}]};
-const state={meuPerfil:{perfil:'socio_fundador',nome:'Lourenço'},prazos:[{id:'legacy',status:'Pendente',prazoFatal:'2026-12-07'}],tarefas:[],pastas:[],intimacoes:[],cobrancas:[]};
-const ctx={state,agendaEventos:[],window:{NGPrazos:{active:true,getDashboard:()=>data}},document:{getElementById:el},daysUntil:d=>Math.round((Date.parse(d)-Date.parse('2026-12-07'))/86400000),escHtml:String,escAttr:String,formatDate:String,initials:()=>'',Date,console};vm.createContext(ctx);vm.runInContext(fs.readFileSync('js/dashboard.js','utf8'),ctx);
-ctx.renderDashboard();assert.equal(el('dashPrazosSemana').textContent,1);assert.equal(el('dashPrazosVencidos').textContent,1);assert.match(el('dashProximosPrazos').innerHTML,/Manifestação/);assert.doesNotMatch(el('dashProximosPrazos').innerHTML,/legacy|Concluído/);
+const state={meuPerfil:{perfil:'socio_fundador',nome:'Lourenço'},prazos:[{id:'legacy',status:'Pendente',prazoFatal:'2026-12-07',responsavel:'Lucca Blois'}],tarefas:[],pastas:[],intimacoes:[],cobrancas:[]};
+const ctx={state,agendaEventos:[],window:{NGPrazos:{active:true,getDashboard:()=>data}},document:{getElementById:el},daysUntil:d=>Math.round((Date.parse(d)-Date.parse('2026-12-07'))/86400000),escHtml:String,escAttr:String,formatDate:String,initials:()=>'',Date:Clock,Intl,console};vm.createContext(ctx);vm.runInContext(fs.readFileSync('js/dashboard.js','utf8'),ctx);
+ctx.renderDashboard();assert.equal(el('dashPrazosSemana').textContent,1);assert.equal(el('dashPrazosVencidos').textContent,0);assert.match(el('dashProximosPrazos').innerHTML,/Manifestação/);assert.doesNotMatch(el('dashProximosPrazos').innerHTML,/legacy|Concluído/);
+// All-team scope changes ownership only, never the date or stored rows.
+const before=JSON.stringify(data);el('dashboardEscopo').value='todos';ctx.renderDashboard();
+assert.equal(el('dashPrazosVencidos').textContent,1);assert.equal(el('dashPrazosSemana').textContent,1);
+assert.equal(JSON.stringify(data),before);
+state.tarefas=[{responsavel:'Lourenço',status:'Em andamento',titulo:'Em execução'},{responsavel:'Lucca Blois',status:'Pendente',titulo:'Outra tarefa'}];
+el('dashboardEscopo').value='meu';ctx.renderDashboard();assert.equal(el('dashTarefasPendentes').textContent,1);
+el('dashboardEscopo').value='todos';ctx.renderDashboard();assert.equal(el('dashTarefasPendentes').textContent,2);
 // A local completion must immediately affect homepage counts and productivity.
 data.tasks[0].phase='Concluído';ctx.renderDashboard();assert.equal(el('dashPrazosSemana').textContent,0);assert.match(el('dashProdTable').innerHTML,/Lourenço/);
 // Partner views follow the authenticated actor, not the founder's personal agenda.

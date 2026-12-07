@@ -74,3 +74,21 @@ test('busca e quantidade por página reiniciam a paginação',async()=>{
   s.set('pastaPagAtual=2');s.el('pastaLinhasPorPagina').events.change({target:{value:'50'}});
   await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(s.calls.at(-1).range,[0,49]);
 });
+
+test('resposta antiga não sobrescreve nem a tela nem a pasta em memória',async()=>{
+  const pending=[];const s=setup(()=>new Promise(resolve=>pending.push(resolve)));
+  const old=s.ctx.renderPastaList(),recent=s.ctx.renderPastaList();
+  pending[1]({data:[row('same','Nome atualizado')],count:1});await recent;
+  pending[0]({data:[row('same','Nome antigo')],count:1});await old;
+  assert.match(s.el('tabelaPastasBody').innerHTML,/Nome atualizado/);
+  assert.equal(s.state.pastas.find(p=>p.id==='same').cliente,'Nome atualizado');
+  assert.equal(s.rebuilds.length,1);
+});
+
+test('consulta iniciada em outra empresa não adiciona dados ao estado atual',async()=>{
+  let finish;const s=setup(()=>new Promise(resolve=>finish=resolve));
+  const loading=s.ctx.renderPastaList();s.state.empresaId='other-office';
+  finish({data:[row('old-office')],count:1});await loading;
+  assert.equal(s.state.pastas.length,0);assert.equal(s.rebuilds.length,0);
+  assert.doesNotMatch(s.el('tabelaPastasBody').innerHTML,/10\/2026-old-office/);
+});

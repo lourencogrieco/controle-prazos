@@ -38,13 +38,12 @@ async function carregarPastasPagina() {
   const { data, count, error } = await query.range(inicio, inicio + pastaLinhas - 1);
   if (error) throw error;
   const lista = (data || []).map(dbParaPasta);
-  lista.forEach(p => _stateUpsert(state.pastas, p));
-  _reconstruirIndicePastas();
   return { lista, total: count ?? lista.length };
 }
 
 async function renderPastaList() {
   const seq = ++_pastaListSeq;
+  const empresaId = state.empresaId;
   const body = document.getElementById('tabelaPastasBody');
   if (!body) return;
   body.innerHTML = `<tr><td colspan="7" class="tbl-empty">Carregando pastas…</td></tr>`;
@@ -54,11 +53,15 @@ async function renderPastaList() {
   try {
     ({ lista, total } = await carregarPastasPagina());
   } catch (err) {
-    if (seq !== _pastaListSeq) return;
+    if (seq !== _pastaListSeq || empresaId !== state.empresaId) return;
     body.innerHTML = `<tr><td colspan="7" class="tbl-empty">Erro ao carregar pastas: ${escHtml(err.message)}</td></tr>`;
     return;
   }
-  if (seq !== _pastaListSeq) return;
+  if (seq !== _pastaListSeq || empresaId !== state.empresaId) return;
+  // A consulta pode retornar fora de ordem. Validar antes de alterar também
+  // a memória usada para abrir a pasta, não apenas antes de renderizar a lista.
+  lista.forEach(p => _stateUpsert(state.pastas, p));
+  _reconstruirIndicePastas();
 
   const pages   = Math.max(1, Math.ceil(total / pastaLinhas));
   if (pastaPagAtual > pages) {

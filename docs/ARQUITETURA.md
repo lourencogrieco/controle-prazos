@@ -24,7 +24,8 @@ A aplicação usa **scripts clássicos**. Vários nomes globais são chamados po
 | Atividades | `js/atividades.js`, `js/tarefas.js`, `js/prazos.js` | Listas e formulários nativos/históricos |
 | Prazos integrados | `js/ng-prazos.js`, `js/ng-prazos/template.js`, `ng-prazos.css` | Controlador, estrutura visual e estilo, respectivamente |
 | API dos prazos | `api/ng-prazos.js` | Encaminhamento autenticado ao backend existente |
-| Pastas | `js/pastas.js` | Cadastro, edição, busca e paginação |
+| Cadastro e detalhe de pastas | `js/pastas.js` | Formulários, edição, vínculos e abertura do detalhe |
+| Lista de pastas | `js/pastas/lista.js` | Consulta, busca e paginação; somente a resposta corrente atualiza a memória |
 | Andamentos | `js/andamentos.js` | Instâncias, apresentação, movimentos manuais e detalhes |
 | Grau do ato | `js/grau-processual.js` | Classificador compartilhado de intimações, órgão recursal e número CNJ; não reclassifica o histórico inteiro pela comarca atual |
 | DataJud na pasta | `js/andamentos/datajud.js` | Consulta, gravação, recarga e status da sincronização |
@@ -32,8 +33,15 @@ A aplicação usa **scripts clássicos**. Vários nomes globais são chamados po
 | Intimações | `js/intimacoes.js`, `api/pje-proxy.js` | Importação, vínculos e apresentação |
 | Documentos | `js/documentos.js` | Arquivos, tipos e vínculos de documentos |
 | Agenda | `js/agenda.js` | Calendário, compromissos e interação |
-| Financeiro | `js/financeiro.js` | Visão geral, cobranças, contas, despesas, séries e parcelas |
-| Configurações | `js/configuracoes.js` | Clientes, equipe, áreas, preferências e modelos |
+| Financeiro — apresentação | `js/financeiro.js` | Entrada da área, visão geral, listas e filtros |
+| Financeiro — recorrências | `js/financeiro/parcelas.js` | Calendário de parcelas, séries e conciliação existente |
+| Financeiro — cadastros | `js/financeiro/cobrancas.js`, `js/financeiro/contas.js` | Formulários e operações existentes por área |
+| Financeiro — despesas/baixas | `js/financeiro/despesas-baixas.js` | Despesas, reembolsos e baixa financeira; não é a baixa dos prazos |
+| Financeiro — saídas | `js/financeiro/relatorios.js` | Recibos e exportações existentes |
+| Configurações gerais | `js/configuracoes.js` | Tela geral, equipe/perfis e auditoria |
+| Cadastros de configuração | `js/configuracoes/cadastros.js`, `js/configuracoes/clientes.js` | Áreas, tipos de pasta e clientes, respectivamente |
+| Aparência | `js/configuracoes/tema.js` | Tema e preferências de apresentação por empresa |
+| Modelos de documentos | `js/configuracoes/modelos.js` | Cadastro, variáveis e preenchimento; conteúdo dos modelos preservado |
 | Prospecção nativa | `js/prospeccao.js` | Pipeline da aplicação; não é o CRM externo da Andreia |
 | Relatórios | `js/relatorio.js` | Filtros e exportações |
 
@@ -58,4 +66,6 @@ Os arquivos `js/prazos.js` e `js/ng-prazos.js` não são duas cópias intercambi
 
 `api/pje-cron.js`, `api/notificar-prazos-cron.js` e `supabase/functions/` atendem às rotinas existentes; os horários estão em `vercel.json`. `esaj-server/` contém um servidor separado, ligado ao fluxo legado de consulta. Esses componentes não foram migrados nem reorganizados nesta rodada.
 
-A renderização financeira atual chama a conciliação de parcelas existentes. Uma futura separação de `financeiro.js` precisa distinguir cálculo, apresentação e essa operação de dados, com fixtures próprias; não considerar a chamada de `renderFinanceiro()` como um teste isolado de leitura.
+A renderização financeira continua chamando a conciliação de parcelas existentes, agora localizada em `js/financeiro/parcelas.js`. Essa chamada foi preservada; não considerar `renderFinanceiro()` um teste isolado de leitura em produção. Os testes financeiros usam banco indisponível/fixtures e não conciliam o financeiro real.
+
+As alterações de experiência dos prazos solicitadas durante esta revisão estão em `AJUSTES-POS-REVISAO.md`; não foram implementadas na separação do código.

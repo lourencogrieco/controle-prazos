@@ -16,6 +16,8 @@ node --test tests/andamentos-sync.test.cjs tests/primeira-instancia.test.cjs
 node --test tests/agenda-review.test.cjs tests/dashboard-integrado.test.cjs
 node --test tests/module-contracts.test.cjs
 node --test tests/datajud.test.mjs
+node --test tests/pastas-lista.test.cjs tests/configuracoes.test.cjs
+node --test tests/financeiro-modulos.test.cjs
 python3 -m unittest discover -s ops/datajud -p 'test_*.py'
 ```
 
@@ -31,7 +33,10 @@ python3 -m unittest discover -s ops/datajud -p 'test_*.py'
 | Movimentos aparecem na instância errada | Renderização e classificação em `js/andamentos.js`, origem do número/grau e dados confirmados no sistema |
 | DataJud retorna 429, timeout ou resposta parcial | `api/cnj-proxy.js`, `api/_lib/datajud.mjs`, recibos do coletor e documentação em `ops/datajud/README.md` |
 | Campo ou botão dos prazos desapareceu | Estrutura em `js/ng-prazos/template.js` e elementos usados em `js/ng-prazos.js` |
-| Problema de série, parcela ou valor financeiro | Funções correspondentes em `js/financeiro.js`; reproduzir com fixture antes de alterar dados reais |
+| Busca/paginação de pastas usa resultado antigo | `js/pastas/lista.js`; conferir sequência da consulta e empresa antes de atualizar a memória |
+| Busca de clientes usa cadastro antigo | `js/configuracoes/clientes.js`; conferir guarda assíncrona da lista |
+| Variável ou preenchimento de modelo | `js/configuracoes/modelos.js`; preservar conteúdo e modelo aprovado |
+| Problema de série, parcela ou valor financeiro | `js/financeiro/parcelas.js` e formulário correspondente; reproduzir com fixture antes de alterar dados reais |
 
 ## Sequência de manutenção
 

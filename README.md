@@ -23,6 +23,9 @@ A checagem verifica sintaxe, arquivos incluídos na página, ordem dos módulos,
 - `index.html`: estrutura das telas, modais e sequência dos scripts.
 - `style.css` e `ng-prazos.css`: apresentação.
 - `js/`: módulos do navegador por área; a inicialização fica por último em `js/bootstrap.js`.
+- `js/pastas/lista.js`: busca e paginação; cadastro e detalhe permanecem em `js/pastas.js`.
+- `js/configuracoes/`: cadastros, clientes, tema e modelos; equipe/perfis e auditoria permanecem em `js/configuracoes.js`.
+- `js/financeiro/`: parcelas, cobranças, contas, despesas/baixas e relatórios; apresentação e filtros permanecem em `js/financeiro.js`.
 - `js/andamentos/datajud.js`: consulta, persistência e status do DataJud, separados da apresentação da pasta.
 - `js/ng-prazos/template.js`: estrutura visual do controle integrado de prazos.
 - `js/ng-prazos.js`: controlador dessa tela, com filtros, formulários, interação e acesso ao backend.
@@ -32,6 +35,8 @@ A checagem verifica sintaxe, arquivos incluídos na página, ordem dos módulos,
 - `tests/` e `scripts/`: testes e verificação local.
 
 O antigo arquivo `script.js`, citado em documentos históricos, não integra a aplicação atual. O documento `README_sistema_controle_prazos.md` e partes da auditoria em `CLAUDE.md` registram fases anteriores; o mapa acima descreve o código atual.
+
+Melhorias de experiência solicitadas para a próxima etapa: [baixa e filtros dos prazos](docs/AJUSTES-POS-REVISAO.md).
 
 ## Limites importantes
 

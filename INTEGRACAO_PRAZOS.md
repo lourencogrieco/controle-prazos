@@ -18,4 +18,8 @@ Validar leitura autenticada com a conta NG, comparação por IDs, datas e baixas
 
 Reversão do frontend: voltar ao deployment anterior; isso não apaga nem altera prazos. Reversão da conexão: desabilitar somente legalhub.enabled na configuração privada e reiniciar apenas ng-prazos. O painel antigo e seu sincronizador continuam funcionando.
 
-Desativar o painel separado depois da conferência, preservando a API e o serviço de sincronização necessários ao Legal Hub. Não parar os coletores nem os agentes. A desativação da tela antiga ainda não foi aplicada nesta etapa.
+Após a conferência autenticada em 07/12/2026, a tela separada foi desativada por `standalone_ui_enabled: false` na configuração privada da VPS. Os caminhos de tela redirecionam ao Legal Hub; a API, o sincronizador, os coletores e os agentes continuam ativos. Para reabrir temporariamente a tela, restaurar a opção para `true` e reiniciar somente o serviço de prazos.
+
+A conferência final encontrou os mesmos 331 IDs no controle e no Claudinho, sem divergência de datas ou baixas. A interface autenticada mostrou pendentes e concluídos reais. O fluxo de baixa foi validado em banco de laboratório (aguarda confirmação, sem duplicar a operação), sem dar baixa em casos reais. Testes do servidor e da conexão passaram, incluindo autenticação, escopo, redirecionamentos inesperados e preservação da API após retirada da tela antiga.
+
+Os indicadores gerais da página inicial e a lista de todas as solicitações do Legal Hub ainda se referem aos cadastros nativos anteriores. Para os prazos sincronizados, consultar **Atividades → Prazos → Controle sincronizado**; seus indicadores, intimações, baixas e produtividade usam a base integrada.

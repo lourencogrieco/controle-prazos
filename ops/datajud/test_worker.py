@@ -28,4 +28,16 @@ class Tests(unittest.TestCase):
    cfg={'state_dir':tmp,'supabase_url':'https://example.test','job_token':'test','publishable_key':'test','api_key':'test'}
    r=worker.run(cfg);self.assertTrue(r['complete']);self.assertEqual(r['inserted'],1)
    with patch.object(worker,'request',side_effect=AssertionError('repeated scan')):self.assertTrue(worker.run(cfg)['complete'])
+ def test_bulk_keeps_each_case_separate(self):
+  other='11322495920258260053';saved={};queries=[]
+  def fake(url,body,headers):
+   if url.endswith('datajud_job_pastas'):return [{'id':'one','numero':N},{'id':'two','numero':other}]
+   if url.endswith('datajud_sync_pasta'):
+    saved[body['p_pasta_id']]=body['p_payload'];return {'ok':True,'inserted':1}
+   queries.append(body)
+   return {'hits':{'total':{'value':2},'hits':[{'_source':{'numeroProcesso':n,'movimentos':[{'dataHora':'2026-12-01T13:00:00Z','codigo':i,'nome':'Movimento'}]}} for i,n in enumerate([N,other],1)]}}
+  with tempfile.TemporaryDirectory() as tmp,patch.object(worker,'request',fake),patch.object(worker.time,'sleep'):
+   r=worker.run({'state_dir':tmp,'supabase_url':'https://example.test','job_token':'test','publishable_key':'test','api_key':'test'})
+   self.assertTrue(r['complete']);self.assertEqual(len(queries),1)
+   self.assertEqual(saved['one']['movimentos'][0]['codigo'],1);self.assertEqual(saved['two']['movimentos'][0]['codigo'],2)
 if __name__=='__main__':unittest.main()

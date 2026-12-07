@@ -13,6 +13,7 @@ export function tribunalDoNumero(numero) {
 }
 export function normalizarDatajud(data, numero) {
   const {digits,index}=tribunalDoNumero(numero);
+  if(data?.timed_out || data?._shards?.failed) throw new Error('Consulta DataJud incompleta.');
   if(!data?.hits || !Array.isArray(data.hits.hits)) throw new Error('Resposta inválida do DataJud.');
   const hits=data.hits.hits.filter(h=>String(h._source?.numeroProcesso||'').replace(/\D/g,'')===digits);
   const seen=new Set(),movimentos=[];

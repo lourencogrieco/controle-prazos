@@ -1,13 +1,21 @@
 """Isolated read-only CNJ collector; saves only through office-scoped RPCs.
 No agents, email, eproc sessions, Telegram or deadline dates are mutated.
 """
-import argparse,datetime as dt,fcntl,json,os,time,urllib.request,urllib.error
+import argparse,datetime as dt,fcntl,json,os,time,urllib.request,urllib.error,subprocess
 from pathlib import Path
 from zoneinfo import ZoneInfo
 STATES=['','tjac','tjal','tjap','tjam','tjba','tjce','tjdft','tjes','tjgo','tjma','tjmt','tjms','tjmg','tjpa','tjpb','tjpr','tjpe','tjpi','tjrj','tjrn','tjrs','tjro','tjrr','tjsc','tjse','tjsp','tjto']
 class UpstreamError(Exception):
  def __init__(self,status):self.status=status;super().__init__('HTTP '+str(status))
 def request(url,body,headers):
+ if url.startswith('https://api-publica.datajud.cnj.jus.br/'):
+  # Private headers go via stdin, never process arguments or logs.
+  cfg=''.join('header = '+json.dumps(k+': '+v)+'\n' for k,v in {**headers,'Content-Type':'application/json'}.items())
+  r=subprocess.run(['curl','-4','--silent','--show-error','--proto','=https','--connect-timeout','10','--max-time','30','--config','-','--data',json.dumps(body),'--write-out','\n%{http_code}',url],input=cfg,capture_output=True,text=True)
+  if r.returncode:raise TimeoutError('Transporte DataJud indisponível')
+  raw,_,status=r.stdout.rpartition('\n')
+  if status!='200':raise UpstreamError(int(status or '502'))
+  return json.loads(raw)
  req=urllib.request.Request(url,data=json.dumps(body).encode(),headers={**headers,'Content-Type':'application/json','User-Agent':'NG-LegalHub-DataJud/1'})
  try:
   with urllib.request.urlopen(req,timeout=25) as r:return json.load(r)
@@ -27,6 +35,7 @@ def tribunal(number):
 def normalize(data,number):
  import re
  d,index=tribunal(number)
+ if data.get('timed_out') or data.get('_shards',{}).get('failed',0):raise ValueError('Consulta DataJud incompleta')
  if not isinstance(data.get('hits',{}).get('hits'),list):raise ValueError('Resposta DataJud inválida')
  hits=[h['_source'] for h in data['hits']['hits'] if ''.join(c for c in str(h.get('_source',{}).get('numeroProcesso','')) if c.isdigit())==d]
  total=data.get('hits',{}).get('total',{})
@@ -62,10 +71,24 @@ def _run(config,force=False,limit=None,check=False):
  pastas=sorted(pastas,key=lambda p:p.get('checked_at') or '')
  if limit:pastas=pastas[:limit]
  report={'date':now.date().isoformat(),'started_at':now.isoformat(),'total':len(pastas),'checked':0,'found':0,'not_found':0,'inserted':0,'errors':[],'complete':False}
- for p in pastas:
+ cached={}
+ for position,p in enumerate(pastas):
   try:
    d,index=tribunal(p['numero'])
-   data=request('https://api-publica.datajud.cnj.jus.br/'+index+'/_search',{'size':100,'query':{'match':{'numeroProcesso':d}}},{'Authorization':'APIKey '+config['api_key']})
+   if p['id'] not in cached:
+    peers=[]
+    for q in pastas[position:]:
+     try:
+      qdigits,qindex=tribunal(q['numero'])
+      if qindex==index and q['id'] not in cached:peers.append((q,qdigits))
+     except ValueError:continue
+     if len(peers)>=20:break
+    data=request('https://api-publica.datajud.cnj.jus.br/'+index+'/_search',{'size':1000,'query':{'bool':{'should':[{'match':{'numeroProcesso':digits}} for q,digits in peers],'minimum_should_match':1}}},{'Authorization':'APIKey '+config['api_key']})
+    hits=data.get('hits',{}).get('hits');total=data.get('hits',{}).get('total',{})
+    if data.get('timed_out') or data.get('_shards',{}).get('failed',0) or not isinstance(hits,list) or (isinstance(total,dict) and total.get('value',0)>1000):raise ValueError('Consulta DataJud incompleta')
+    for q,digits in peers:
+     cached[q['id']]={'hits':{'hits':[h for h in hits if ''.join(c for c in str(h.get('_source',{}).get('numeroProcesso','')) if c.isdigit())==digits]}}
+   data=cached[p['id']]
    result=normalize(data,d);result['status']='success' if result['found'] else 'not_found'
    result['message']='Fonte CNJ/DataJud. Metadados não substituem o teor da intimação.' if result['found'] else 'Processo ainda não localizado na base pública; dados anteriores preservados.'
    saved=rpc('datajud_sync_pasta',{'p_pasta_id':p['id'],'p_payload':result})
@@ -78,7 +101,7 @@ def _run(config,force=False,limit=None,check=False):
    except Exception:pass
    # Stop on rate limit/outage instead of hammering CNJ or reporting false 404s.
    if status in [401,403,429,500,502,503,504] or isinstance(e,(TimeoutError,urllib.error.URLError)):break
-  time.sleep(2)
+  time.sleep(0.2)
  report['complete']=report['checked']==len(pastas) and not report['errors'] and not limit
  report['finished_at']=dt.datetime.now(ZoneInfo('America/Sao_Paulo')).isoformat()
  tmp=report_path.with_suffix('.tmp');tmp.write_text(json.dumps(report,ensure_ascii=False,indent=2));tmp.replace(report_path)

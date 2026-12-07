@@ -286,7 +286,7 @@ function renderDashboard() {
   const PRIOR_ORD = { Urgente:0, Alta:1, Normal:2, Baixa:3 };
 
   const tarefasLista = tarefasPainel
-    .filter(t => t.status === 'Pendente')
+    .filter(t => t.status !== 'Concluída')
     .sort((a, b) => (PRIOR_ORD[a.prioridade] ?? 2) - (PRIOR_ORD[b.prioridade] ?? 2))
     .slice(0, 6);
 
@@ -305,7 +305,7 @@ function renderDashboard() {
             <span class="dash-item-meta">${escHtml(`${t.tipo || '—'}${dias}`)}</span>
           </div>`;
         }).join('')
-      : '<div class="dash-empty">Nenhuma tarefa pendente.</div>';
+      : '<div class="dash-empty">Nenhuma tarefa em aberto.</div>';
   }
 
   renderDashProdutividade();

@@ -13,8 +13,8 @@ const before=JSON.stringify(data);el('dashboardEscopo').value='todos';ctx.render
 assert.equal(el('dashPrazosVencidos').textContent,1);assert.equal(el('dashPrazosSemana').textContent,1);
 assert.equal(JSON.stringify(data),before);
 state.tarefas=[{responsavel:'Lourenço',status:'Em andamento',titulo:'Em execução'},{responsavel:'Lucca Blois',status:'Pendente',titulo:'Outra tarefa'}];
-el('dashboardEscopo').value='meu';ctx.renderDashboard();assert.equal(el('dashTarefasPendentes').textContent,1);
-el('dashboardEscopo').value='todos';ctx.renderDashboard();assert.equal(el('dashTarefasPendentes').textContent,2);
+el('dashboardEscopo').value='meu';ctx.renderDashboard();assert.equal(el('dashTarefasPendentes').textContent,1);assert.match(el('dashTarefasLista').innerHTML,/Em execução/);assert.doesNotMatch(el('dashTarefasLista').innerHTML,/Outra tarefa/);
+el('dashboardEscopo').value='todos';ctx.renderDashboard();assert.equal(el('dashTarefasPendentes').textContent,2);assert.match(el('dashTarefasLista').innerHTML,/Em execução/);assert.match(el('dashTarefasLista').innerHTML,/Outra tarefa/);
 // A local completion must immediately affect homepage counts and productivity.
 data.tasks[0].phase='Concluído';ctx.renderDashboard();assert.equal(el('dashPrazosSemana').textContent,0);assert.match(el('dashProdTable').innerHTML,/Lourenço/);
 // Partner views follow the authenticated actor, not the founder's personal agenda.

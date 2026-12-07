@@ -248,6 +248,11 @@ function renderAndamentosNasInstancias(andamentos) {
   const num1El  = document.getElementById('instanciaNumero1');
   const com1El  = document.getElementById('instanciaComarca1');
   const card1El = document.getElementById('instanciaCard1');
+  // The case registry identifies the principal action even before DataJud has
+  // supplied movements. Empty movements must not erase it or reuse another case.
+  const pastaPrincipal = state.pastas.find(p => p.id === state.currentPastaId);
+  if (num1El) num1El.textContent = pastaPrincipal?.processo || '—';
+  if (com1El) com1El.textContent = `Comarca: ${pastaPrincipal?.comarca || '—'}`;
 
   if (g1.length) {
     // Tornar colapsável como os cards recursais
@@ -282,8 +287,13 @@ function renderAndamentosNasInstancias(andamentos) {
   } else {
     body1.innerHTML = '<tr><td colspan="3" class="tbl-empty">Nenhum andamento de 1ª instância. Clique em "Sincronizar CNJ".</td></tr>';
     if (count1) count1.textContent = '';
-    if (num1El && !g1.length) num1El.textContent = '—';
-    if (com1El && !g1.length) com1El.textContent = 'Comarca: —';
+    const tableWrap = card1El?.querySelector('.andamento-table-wrap');
+    if (tableWrap) tableWrap.style.display = '';
+    const row1 = card1El?.querySelector('.instancia-row');
+    if (row1) { row1.onclick = null; row1.style.cursor = ''; }
+    if (num1El) { num1El.onclick = null; num1El.style.cursor = ''; }
+    if (com1El) { com1El.onclick = null; com1El.style.cursor = ''; }
+    card1El?.querySelector('.recursal-chevron')?.remove();
   }
 
   if (g2.length && body2Wrap) {

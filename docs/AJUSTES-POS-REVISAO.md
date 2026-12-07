@@ -19,3 +19,5 @@ Implementado em 07/12/2026 após autorização específica, em etapa posterior �
 - Não alterar as datas, responsáveis ou situações dos registros para implementar filtros.
 
 O padrão de entrada é “Hoje” + “Meus prazos”, usando a identidade retornada pela sessão autenticada do controle integrado. “Escolher dia” revela um campo de data; “Esta semana” considera segunda a domingo. Os filtros anteriores de mês, próxima semana e histórico foram preservados. Lista, contadores e paginação seguem o mesmo recorte. Atualizações automáticas preservam a seleção; o filtro “Hoje” acompanha a virada da data em São Paulo.
+
+Verificação: checagem completa de 43 arquivos JavaScript, 14 arquivos de testes e coletores aprovada. Testes isolados com identidades dos três advogados, paginação, data sem resultados, virada de dia/mês/ano e somente chamadas GET. No site publicado, conferidos os filtros iniciais, dia específico, semana, usuário específico e todos, com lista e contadores coerentes. Nenhuma baixa, edição de lançamento ou sincronização manual foi acionada. Backend, agentes e coletor do Claudinho permaneceram sem alterações.

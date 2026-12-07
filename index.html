@@ -476,6 +476,12 @@
             <input type="text" id="buscaTarefas" placeholder="Pesquisar tarefa">
           </label>
           <label class="select-field">
+            <select id="filtroTarefasResponsavel" aria-label="Filtrar tarefas por responsável">
+              <option value="meu" selected>Minhas tarefas</option>
+              <option value="">Todas as tarefas</option>
+            </select>
+          </label>
+          <label class="select-field">
             <select id="filtroTarefasTipo">
               <option value="">Todos os tipos</option>
               <option>Contato com cliente</option>
@@ -3408,7 +3414,7 @@
 <script src="js/grau-processual.js?v=1"></script>
 <script src="js/intimacoes.js?v=77"></script>
 <script src="js/prazos.js?v=66"></script>
-<script src="js/tarefas.js?v=64"></script>
+<script src="js/tarefas.js?v=65"></script>
 <script src="js/pastas/lista.js?v=1"></script>
 <script src="js/pastas.js?v=71"></script>
 <script src="js/relatorio.js?v=52"></script>

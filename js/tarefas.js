@@ -197,15 +197,60 @@ function _recolherColuna(key) {
   renderTarefasAba();
 }
 
-function renderTarefasAba() {
+function normalizarResponsavelTarefa(nome) {
+  return String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+}
+
+function responsaveisDaTarefa(tarefa) {
+  return String(tarefa.responsavel || '').split(/[;,]/).map(nome => nome.trim()).filter(Boolean);
+}
+
+let _tarefasFiltroSessao = null;
+function atualizarFiltroResponsaveisTarefas() {
+  const select = document.getElementById('filtroTarefasResponsavel');
+  if (!select) return;
+  const sessao = JSON.stringify([state.empresaId, state.user?.id || state.meuPerfil?.id,
+    normalizarResponsavelTarefa(state.meuPerfil?.nome)]);
+  const nomes = new Map();
+  for (const nome of [...(state.usuarios || []).map(u => u.nome), ...state.tarefas.flatMap(responsaveisDaTarefa)]) {
+    const chave = normalizarResponsavelTarefa(nome);
+    if (chave && !nomes.has(chave)) nomes.set(chave, String(nome).trim());
+  }
+  const anterior = sessao === _tarefasFiltroSessao ? select.value : 'meu';
+  select.innerHTML = '<option value="meu">Minhas tarefas</option><option value="">Todas as tarefas</option>' +
+    [...nomes.entries()].sort((a,b) => a[1].localeCompare(b[1], 'pt-BR')).map(([key,nome]) =>
+      `<option value="pessoa:${escAttr(key)}">${escHtml(nome)}</option>`).join('') +
+    '<option value="sem-responsavel">Sem responsável</option>';
+  select.value = anterior === '' || anterior === 'meu' || anterior === 'sem-responsavel' ||
+    (anterior.startsWith('pessoa:') && nomes.has(anterior.slice(7))) ? anterior : 'meu';
+  if (sessao !== _tarefasFiltroSessao) {
+    Object.keys(_tarefasLimite).forEach(key => { _tarefasLimite[key] = TAREFAS_POR_COLUNA; });
+  }
+  _tarefasFiltroSessao = sessao;
+}
+
+function tarefasFiltradas() {
   const busca  = (document.getElementById('buscaTarefas')?.value ?? '').toLowerCase();
   const tipo   = document.getElementById('filtroTarefasTipo')?.value ?? '';
   const status = document.getElementById('filtroTarefasStatus')?.value ?? '';
-
-  const lista = state.tarefas.filter(t => {
-    const m = !busca || t.titulo.toLowerCase().includes(busca) || t.descricao.toLowerCase().includes(busca);
-    return m && (!tipo || t.tipo === tipo) && (!status || t.status === status);
+  const filtro = document.getElementById('filtroTarefasResponsavel')?.value ?? 'meu';
+  const alvo = filtro === 'meu' ? normalizarResponsavelTarefa(state.meuPerfil?.nome)
+    : filtro.startsWith('pessoa:') ? filtro.slice(7) : '';
+  return state.tarefas.filter(t => {
+    const nomes = responsaveisDaTarefa(t).map(normalizarResponsavelTarefa);
+    const responsavel = filtro === '' || (filtro === 'sem-responsavel' ? !nomes.length : !!alvo && nomes.includes(alvo));
+    const m = !busca || String(t.titulo || '').toLowerCase().includes(busca) || String(t.descricao || '').toLowerCase().includes(busca);
+    return responsavel && m && (!tipo || t.tipo === tipo) && (!status || t.status === status);
   });
+}
+
+function renderTarefasAba() {
+  atualizarFiltroResponsaveisTarefas();
+  const busca  = document.getElementById('buscaTarefas')?.value ?? '';
+  const tipo   = document.getElementById('filtroTarefasTipo')?.value ?? '';
+  const status = document.getElementById('filtroTarefasStatus')?.value ?? '';
+  const lista = tarefasFiltradas();
 
   const pendentes  = lista.filter(t => t.status === 'Pendente');
   const andamento  = lista.filter(t => t.status === 'Em andamento');
@@ -235,13 +280,8 @@ function renderTarefasAba() {
 }
 
 function exportarTarefasCSV() {
-  const busca  = (document.getElementById('buscaTarefas')?.value ?? '').toLowerCase();
-  const tipo   = document.getElementById('filtroTarefasTipo')?.value ?? '';
-  const status = document.getElementById('filtroTarefasStatus')?.value ?? '';
-  const lista  = state.tarefas.filter(t => {
-    const m = !busca || t.titulo.toLowerCase().includes(busca) || t.descricao.toLowerCase().includes(busca);
-    return m && (!tipo || t.tipo === tipo) && (!status || t.status === status);
-  });
+  atualizarFiltroResponsaveisTarefas();
+  const lista = tarefasFiltradas();
   const hoje = new Date().toISOString().slice(0, 10);
   const pastaNr = id => state.pastas.find(p => p.id === id)?.numero || '—';
   exportarCSV(lista.map(t => ({
@@ -270,6 +310,10 @@ document.getElementById('btnExportarTarefas')?.addEventListener('click', exporta
 document.getElementById('buscaTarefas')?.addEventListener('input', renderTarefasAba);
 document.getElementById('filtroTarefasTipo')?.addEventListener('change', renderTarefasAba);
 document.getElementById('filtroTarefasStatus')?.addEventListener('change', renderTarefasAba);
+document.getElementById('filtroTarefasResponsavel')?.addEventListener('change', () => {
+  Object.keys(_tarefasLimite).forEach(key => { _tarefasLimite[key] = TAREFAS_POR_COLUNA; });
+  renderTarefasAba();
+});
 
 // ──────────────────────────────────────────────────────────────────────
 // DRAG-AND-DROP — mover tarefa entre colunas do kanban

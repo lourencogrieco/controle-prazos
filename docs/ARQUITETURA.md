@@ -70,3 +70,5 @@ Os arquivos `js/prazos.js` e `js/ng-prazos.js` não são duas cópias intercambi
 A renderização financeira continua chamando a conciliação de parcelas existentes, agora localizada em `js/financeiro/parcelas.js`. Essa chamada foi preservada; não considerar `renderFinanceiro()` um teste isolado de leitura em produção. Os testes financeiros usam banco indisponível/fixtures e não conciliam o financeiro real.
 
 As alterações de experiência dos prazos solicitadas durante esta revisão estão em `AJUSTES-POS-REVISAO.md`; não foram implementadas na separação do código.
+
+Em `js/tarefas.js`, a lista global inicia em “Minhas tarefas”, usando o nome do perfil autenticado que corresponde ao campo de responsáveis já existente. Há alternativas para todas, uma pessoa ou tarefas sem responsável. Busca, tipo, situação, contadores e CSV compartilham `tarefasFiltradas()`. Os nomes são comparados integralmente e normalizados; tarefas com mais de um responsável aparecem uma única vez para cada usuário aplicável. Mudança de sessão/empresa reinicia a seleção em próprias tarefas. Esse filtro não altera atribuições, regras de acesso, kanban da pasta nem dados.

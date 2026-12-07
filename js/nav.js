@@ -40,15 +40,7 @@ function navegarPara(view) {
 // ──────────────────────────────────────────────────────────────────────
 document.querySelectorAll('.nav-tab[data-view]').forEach(btn => {
   btn.addEventListener('click', () => {
-    const target = btn.dataset.view;
-    document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    document.querySelectorAll('.view').forEach(v => v.classList.remove('is-active'));
-    const view = document.getElementById(`view-${target}`);
-    if (view) view.classList.add('is-active');
-    if (target === 'pipeline')   { renderPipeline();   initMobileKanbanNav(); }
-    if (target === 'atividades') { renderAtividades(); initMobileKanbanNav(); }
-    if (target === 'agenda')     renderCalendario();
+    navegarPara(btn.dataset.view);
   });
 });
 

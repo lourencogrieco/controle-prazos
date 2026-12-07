@@ -214,12 +214,14 @@ async function onLogin(user) {
 
   esconderLogin();
   await carregarDados();
+  window.NGPrazos?.mount(state.empresaId);
   aplicarPermissoes();
   _iniciarRealtime();
   _iniciarIdleTimer();
 }
 
 function mostrarLogin() {
+  window.NGPrazos?.unmount();
   document.getElementById('loginOverlay').classList.remove('hidden');
   document.getElementById('btnEntrar').disabled = false;
   document.getElementById('btnEntrar').textContent = 'Entrar';

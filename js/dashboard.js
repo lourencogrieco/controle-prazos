@@ -3,9 +3,9 @@ function _dashboardPrazos(todos = _dashboardMostrarTodos()) {
   const ng=window.NGPrazos;
   if(!ng?.active) return state.prazos.filter(p=>_dashboardResponsavelEhUsuario(p.responsavel, todos));
   const d=ng.getDashboard();
-  return d.tasks.filter(t=>todos || (!!d.user?.id && t.lawyer===d.user.id)).map(t=>({
+  return d.tasks.filter(t=>todos || (!!d.user?.id && (t.responsibleIds || [t.lawyer]).includes(d.user.id))).map(t=>({
     id:t.id,integrated:true,cliente:t.client||t.cnj||t.title,pastaNr:t.cnj,
-    tipoPrazo:t.title,prazoFatal:t.due,status:t.phase,responsavel:d.lawyers[t.lawyer]||'Não informado'
+    tipoPrazo:t.title,prazoFatal:t.due,status:t.phase,responsavel:t.responsibleLabel||d.lawyers[t.lawyer]||'Não informado'
   }));
 }
 

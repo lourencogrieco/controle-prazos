@@ -29,5 +29,29 @@ function correspondeResponsavelPrazo(registro, filtro, usuarioId, publicacao=fal
   const responsavel = filtro === 'meu' ? usuarioId : filtro;
   if (!responsavel) return false;
   if (publicacao) return (registro.lawyers || []).includes(responsavel);
-  return responsavel === 'nao-informado' ? !registro.lawyer : registro.lawyer === responsavel;
+  const ids = registro.responsibleIds || [registro.lawyer].filter(Boolean);
+  return responsavel === 'nao-informado' ? !ids.length : ids.includes(responsavel);
+}
+
+// Read-only projection: native requests keep their own IDs, storage and history.
+// Never infer duplicates from a process/date alone: distinct acts may share both.
+function prazosNativosParaConsulta(prazos = [], usuarios = [], integrados = []) {
+  const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const names = new Map([
+    ['lourenco grieco neto','lourenco'], ['lucca blois','lucca'],
+    ['lucca blois rodrigues ventura','lucca'], ['jose jeronimo nogueira de lima','jeronimo']
+  ]);
+  for (const u of usuarios) {
+    const email = String(u.email || '').toLowerCase();
+    for (const id of ['lourenco','lucca','jeronimo'])
+      if (email === id + '@ngadvogados.com.br') names.set(norm(u.nome), id);
+  }
+  const linked = new Set(integrados.flatMap(t => [t.id, t.source_id, t.native_id].filter(Boolean)));
+  return prazos.filter(p => p.status !== 'Cancelado' && !linked.has(p.id) && !linked.has('native:' + p.id)).map(p => {
+    const responsibleIds = [...new Set(String(p.responsavel || '').split(/[;,]/).map(n => names.get(norm(n))).filter(Boolean))];
+    return {id:'native:' + p.id, nativeId:p.id, native:true, client:p.cliente,
+      cnj:p.processo || '', title:p.tipoPrazo || 'Prazo', text:p.descricao || '',
+      due:p.prazoFatal || '', phase:['Concluído','Concluída'].includes(p.status) ? 'Concluído' : p.status,
+      lawyer:responsibleIds[0] || '', responsibleIds, responsibleLabel:p.responsavel || 'Responsável não informado'};
+  });
 }

@@ -46,3 +46,42 @@ test('Hoje acompanha a virada do dia no fuso de São Paulo durante a sessão',as
   const s=await setup();s.midnight();await s.timers[0]();await s.settle();
   assert.match(s.el('#period-label').textContent,/08\/12\/2026/);assert.equal(s.el('#ngp-open').textContent,0);
 });
+
+test('solicitação nativa aparece uma vez para ambos os responsáveis, com observação completa e sem cópia ou envio', async()=>{
+  const s=await setup('lucca');
+  const native={id:'fixture-native',cliente:'Cliente de exemplo',tipoPrazo:'Manifestação',prazoFatal:'2026-12-15',responsavel:'José Jerônimo Nogueira de Lima; Lucca Blois',status:'Pendente',descricao:'Observação completa\n<script>não executar</script>',processo:'0000000-00.2026.8.26.0000'};
+  s.ctx.state={prazos:[native],usuarios:[]};
+  const before=JSON.stringify(s.ctx.state);
+  s.change('#ngp-week','proxima');
+  assert.equal(s.el('#ngp-open').textContent,1);
+  assert.match(s.el('#ngp-rows').innerHTML,/Cliente de exemplo/);
+  s.change('#ngp-lawyer','jeronimo');assert.equal(s.el('#ngp-open').textContent,1);
+  s.change('#ngp-lawyer','lourenco');assert.equal(s.el('#ngp-open').textContent,0);
+  s.change('#ngp-lawyer','');assert.equal(s.el('#ngp-open').textContent,1);
+  assert.equal(s.ctx.window.NGPrazos.open('native:fixture-native'),true);
+  assert.match(s.el('#ngp-detail').innerHTML,/Observação completa\n&lt;script&gt;/);
+  assert.doesNotMatch(s.el('#ngp-detail').innerHTML,/<form|<script>/);
+  assert.match(s.el('#ngp-detail').innerHTML,/data-edit-native="fixture-native"/);
+  native.descricao='Observação atualizada';s.ctx.window.NGPrazos.refreshNative();
+  assert.match(s.el('#ngp-detail').innerHTML,/Observação atualizada/);
+  native.descricao=JSON.parse(before).prazos[0].descricao;
+  assert.equal(JSON.stringify(s.ctx.state),before);
+  assert.ok(s.requests.every(r=>r.method==='GET'));
+  assert.equal(s.requests.length,1,'Não consulta histórico de outro armazenamento nem duplica o prazo');
+});
+
+test('projeção preserva atos distintos e só suprime vínculo explícito com o registro nativo',()=>{
+  const c=helpers();const p={id:'native-example',prazoFatal:'2026-12-07',status:'Pendente',responsavel:'Lucca Blois',tipoPrazo:'Revisar'};
+  assert.equal(c.prazosNativosParaConsulta([p],[],[{id:'other',due:p.prazoFatal,title:p.tipoPrazo}]).length,1);
+  assert.equal(c.prazosNativosParaConsulta([p],[],[{id:'other',source_id:'native:native-example'}]).length,0);
+  assert.equal(c.prazosNativosParaConsulta([{...p,status:'Cancelado'}]).length,0);
+});
+
+test('atalho do painel leva a hoje e ao escopo solicitado sem gravar',async()=>{
+  const s=await setup();s.change('#ngp-week','proxima');s.change('#ngp-lawyer','jeronimo');
+  assert.equal(s.ctx.window.NGPrazos.showToday(true),true);
+  assert.equal(s.el('#ngp-week').value,'hoje');assert.equal(s.el('#ngp-lawyer').value,'');
+  assert.equal(s.el('#ngp-open').textContent,2);
+  s.ctx.window.NGPrazos.showToday(false);assert.equal(s.el('#ngp-lawyer').value,'meu');assert.equal(s.el('#ngp-open').textContent,1);
+  assert.equal(s.requests.length,1);assert.equal(JSON.stringify(s.data),s.before);
+});

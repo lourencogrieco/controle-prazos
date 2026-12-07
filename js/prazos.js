@@ -447,6 +447,7 @@ async function carregarPrazosPagina() {
 }
 
 async function renderPrazosAba() {
+  window.NGPrazos?.refreshNative?.();
   const seq = ++_prazoListSeq;
   const tbody = document.getElementById('tabelaPrazosAba');
   if (!tbody) return;

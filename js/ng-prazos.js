@@ -5,7 +5,8 @@
     dashboardError = '',
     dashboardUpdatedAt = '',
     openTask = null,
-    showToday = null;
+    showToday = null,
+    refreshNative = null;
   const root = document.getElementById('ng-prazos-preview'),
     legacy = document.getElementById('lhub-native-prazos'),
     switcher = document.getElementById('lhub-prazos-switcher');
@@ -17,12 +18,12 @@
         error: dashboardError,
         updatedAt: dashboardUpdatedAt,
         user: dashboardData?.user,
-        tasks: dashboardData?.tasks || [],
+        tasks: dashboardData ? consultaTasks(dashboardData) : [],
         lawyers: dashboardData?.lawyers || {},
       };
     },
     open(id) {
-      if (!dashboardData?.tasks.some((t) => t.id === id)) return false;
+      if (!dashboardData || !consultaTasks(dashboardData).some((t) => t.id === id)) return false;
       legacy.hidden = true;
       root.hidden = false;
       openTask?.(id);
@@ -35,6 +36,7 @@
       showToday(todos);
       return true;
     },
+    refreshNative() { refreshNative?.(); },
     mount(office) {
       this.unmount();
       if (office !== OFFICE) return;
@@ -54,6 +56,7 @@
       dashboardUpdatedAt = '';
       openTask = null;
       showToday = null;
+      refreshNative = null;
       root.hidden = true;
       legacy.hidden = false;
       switcher.hidden = true;
@@ -71,6 +74,11 @@
       legacy.hidden = false;
       root.hidden = true;
     });
+
+  function consultaTasks(data) {
+    const native = typeof state !== 'undefined' ? prazosNativosParaConsulta(state.prazos, state.usuarios, data.tasks) : [];
+    return [...data.tasks, ...native];
+  }
 
   function initialize(root) {
     let disposed = false;
@@ -184,7 +192,7 @@
         .forEach((b) =>
           b.setAttribute('aria-pressed', b.dataset.view === view),
         );
-      const tasks = data.tasks.filter((r) => inPeriod(r) && matchesLaw(r) && matchesSearch(r));
+      const tasks = consultaTasks(data).filter((r) => inPeriod(r) && matchesLaw(r) && matchesSearch(r));
       $('#ngp-open').textContent = tasks.filter(
         (r) => r.phase !== 'Concluído',
       ).length;
@@ -280,7 +288,7 @@
                     (d) => d.publication_id === r.id,
                   ),
                 date = r.due || r.published || r.filed_on;
-              return `<button class="row" data-open="${r.id}" aria-pressed="${selected === r.id}" aria-label="Abrir ${esc(r.cnj || r.title || r.client)}"><div><strong class="${!pub && !dist && date < today && r.phase !== 'Concluído' ? 'risktext' : ''}">${day(date)}</strong><span class="small muted">${pub ? 'Disponibilização' : dist ? 'Distribuição' : 'Data interna'}</span></div><div><strong class="process">${esc(r.client || r.cnj || r.title)}</strong><p class="small">${esc(pub ? r.text.slice(0, 140) + '…' : dist ? r.cnj : r.title)}</p><p class="who">${esc(pub ? r.lawyers.map((x) => data.lawyers[x]).join(', ') : data.lawyers[r.lawyer] || 'Responsável não informado')}</p></div><div class="state"><span class="badge">${esc(pub ? (decision?.status === 'review' ? 'Conferir prazo' : !r.active ? 'Cancelada — conferir' : r.version > 1 ? 'Atualizada — conferir' : linked ? 'Prazo vinculado' : r.communication_count > 1 ? r.communication_count + ' comunicações · conferir' : 'A conferir') : dist ? 'Distribuída' : r.phase)}</span>${r.sync && r.sync !== 'synced' ? `<p class="small ${r.sync === 'conflict' ? 'risktext' : ''}">${esc({ pending: 'Sincronizando', uncertain: 'Conferindo resultado', conflict: 'Conflito a resolver' }[r.sync])}</p>` : ''}</div></button>`;
+              return `<button class="row" data-open="${r.id}" aria-pressed="${selected === r.id}" aria-label="Abrir ${esc(r.cnj || r.title || r.client)}"><div><strong class="${!pub && !dist && date < today && r.phase !== 'Concluído' ? 'risktext' : ''}">${day(date)}</strong><span class="small muted">${pub ? 'Disponibilização' : dist ? 'Distribuição' : 'Data interna'}</span></div><div><strong class="process">${esc(r.client || r.cnj || r.title)}</strong><p class="small">${esc(pub ? r.text.slice(0, 140) + '…' : dist ? r.cnj : r.title)}</p><p class="who">${esc(pub ? r.lawyers.map((x) => data.lawyers[x]).join(', ') : r.responsibleLabel || data.lawyers[r.lawyer] || 'Responsável não informado')}</p></div><div class="state"><span class="badge">${esc(pub ? (decision?.status === 'review' ? 'Conferir prazo' : !r.active ? 'Cancelada — conferir' : r.version > 1 ? 'Atualizada — conferir' : linked ? 'Prazo vinculado' : r.communication_count > 1 ? r.communication_count + ' comunicações · conferir' : 'A conferir') : dist ? 'Distribuída' : r.phase)}</span>${r.sync && r.sync !== 'synced' ? `<p class="small ${r.sync === 'conflict' ? 'risktext' : ''}">${esc({ pending: 'Sincronizando', uncertain: 'Conferindo resultado', conflict: 'Conflito a resolver' }[r.sync])}</p>` : ''}</div></button>`;
             })
             .join('')
         : '<p class="empty">Nenhum registro neste filtro.</p>';
@@ -305,12 +313,16 @@
           ? data.publications
           : view === 'iniciais'
             ? data.distributions
-            : data.tasks
+            : consultaTasks(data)
       ).find((x) => x.id === selected);
       area.hidden = !r;
       $('#ngp-workspace').classList.toggle('has-detail', !!r);
       if (!r) return;
       const header = `<div class="detail-top"><h2>${view === 'intimacoes' ? 'Conferir intimação' : view === 'iniciais' ? 'Distribuição' : 'Detalhes do prazo'}</h2><button data-close aria-label="Fechar detalhes">✕</button></div>`;
+      if (r.native) {
+        area.innerHTML = header + `<p class="small muted">Solicitação cadastrada no Legal Hub. O registro original e seu histórico são preservados.</p><h3>${esc(r.client || r.title)}</h3><p>${esc(r.title)} · ${day(r.due)}</p><p>${esc(r.responsibleLabel)}</p><h3>Observações</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.text || 'Sem observações.')}</p><button class="secondary" data-edit-native="${esc(r.nativeId)}">Abrir cadastro original</button>`;
+        return;
+      }
       if (view === 'intimacoes') {
         area.dataset.pubVersion = r.version;
         const decision = (data.deadline_decisions || []).find(
@@ -387,7 +399,7 @@
         JSON.stringify([r.title, r.cnj, r.client])
           .toLocaleLowerCase('pt-BR')
           .includes(q);
-      const tasks = data.tasks.filter((r) => inPeriod(r) && match(r));
+      const tasks = consultaTasks(data).filter((r) => inPeriod(r) && match(r));
       const ids = new Map(data.tasks.map((t) => [t.id, t]));
       const filings = (data.filings || []).filter(
         (f) => inPeriod(f, 'filed_on') && match(ids.get(f.task_id) || {}),
@@ -510,6 +522,8 @@
         editing = false;
         page = 0;
         render();
+      } else if (b.dataset.editNative) {
+        abrirModalNovoPrazo(b.dataset.editNative);
       } else if (b.dataset.open) {
         selected = b.dataset.open;
         editing = false;
@@ -689,6 +703,7 @@
       render();
     });
 
+    refreshNative = () => { if (!disposed && !editing) render(); };
     showToday = (todos) => {
       view = 'prazos';
       selected = null;
@@ -708,7 +723,7 @@
       $('#ngp-week').value = 'all';
       $('#ngp-lawyer').value = '';
       $('#ngp-search').value = '';
-      const r = data?.tasks.find((t) => t.id === id);
+      const r = data && consultaTasks(data).find((t) => t.id === id);
       if (r?.phase === 'Concluído') view = 'concluidos';
       render();
     };

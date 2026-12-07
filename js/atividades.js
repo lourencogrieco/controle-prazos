@@ -17,7 +17,7 @@ function atividadeCard(item) {
   const classes = ['req-card', urgent ? 'req-card--urgent' : '', done ? 'req-card--done' : ''].filter(Boolean).join(' ');
   const daysCls = diff < 0 ? 'req-days--vencido' : diff <= 3 ? 'req-days--urgente' : diff <= 10 ? 'req-days--aviso' : 'req-days--ok';
 
-  return `<article class="${classes}" draggable="true" data-id="${escAttr(item.id)}">
+  return `<article class="${classes}" draggable="true" data-id="${escAttr(item.id)}" role="button" tabindex="0" aria-label="Abrir solicitação ${escAttr(item.cliente)}" onclick="if(Date.now()-Number(this.dataset.draggedAt||0)>300)abrirModalNovoPrazo(this.dataset.id)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirModalNovoPrazo(this.dataset.id)}">
     <div class="req-row-top">
       <div class="req-tags-inline">
         <span class="tag tag--area">${escHtml(item.area || 'Prazo')}</span>
@@ -30,6 +30,7 @@ function atividadeCard(item) {
       <span class="req-client">${escHtml(item.cliente)}</span>
       ${item.processo ? `<span class="req-tipo">${escHtml(item.processo)}</span>` : ''}
     </div>
+    ${item.descricao ? `<p class="req-tipo" style="white-space:pre-wrap;overflow-wrap:anywhere">${escHtml(item.descricao.slice(0,140))}${item.descricao.length > 140 ? '…' : ''}</p>` : ''}
     <div class="req-row-foot">
       <span class="req-days ${daysCls}">${item.dataFatal ? formatDate(item.dataFatal) : '—'}</span>
       <div class="req-foot-right">
@@ -187,7 +188,7 @@ function initKanbanDrag() {
       setTimeout(() => card.classList.add('is-dragging'), 0);
       e.dataTransfer.effectAllowed = 'move';
     });
-    card.addEventListener('dragend', () => card.classList.remove('is-dragging'));
+    card.addEventListener('dragend', () => { card.classList.remove('is-dragging'); card.dataset.draggedAt = String(Date.now()); });
   });
 
   const statusMap = {

@@ -1,0 +1,105 @@
+--- a/store.py
++++ b/store.py
+@@ -37,6 +37,7 @@
+ CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS filings(id TEXT PRIMARY KEY,task_id TEXT NOT NULL UNIQUE REFERENCES tasks(id),lawyer TEXT NOT NULL,filed_on TEXT NOT NULL,evidence TEXT NOT NULL,actor TEXT NOT NULL,created TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS deadline_decisions(publication_id TEXT PRIMARY KEY REFERENCES publications(id),publication_version INTEGER NOT NULL,status TEXT NOT NULL,reason TEXT NOT NULL,plan_json TEXT NOT NULL,task_id TEXT REFERENCES tasks(id),updated TEXT NOT NULL);
++CREATE TABLE IF NOT EXISTS agenda_reviews(source_id TEXT PRIMARY KEY,cnj TEXT NOT NULL,source_json TEXT NOT NULL,fingerprint TEXT NOT NULL,candidates TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'pending',task_id TEXT,updated TEXT NOT NULL);
+ ''')
+   with self.db() as c:
+    if 'sync_target' not in {r['name'] for r in c.execute('PRAGMA table_info(tasks)')}:
+@@ -58,7 +59,10 @@
+    pubs=[dict(r) for r in c.execute('SELECT id,cnj,published,text,lawyers,version,active,updated FROM publications ORDER BY published DESC')]
+    for p in pubs:
+     p['lawyers']=json.loads(p['lawyers']);p['communication_count']=c.execute('SELECT count(*) FROM publication_keys WHERE publication_id=?',(p['id'],)).fetchone()[0]
+-   return {'tasks':tasks,'publications':pubs,'distributions':[dict(r) for r in c.execute('SELECT * FROM distributions ORDER BY filed_on DESC')], 'filings':[dict(r) for r in c.execute('SELECT * FROM filings ORDER BY filed_on DESC')], 'deadline_decisions':[dict(r) for r in c.execute('SELECT * FROM deadline_decisions')], 'lawyers':LAWYERS,'meta':dict(c.execute('SELECT key,value FROM meta'))}
++   reviews=[]
++   for rr in c.execute("SELECT * FROM agenda_reviews WHERE state='pending' ORDER BY updated,source_id"):
++    rr=dict(rr);raw=json.loads(rr.pop('source_json'));rr['title']=raw['titulo'];rr['due']=raw['data'];rr['candidates']=json.loads(rr['candidates']);reviews.append(rr)
++   return {'agenda_reviews':reviews,'tasks':tasks,'publications':pubs,'distributions':[dict(r) for r in c.execute('SELECT * FROM distributions ORDER BY filed_on DESC')], 'filings':[dict(r) for r in c.execute('SELECT * FROM filings ORDER BY filed_on DESC')], 'deadline_decisions':[dict(r) for r in c.execute('SELECT * FROM deadline_decisions')], 'lawyers':LAWYERS,'meta':dict(c.execute('SELECT key,value FROM meta'))}
+  def assign_existing(self,who,actor):
+   lawyer(who)
+   if not who:raise ValueError('Informe o responsável.')
+@@ -115,6 +119,30 @@
+      pending=c.execute("SELECT t.*,o.id as op_id FROM tasks t JOIN outbox o ON o.task_id=t.id WHERE t.source_id IS NULL AND t.title=? AND t.due=? AND o.action='create' AND o.state IN ('pending','sending','uncertain')",(title,r['data'])).fetchall()
+      if len(pending)==1:
+       existing=pending[0];c.execute("UPDATE tasks SET source_id=?,source_json=?,sync='synced' WHERE id=?",(sid,json.dumps(r,ensure_ascii=False),existing['id']));c.execute("UPDATE outbox SET state='done' WHERE id=?",(existing['op_id'],));continue
++     # A new remote row can refer to an official act already tracked locally.
++     # Do not turn a wording/date difference into a second deadline. Different
++     # acts in the same case remain distinct after explicit review.
++     fingerprint=hashlib.sha256(json.dumps(r,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
++     prior_review=c.execute('SELECT * FROM agenda_reviews WHERE source_id=?',(sid,)).fetchone()
++     if prior_review and prior_review['state']=='linked' and prior_review['fingerprint']==fingerprint:
++      continue
++     candidates=c.execute("SELECT * FROM tasks WHERE cnj=? AND publication_id IS NOT NULL",(cnj,)).fetchall() if cnj else []
++     if candidates:
++      titlekey=lambda text:norm(re.sub(r'[^\w]+',' ',text))
++      exact=[t for t in candidates if t['source_id'] is None and t['due']==r['data'] and titlekey(t['title'])==titlekey(title)]
++      if len(exact)==1:
++       existing=exact[0];c.execute('UPDATE tasks SET source_id=?,source_json=? WHERE id=?',(sid,json.dumps(r,ensure_ascii=False),existing['id']))
++       c.execute('DELETE FROM agenda_reviews WHERE source_id=?',(sid,))
++       self.audit(c,'task',existing['id'],'claudinho','link_source',None,{'source_id':sid},'Processo, providência e data coincidem; vínculo sem novo prazo nem alteração da baixa')
++       continue
++      ids=json.dumps([t['id'] for t in candidates])
++      if not prior_review or prior_review['fingerprint']!=fingerprint or prior_review['state']!='pending':
++       c.execute("INSERT INTO agenda_reviews(source_id,cnj,source_json,fingerprint,candidates,state,updated) VALUES(?,?,?,?,?,'pending',?) ON CONFLICT(source_id) DO UPDATE SET cnj=excluded.cnj,source_json=excluded.source_json,fingerprint=excluded.fingerprint,candidates=excluded.candidates,state='pending',updated=excluded.updated",(sid,cnj,json.dumps(r,ensure_ascii=False),fingerprint,ids,now()))
++       self.audit(c,'agenda',sid,'claudinho','duplicate_review',None,{'candidates':json.loads(ids)},'Possível mesmo ato já lançado pelo DJEN; segundo prazo retido para conferência')
++      for candidate in candidates:
++       blocked=c.execute("UPDATE outbox SET state='conflict',error='Possível duplicidade com Claudinho; conferir antes de criar' WHERE task_id=? AND action='create' AND state IN ('pending','sending','uncertain')",(candidate['id'],)).rowcount
++       if blocked:c.execute("UPDATE tasks SET sync='conflict' WHERE id=?",(candidate['id'],))
++      continue
+      id=uid();phase='Concluído' if norm(r['status'])=='concluido' else 'Pendente'
+      c.execute('INSERT INTO tasks(id,source_id,source_json,title,due,cnj,phase,updated) VALUES(?,?,?,?,?,?,?,?)',(id,sid,json.dumps(r,ensure_ascii=False),title,r['data'],cnj,phase,now()))
+      self.audit(c,'task',id,'claudinho','import',None,{'source_id':sid,'title':title,'due':r['data'],'phase':phase},'Registro existente importado');count+=1;continue
+@@ -141,6 +169,32 @@
+     self.audit(c,'task',old['id'],'claudinho','sync',old,dict(title=title,due=r['data'],phase=phase),'Atualização recebida do Claudinho');count+=1
+    c.execute("INSERT OR REPLACE INTO meta VALUES('agenda_last_success',?)",(now(),))
+   return count
++ def resolve_agenda_review(self,data,actor):
++  def operation(c):
++   review=c.execute('SELECT * FROM agenda_reviews WHERE source_id=?',(str(data.get('source_id','')),)).fetchone()
++   if not review or review['state']!='pending' or review['fingerprint']!=data.get('fingerprint'):raise Conflict('A comparação mudou. Atualize antes de confirmar.')
++   if data.get('confirmed') is not True or len(str(data.get('reason','')).strip())<3:raise ValueError('Confirme a comparação e informe o motivo.')
++   raw=json.loads(review['source_json']);choice=data.get('decision')
++   if choice=='same':
++    task=c.execute('SELECT * FROM tasks WHERE id=?',(str(data.get('task_id','')),)).fetchone()
++    if not task or task['id'] not in json.loads(review['candidates']) or task['cnj']!=review['cnj']:raise Conflict('Prazo candidato inválido.')
++    if task['source_id'] is None:c.execute('UPDATE tasks SET source_id=?,source_json=? WHERE id=?',(review['source_id'],review['source_json'],task['id']))
++    task_id=task['id'];state='linked'
++   elif choice=='different':
++    if c.execute('SELECT 1 FROM tasks WHERE source_id=?',(review['source_id'],)).fetchone():raise Conflict('Registro já importado.')
++    task_id=uid();state='distinct';phase='Concluído' if norm(raw['status'])=='concluido' else 'Pendente'
++    c.execute('INSERT INTO tasks(id,source_id,source_json,title,due,cnj,phase,lawyer,updated) VALUES(?,?,?,?,?,?,?,?,?)',(task_id,review['source_id'],review['source_json'],raw['titulo'],raw['data'],review['cnj'],phase,'lourenco',now()))
++   else:raise ValueError('Escolha se é o mesmo ato ou outro ato.')
++   for candidate_id in json.loads(review['candidates']):
++    blocked=c.execute("SELECT id FROM outbox WHERE task_id=? AND action='create' AND state='conflict' AND error='Possível duplicidade com Claudinho; conferir antes de criar'",(candidate_id,)).fetchone()
++    if blocked:
++     same=choice=='same' and candidate_id==task_id
++     c.execute("UPDATE outbox SET state=?,error='' WHERE id=?",('done' if same else 'pending',blocked['id']))
++     c.execute("UPDATE tasks SET sync=? WHERE id=?",('synced' if same else 'pending',candidate_id))
++   c.execute('UPDATE agenda_reviews SET state=?,task_id=?,updated=? WHERE source_id=?',(state,task_id,now(),review['source_id']))
++   self.audit(c,'task',task_id,actor,'agenda_review',None,{'source_id':review['source_id'],'decision':choice},str(data['reason'])[:1000])
++   return {'ok':True,'task_id':task_id,'decision':choice}
++  return self.request(actor,data.get('request_id'),data,operation)
+  def request(self,actor,request_id,payload,operation):
+   if not re.fullmatch(r'[a-f0-9-]{20,80}',str(request_id)):raise ValueError('Identificador de operação inválido.')
+   fp=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
+--- a/server.py
++++ b/server.py
+@@ -87,7 +87,7 @@
+       with store.db() as c:c.execute('INSERT OR REPLACE INTO meta VALUES(?,?)',('djen_report_'+who,str(data['source_checked_at'])[:80]))
+      return self.output(200,{'ok':True,'imported':count})
+     if not from_legalhub and not self.same_origin():return self.output(403,{'error':'Origem inválida.'})
+-    if from_legalhub and route not in ['/api/tasks/update','/api/tasks/create','/api/tasks/manual','/api/tasks/resolve','/api/distributions','/api/filings','/api/publications/link','/api/sync']:return self.output(404,{'error':'Não encontrado.'})
++    if from_legalhub and route not in ['/api/tasks/update','/api/tasks/create','/api/tasks/manual','/api/tasks/resolve','/api/agenda/review','/api/distributions','/api/filings','/api/publications/link','/api/sync']:return self.output(404,{'error':'Não encontrado.'})
+     if route in ['/login','/activate']:
+      ip=self.headers.get('CF-Connecting-IP',self.client_address[0])
+      with lock:
+@@ -124,6 +124,7 @@
+     data=self.read()
+     if from_legalhub and not lhub.may_write(user,data,store):return self.output(403,{'error':'Seu perfil não permite esta alteração.'})
+     if route=='/api/tasks/update':result=store.update(str(data.get('id','')),data,user['id']);sync.wake.set()
++    elif route=='/api/agenda/review':result=store.resolve_agenda_review(data,user['id'])
+     elif route=='/api/tasks/create':result=store.create_task(data,user['id']);sync.wake.set()
+     elif route=='/api/tasks/manual':result=store.manual_task(data,user['id']);sync.wake.set()
+     elif route=='/api/tasks/resolve':

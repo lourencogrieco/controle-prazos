@@ -2,7 +2,7 @@
 // Authentication/tenant/role checks happen again at the fixed upstream.
 export const config = { runtime: 'edge' };
 const READ = /^(state|originals\/[a-f0-9]{32}|history\/[a-f0-9]{32})$/;
-const WRITE = new Set(['tasks/update','tasks/create','tasks/manual','tasks/resolve','distributions','filings','publications/link','sync']);
+const WRITE = new Set(['tasks/update','tasks/create','tasks/manual','tasks/resolve','agenda/review','distributions','filings','publications/link','sync']);
 export default async function handler(req) {
   const headers = {'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
   const fail=(status,error)=>new Response(JSON.stringify({error}),{status,headers});

@@ -19,14 +19,18 @@ export default async function handler(req) {
     body=await req.text();
     if(new TextEncoder().encode(body).length>65536) return fail(413,'Conteúdo muito grande.');
   }
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),55000);
   try {
     const response=await fetch('https://prazos.ngadvogados.com.br/api/legalhub/'+path,{
       method:req.method,headers:{Authorization:authorization,'Content-Type':'application/json'},
-      body,redirect:'error',signal:AbortSignal.timeout(55000)
+      body,redirect:'error',signal:controller.signal
     });
     if(!(response.headers.get('content-type') || '').includes('application/json')) return fail(502,'O controle de prazos está indisponível. Nenhuma alteração foi presumida.');
     return new Response(await response.text(),{status:response.status,headers});
-  } catch {
+  } catch (error) {
+    // Never log request headers, token, body, or client records.
+    console.error('ng-prazos upstream failure',error?.name,error?.cause?.code || '');
     return fail(503,'Não foi possível confirmar a operação. Atualize para conferir antes de repetir.');
-  }
+  } finally { clearTimeout(timeout); }
 }

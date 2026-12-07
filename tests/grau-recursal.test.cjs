@@ -43,3 +43,45 @@ test('ato recursal vinculado não move os movimentos G1 nem escreve ou duplica r
   assert.equal(JSON.stringify(base),before);
   assert.equal(c.state.intimacoes[0].grau,null);
 });
+
+test('árvores separam origem e recurso do mesmo CNJ e permitem expandir o recurso',()=>{
+  const c = setup(), elements = new Map();
+  const el = id => {
+    if (!elements.has(id)) elements.set(id,{innerHTML:'',textContent:'',style:{},attributes:{},querySelector:()=>null,setAttribute(k,v){this.attributes[k]=v;}});
+    return elements.get(id);
+  };
+  c.document = {getElementById:el};
+  c.escAndamento = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  c._renderInstanciaSuperior = ()=>{};
+  const source = fs.readFileSync('js/andamentos.js','utf8');
+  vm.runInContext(source.slice(source.indexOf('function renderAndamentosNasInstancias('),source.indexOf('function _renderInstanciaSuperior(')),c);
+  c.state.pastas[0].comarca = 'UPJ do Colégio Recursal';
+  c.state.intimacoes = [{id:'notice',pastaId:'case',orgao:'UPJ do Colégio Recursal',processo:c.state.pastas[0].processo,dataPublicacao:'2026-02-01',tipoDocumento:'Intimação recursal'}];
+  const origin = [{id:'origin',grau:'G1',numero_processo:c.state.pastas[0].processo,nome:'Sentença de origem'}];
+  c.renderAndamentosNasInstancias(c.montarAndamentosComIntimacoesVinculadas(origin,'case'));
+  assert.match(el('andamentosBody1').innerHTML,/Sentença de origem/);
+  assert.doesNotMatch(el('andamentosBody1').innerHTML,/Intimação recursal/);
+  const tree=el('instancia2Body').innerHTML;
+  assert.match(tree,/Intimação recursal/);
+  assert.doesNotMatch(tree,/Sentença de origem/);
+  assert.match(tree,/Órgão julgador: UPJ do Colégio Recursal/);
+  assert.match(tree,/aria-controls="recursal-card-0"/);
+  assert.match(tree,/1234567-00.2026.8.26.0001/);
+  assert.doesNotMatch(el('instanciaComarca1').textContent,/Colégio Recursal/);
+  el('recursal-card-0').style.display='none';
+  c.toggleRecursalCard('recursal-card-0');
+  assert.equal(el('recursal-card-0').style.display,'');
+  assert.equal(el('recursal-card-0-toggle').attributes['aria-expanded'],'true');
+  c.toggleRecursalCard('recursal-card-0');
+  assert.equal(el('recursal-card-0').style.display,'none');
+
+  // Órgão conhecido com consulta vazia ainda identifica o recurso, sem copiar G1.
+  c.renderAndamentosNasInstancias(origin);
+  assert.match(el('instancia2Body').innerHTML,/Nenhum andamento recursal disponível/);
+  assert.doesNotMatch(el('instancia2Body').innerHTML,/Sentença de origem/);
+  // Trocar para uma pasta de origem remove os dados recursais da pasta anterior.
+  c.state.pastas[0].comarca='Comarca de exemplo';
+  c.renderAndamentosNasInstancias(origin);
+  assert.doesNotMatch(el('instancia2Body').innerHTML,/Colégio Recursal/);
+  assert.equal(el('instanciaComarca1').textContent,'Comarca: Comarca de exemplo');
+});

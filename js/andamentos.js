@@ -82,6 +82,7 @@ function toggleRecursalCard(cardId) {
   const open = wrap.style.display !== 'none';
   wrap.style.display = open ? 'none' : '';
   if (chevron) chevron.style.transform = open ? '' : 'rotate(90deg)';
+  document.getElementById(cardId + '-toggle')?.setAttribute('aria-expanded', String(!open));
 }
 
 function agruparAndamentosPorProcesso(andamentos) {
@@ -114,29 +115,9 @@ function agruparAndamentosPorProcesso(andamentos) {
 function montarAndamentosComIntimacoesVinculadas(andamentos, pastaId) {
   const base = [...(andamentos || [])];
 
-  // Mapa de numero_processo normalizado → grau dos andamentos reais (CNJ)
-  // para que intimações vinculadas herdem o grau correto e sejam agrupadas
-  // no mesmo card do processo, em vez de criar um card duplicado.
-  const grauPorProcesso = new Map();
-  base.forEach(a => {
-    if (a.numero_processo) {
-      const chave = normalizarNumeroProcesso(a.numero_processo);
-      if (chave && !grauPorProcesso.has(chave)) grauPorProcesso.set(chave, a.grau || 'G1');
-    }
-  });
-
-  // Para processos ainda não presentes no mapa (sem andamentos CNJ sincronizados),
-  // detectar a instância pelo próprio número CNJ em vez de assumir G1.
-  const pasta = (state.pastas || []).find(p => p.id === pastaId);
-  const processoPasta = normalizarNumeroProcesso(pasta?.processo);
-  if (processoPasta && !grauPorProcesso.has(processoPasta)) {
-    grauPorProcesso.set(processoPasta, detectarGrauPorProcesso(pasta?.processo));
-  }
-
   const vinculadas = (state.intimacoes || [])
     .filter(i => i.pastaId === pastaId && (i.status || 'pendente') !== 'arquivada')
     .map(i => {
-      const numNorm = normalizarNumeroProcesso(i.processo);
       // Classificar o próprio ato: o mesmo CNJ pode ter história em G1 e G2.
       // Não propagar o grau atual da pasta aos movimentos anteriores.
       const grau = grauDaIntimacao(i);
@@ -251,8 +232,11 @@ function renderAndamentosNasInstancias(andamentos) {
   // The case registry identifies the principal action even before DataJud has
   // supplied movements. Empty movements must not erase it or reuse another case.
   const pastaPrincipal = state.pastas.find(p => p.id === state.currentPastaId);
+  const orgaoAtualRecursal = grauDoOrgaoJulgador(pastaPrincipal?.comarca) === 'G2';
   if (num1El) num1El.textContent = pastaPrincipal?.processo || '—';
-  if (com1El) com1El.textContent = `Comarca: ${pastaPrincipal?.comarca || '—'}`;
+  if (com1El) com1El.textContent = orgaoAtualRecursal
+    ? 'Comarca de origem: não informada no cadastro'
+    : `Comarca: ${pastaPrincipal?.comarca || '—'}`;
 
   if (g1.length) {
     // Tornar colapsável como os cards recursais
@@ -296,8 +280,14 @@ function renderAndamentosNasInstancias(andamentos) {
     card1El?.querySelector('.recursal-chevron')?.remove();
   }
 
-  if (g2.length && body2Wrap) {
+  if ((g2.length || orgaoAtualRecursal) && body2Wrap) {
     const gruposRecursais = agruparAndamentosPorProcesso(g2);
+    // A pasta pode identificar o órgão atual antes de haver atos recursais
+    // disponíveis. Mostrar a árvore sem inventar nem copiar movimentos G1.
+    if (orgaoAtualRecursal && !gruposRecursais.some(g =>
+      normalizarNumeroProcesso(g.numero) === normalizarNumeroProcesso(pastaPrincipal?.processo))) {
+      gruposRecursais.push({numero:pastaPrincipal?.processo || '',andamentos:[]});
+    }
     body2Wrap.innerHTML = gruposRecursais.map((grupo, index) => {
       // Extrair classe do primeiro andamento que tenha (ex: "AGRAVO DE INSTRUMENTO")
       const classeRaw = grupo.andamentos.find(a => a._intimacao?.nomeClasse)
@@ -309,17 +299,21 @@ function renderAndamentosNasInstancias(andamentos) {
         ? `<span style="font-size:.72rem;color:var(--mu);margin-left:8px">${escAndamento(classeRaw)}</span>`
         : '';
       const cardId = `recursal-card-${index}`;
+      const orgao = grupo.andamentos.find(a => a._intimacao?.orgao)?._intimacao.orgao
+        || (orgaoAtualRecursal && normalizarNumeroProcesso(grupo.numero) === normalizarNumeroProcesso(pastaPrincipal?.processo)
+          ? pastaPrincipal.comarca : '');
       return `
       <div class="instancia-card instancia-card--recursal">
         <div class="instancia-content">
-          <div class="instancia-row instancia-row--recursal" style="cursor:pointer" onclick="toggleRecursalCard('${cardId}')">
+          <button type="button" id="${cardId}-toggle" class="instancia-row instancia-row--recursal" style="cursor:pointer;background:transparent;border:0;color:inherit;padding:0;width:100%;text-align:left" aria-expanded="false" aria-controls="${cardId}" onclick="toggleRecursalCard('${cardId}')">
             <span class="instancia-name" style="display:flex;align-items:center;gap:6px">
               <span class="recursal-chevron" id="${cardId}-chevron" style="transition:transform .2s;display:inline-block">▸</span>
               Processo recursal${gruposRecursais.length > 1 ? ` ${index + 1}` : ''}
               ${classeHtml}
             </span>
-          </div>
+          </button>
           <p class="instancia-num" style="cursor:pointer" onclick="toggleRecursalCard('${cardId}')">${escAndamento(grupo.numero || '—')}</p>
+          ${orgao ? `<p class="instancia-comarca">Órgão julgador: ${escAndamento(orgao)}</p>` : ''}
           <div class="andamento-table-wrap" id="${cardId}" style="display:none">
             <table class="andamento-table">
               <thead>
@@ -330,7 +324,7 @@ function renderAndamentosNasInstancias(andamentos) {
                 </tr>
               </thead>
               <tbody>
-                ${grupo.andamentos.map(rowHtmlCompacto).join('')}
+                ${grupo.andamentos.length ? grupo.andamentos.map(rowHtmlCompacto).join('') : '<tr><td colspan="3" class="tbl-empty">Nenhum andamento recursal disponível nesta consulta. Histórico de origem preservado em 1ª instância.</td></tr>'}
               </tbody>
             </table>
             <p class="tbl-count">${grupo.andamentos.length} movimentação(ões) recursal(is)</p>

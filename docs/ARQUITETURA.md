@@ -26,6 +26,7 @@ A aplicação usa **scripts clássicos**. Vários nomes globais são chamados po
 | API dos prazos | `api/ng-prazos.js` | Encaminhamento autenticado ao backend existente |
 | Pastas | `js/pastas.js` | Cadastro, edição, busca e paginação |
 | Andamentos | `js/andamentos.js` | Instâncias, apresentação, movimentos manuais e detalhes |
+| Grau do ato | `js/grau-processual.js` | Classificador compartilhado de intimações, órgão recursal e número CNJ; não reclassifica o histórico inteiro pela comarca atual |
 | DataJud na pasta | `js/andamentos/datajud.js` | Consulta, gravação, recarga e status da sincronização |
 | DataJud no servidor | `api/cnj-proxy.js`, `api/_lib/datajud.mjs` | Autenticação do endpoint, consulta e normalização |
 | Intimações | `js/intimacoes.js`, `api/pje-proxy.js` | Importação, vínculos e apresentação |

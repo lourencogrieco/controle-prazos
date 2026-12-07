@@ -6,20 +6,31 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 STATES=['','tjac','tjal','tjap','tjam','tjba','tjce','tjdft','tjes','tjgo','tjma','tjmt','tjms','tjmg','tjpa','tjpb','tjpr','tjpe','tjpi','tjrj','tjrn','tjrs','tjro','tjrr','tjsc','tjse','tjsp','tjto']
 class UpstreamError(Exception):
- def __init__(self,status):self.status=status;super().__init__('HTTP '+str(status))
+ def __init__(self,status,kind=None):self.status=status;self.kind=kind;super().__init__('HTTP '+str(status))
 def request(url,body,headers):
  if url.startswith('https://api-publica.datajud.cnj.jus.br/'):
   # Private headers go via stdin, never process arguments or logs.
   cfg=''.join('header = '+json.dumps(k+': '+v)+'\n' for k,v in {**headers,'Content-Type':'application/json'}.items())
-  r=subprocess.run(['curl','-4','--silent','--show-error','--proto','=https','--connect-timeout','10','--max-time','30','--config','-','--data',json.dumps(body),'--write-out','\n%{http_code}',url],input=cfg,capture_output=True,text=True)
-  if r.returncode:raise TimeoutError('Transporte DataJud indisponível')
+  r=subprocess.run(['curl','-4','--silent','--show-error','--proto','=https','--connect-timeout','10','--max-time','60','--config','-','--data',json.dumps(body),'--write-out','\n%{http_code}',url],input=cfg,capture_output=True,text=True)
   raw,_,status=r.stdout.rpartition('\n')
-  if status!='200':raise UpstreamError(int(status or '502'))
+  if status.isdigit() and status not in ('000','200'):
+   try:detail=json.loads(raw)
+   except ValueError:detail={}
+   raise UpstreamError(int(status), 'overloaded' if upstream_overloaded(detail) else None)
+  if r.returncode:raise TimeoutError('Transporte DataJud indisponível')
   return json.loads(raw)
  req=urllib.request.Request(url,data=json.dumps(body).encode(),headers={**headers,'Content-Type':'application/json','User-Agent':'NG-LegalHub-DataJud/1'})
  try:
   with urllib.request.urlopen(req,timeout=25) as r:return json.load(r)
  except urllib.error.HTTPError as e:raise UpstreamError(e.code) from None
+
+def upstream_overloaded(data):
+ if isinstance(data,dict):return data.get('type')=='es_rejected_execution_exception' or any(upstream_overloaded(v) for v in data.values())
+ if isinstance(data,list):return any(upstream_overloaded(v) for v in data)
+ return False
+
+def query_body(numbers,size=1000):
+ return {'size':size,'track_total_hits':True,'_source':['numeroProcesso','grau','movimentos','tribunal'],'query':{'bool':{'filter':[{'terms':{'numeroProcesso':numbers}}]}}}
 
 def tribunal(number):
  d=''.join(c for c in str(number) if c.isdigit())
@@ -32,10 +43,11 @@ def tribunal(number):
  if not t:raise ValueError('Tribunal não suportado')
  return d,'api_publica_'+t
 
-def normalize(data,number):
+def normalize(data,number,allow_partial=False):
  import re
  d,index=tribunal(number)
- if data.get('timed_out') or data.get('_shards',{}).get('failed',0):raise ValueError('Consulta DataJud incompleta')
+ complete=not(data.get('timed_out') or data.get('_shards',{}).get('failed',0))
+ if not complete and not allow_partial:raise ValueError('Consulta DataJud incompleta')
  if not isinstance(data.get('hits',{}).get('hits'),list):raise ValueError('Resposta DataJud inválida')
  hits=[h['_source'] for h in data['hits']['hits'] if ''.join(c for c in str(h.get('_source',{}).get('numeroProcesso','')) if c.isdigit())==d]
  total=data.get('hits',{}).get('total',{})
@@ -56,7 +68,7 @@ def normalize(data,number):
    if key in seen:continue
    seen.add(key);comp='; '.join(str(c.get('descricao') or c.get('nome') or '') for c in m.get('complementosTabelados',[]) if c.get('descricao') or c.get('nome'))
    movements.append(dict(dataHora=stamp,codigo=code,nome=name,grau=grau,complemento=comp or None,isIntimacao=bool(re.search(r'intima[çc]|publica[çc][aã]o.*di[aá]rio',name,re.I))))
- return dict(movimentos=movements,tribunal=index,numeroFormatado=d,found=bool(hits),fonte='CNJ/DataJud')
+ return dict(movimentos=movements,tribunal=index,numeroFormatado=d,found=bool(hits),complete=complete,fonte='CNJ/DataJud')
 
 def _run(config,force=False,limit=None,check=False):
  root=Path(config['state_dir']);root.mkdir(parents=True,exist_ok=True)
@@ -70,12 +82,13 @@ def _run(config,force=False,limit=None,check=False):
   print(json.dumps({'ok':True,'mode':'check','pastas':len(pastas),'writes':0}));return {}
  pastas=sorted(pastas,key=lambda p:p.get('checked_at') or '')
  if limit:pastas=pastas[:limit]
- report={'date':now.date().isoformat(),'started_at':now.isoformat(),'total':len(pastas),'checked':0,'found':0,'not_found':0,'inserted':0,'errors':[],'complete':False}
- cached={}
+ report={'date':now.date().isoformat(),'started_at':now.isoformat(),'total':len(pastas),'checked':0,'found':0,'not_found':0,'inserted':0,'partial':0,'errors':[],'complete':False}
+ cached={};partial_batch=False
  for position,p in enumerate(pastas):
   try:
    d,index=tribunal(p['numero'])
    if p['id'] not in cached:
+    if partial_batch:break
     peers=[]
     for q in pastas[position:]:
      try:
@@ -83,19 +96,25 @@ def _run(config,force=False,limit=None,check=False):
       if qindex==index and q['id'] not in cached:peers.append((q,qdigits))
      except ValueError:continue
      if len(peers)>=20:break
-    data=request('https://api-publica.datajud.cnj.jus.br/'+index+'/_search',{'size':1000,'query':{'bool':{'should':[{'match':{'numeroProcesso':digits}} for q,digits in peers],'minimum_should_match':1}}},{'Authorization':'APIKey '+config['api_key']})
+    data=request('https://api-publica.datajud.cnj.jus.br/'+index+'/_search',query_body([digits for q,digits in peers]),{'Authorization':'APIKey '+config['api_key']})
     hits=data.get('hits',{}).get('hits');total=data.get('hits',{}).get('total',{})
-    if data.get('timed_out') or data.get('_shards',{}).get('failed',0) or not isinstance(hits,list) or (isinstance(total,dict) and total.get('value',0)>1000):raise ValueError('Consulta DataJud incompleta')
+    if not isinstance(hits,list) or (isinstance(total,dict) and total.get('value',0)>1000):raise ValueError('Consulta DataJud incompleta')
+    partial_batch=bool(data.get('timed_out') or data.get('_shards',{}).get('failed',0))
     for q,digits in peers:
-     cached[q['id']]={'hits':{'hits':[h for h in hits if ''.join(c for c in str(h.get('_source',{}).get('numeroProcesso','')) if c.isdigit())==digits]}}
+     cached[q['id']]={'timed_out':data.get('timed_out',False),'_shards':{'failed':data.get('_shards',{}).get('failed',0)},'hits':{'hits':[h for h in hits if ''.join(c for c in str(h.get('_source',{}).get('numeroProcesso','')) if c.isdigit())==digits]}}
    data=cached[p['id']]
-   result=normalize(data,d);result['status']='success' if result['found'] else 'not_found'
-   result['message']='Fonte CNJ/DataJud. Metadados não substituem o teor da intimação.' if result['found'] else 'Processo ainda não localizado na base pública; dados anteriores preservados.'
+   result=normalize(data,d,allow_partial=True)
+   result['status']=('success' if result['found'] else 'not_found') if result['complete'] else ('partial' if result['found'] else 'error')
+   result['message']=('Fonte CNJ/DataJud. Metadados não substituem o teor da intimação.' if result['found'] else 'Processo ainda não localizado na base pública; dados anteriores preservados.') if result['complete'] else 'Consulta parcial do DataJud: somente andamentos confirmados foram salvos; cobertura pendente.'
    saved=rpc('datajud_sync_pasta',{'p_pasta_id':p['id'],'p_payload':result})
-   report['checked']+=1;report['found' if result['found'] else 'not_found']+=1;report['inserted']+=saved['inserted']
+   report['checked']+=1;report['inserted']+=saved['inserted']
+   if result['found']:report['found']+=1
+   elif result['complete']:report['not_found']+=1
+   if not result['complete']:
+    report['partial']+=1;report['errors'].append({'pasta_id':p['id'],'reason':'Cobertura parcial do DataJud; consulta pendente.','type':'PartialResponse','http_status':200})
   except Exception as e:
    status=getattr(e,'status',None)
-   reason='Limite do DataJud (429).' if status==429 else 'Consulta indisponível; dados preservados.'
+   reason='DataJud sobrecarregado; dados anteriores preservados.' if getattr(e,'kind',None)=='overloaded' else 'Limite do DataJud (429).' if status==429 else 'Consulta indisponível; dados preservados.'
    report['errors'].append({'pasta_id':p['id'],'reason':reason,'type':type(e).__name__,'http_status':status})
    try:rpc('datajud_sync_pasta',{'p_pasta_id':p['id'],'p_payload':{'numeroFormatado':p['numero'],'status':'error','message':reason}})
    except Exception:pass

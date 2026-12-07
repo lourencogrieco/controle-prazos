@@ -11,9 +11,10 @@ export function tribunalDoNumero(numero) {
   if(!tribunal) throw new Error('Tribunal ainda não suportado pela integração DataJud.');
   return {digits:d,index:'api_publica_'+tribunal};
 }
-export function normalizarDatajud(data, numero) {
+export function normalizarDatajud(data, numero, {allowPartial=false}={}) {
   const {digits,index}=tribunalDoNumero(numero);
-  if(data?.timed_out || data?._shards?.failed) throw new Error('Consulta DataJud incompleta.');
+  const complete=!(data?.timed_out || data?._shards?.failed);
+  if(!complete && !allowPartial) throw new Error('Consulta DataJud incompleta.');
   if(!data?.hits || !Array.isArray(data.hits.hits)) throw new Error('Resposta inválida do DataJud.');
   const hits=data.hits.hits.filter(h=>String(h._source?.numeroProcesso||'').replace(/\D/g,'')===digits);
   const seen=new Set(),movimentos=[];
@@ -31,13 +32,18 @@ export function normalizarDatajud(data, numero) {
     }
   }
   movimentos.sort((a,b)=>b.dataHora.localeCompare(a.dataHora));
-  return {movimentos,tribunal:index,numeroFormatado:digits,found:hits.length>0,fonte:'CNJ/DataJud'};
+  return {movimentos,tribunal:index,numeroFormatado:digits,found:hits.length>0,complete,fonte:'CNJ/DataJud'};
 }
 export async function consultarDatajud(numero,key,fetcher=fetch){
   const {digits,index}=tribunalDoNumero(numero);
-  const res=await fetcher(`https://api-publica.datajud.cnj.jus.br/${index}/_search`,{method:'POST',headers:{Authorization:`APIKey ${key}`,'Content-Type':'application/json'},body:JSON.stringify({size:100,query:{match:{numeroProcesso:digits}}}),signal:AbortSignal.timeout(25000)});
-  if(!res.ok){const e=new Error(res.status===429?'DataJud limitou as consultas. A coleta será tentada novamente.':`DataJud indisponível (HTTP ${res.status}). Os registros anteriores foram preservados.`);e.status=res.status===429?429:502;throw e;}
+  const res=await fetcher(`https://api-publica.datajud.cnj.jus.br/${index}/_search`,{method:'POST',headers:{Authorization:`APIKey ${key}`,'Content-Type':'application/json'},body:JSON.stringify({size:100,track_total_hits:true,_source:['numeroProcesso','grau','movimentos','tribunal'],query:{bool:{filter:[{term:{numeroProcesso:digits}}]}}}),signal:AbortSignal.timeout(25000)});
+  if(!res.ok){
+    let detail;try{detail=await res.json();}catch{detail={};}
+    const overloaded=JSON.stringify(detail).includes('es_rejected_execution_exception');
+    const e=new Error(overloaded?'DataJud sobrecarregado. Os andamentos já salvos foram preservados.':res.status===429?'DataJud limitou as consultas. A coleta será tentada novamente.':`DataJud indisponível (HTTP ${res.status}). Os registros anteriores foram preservados.`);
+    e.status=overloaded?503:res.status===429?429:502;throw e;
+  }
   const data=await res.json();
   if(data.hits?.total?.value>100) throw new Error('Resposta DataJud excedeu o limite; conferir cobertura antes de importar.');
-  return normalizarDatajud(data,digits);
+  return normalizarDatajud(data,digits,{allowPartial:true});
 }

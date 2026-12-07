@@ -33,3 +33,13 @@ Transporte DJEN usa IPv4/curl, como o coletor oficial já validado no escritóri
 A coleta DataJud usa consultas em lotes de até 20 processos do mesmo tribunal, com separação exata por CNJ, conferência de cobertura e transporte IPv4/curl. Cabeçalhos privados são fornecidos pela entrada padrão, nunca por argumentos de processo. A primeira tentativa urllib foi limitada; a alternativa oficial HTTPS respondeu HTTP 200. O processo de Paula não foi localizado nessa consulta pública, sem alteração do cadastro.
 
 A proteção adicional contra a entrada posterior do mesmo prazo pelo Claudinho está documentada em `../ng-prazos/README.md`. A consulta DataJud ainda apresentou limitação/timeout no lote real; isso é registrado como falha, mantendo a retentativa agendada e sem transformar a falha em ausência de andamentos.
+
+## Validação de gravação real — 07/12/2026
+
+A investigação da resposta oficial identificou `es_rejected_execution_exception` na fase de consulta: fila de busca do CNJ saturada. HTTP 429, nesse caso, não é falha da credencial. Também houve HTTP 200 com partes da pesquisa rejeitadas; esse retorno não comprova cobertura completa.
+
+A consulta agora usa filtros exatos por CNJ, sem cálculo de relevância, e solicita somente os campos necessários. Respostas parciais podem acrescentar os movimentos efetivamente encontrados para o número exato da pasta, sem classificar processos ausentes como “não encontrados”. O estado `partial` é exibido no Legal Hub; `last_success` só é atualizado em uma resposta completa. O banco recusa marcar como concluída uma resposta declarada incompleta.
+
+Foi confirmada a primeira importação real: quatro movimentos do DataJud foram persistidos na pasta existente e apareceram na seção recursal do Legal Hub, preservando a intimação já vinculada ao STJ. A segunda importação do mesmo retorno acrescentou zero registros. A comparação dos dados de prazos, publicações, protocolos e fila de saída do Claudinho antes/depois foi idêntica. Recibos completos e dados de clientes permanecem apenas no diretório privado `validation` da VPS, fora do repositório.
+
+Essa evidência confirma a gravação e a deduplicação reais; não certifica que todas as pastas receberam uma consulta completa enquanto o CNJ estiver sobrecarregado.

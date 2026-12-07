@@ -468,7 +468,7 @@ async function sincronizarAndamentos(silencioso = false) {
       return;
     }
     const movimentos = json.movimentos || [];
-    const {data:receipt,error:saveError}=await db.rpc('datajud_sync_pasta', {p_pasta_id:pasta.id,p_payload:{...json,status:'success'}});
+    const {data:receipt,error:saveError}=await db.rpc('datajud_sync_pasta', {p_pasta_id:pasta.id,p_payload:{...json,status:json.complete===false?'partial':'success',message:json.complete===false?'Consulta parcial do DataJud; somente andamentos confirmados foram salvos.':''}});
     if(saveError) {if(!silencioso) toast('Erro ao salvar andamentos: '+saveError.message,'error');return;}
 
     // Reload from DB to show updated data
@@ -484,7 +484,7 @@ async function sincronizarAndamentos(silencioso = false) {
     await carregarStatusDatajud(pasta.id);
 
     if (!silencioso) {
-      toast(`${receipt.inserted} novo(s) andamento(s) salvo(s); ${movimentos.length - receipt.inserted} já registrado(s).`);
+      toast(`${receipt.inserted} novo(s) andamento(s) salvo(s); ${movimentos.length - receipt.inserted} já registrado(s).${json.complete===false?' Consulta parcial; cobertura pendente.':''}`);
     }
   } catch (e) {
     console.error('Erro sincronizar CNJ:', e);
@@ -822,7 +822,7 @@ async function carregarStatusDatajud(pastaId) {
   const el=document.getElementById('cnjSyncInfo');
   if(el){
     const checked=new Date(data.checked_at).toLocaleString('pt-BR');
-    const labels={success:'Consulta concluída',not_found:'Processo não localizado na base pública',error:'Consulta indisponível; registros preservados'};
+    const labels={partial:'Consulta parcial; cobertura pendente',success:'Consulta concluída',not_found:'Processo não localizado na base pública',error:'Consulta indisponível; registros preservados'};
     el.textContent=`CNJ/DataJud · ${labels[data.status] || data.status} · ${checked} · Coleta diária às 7h`;
     el.title=data.message || 'Fonte: Conselho Nacional de Justiça / DataJud. Prazos dependem da intimação oficial e da conferência do termo inicial.';
   }

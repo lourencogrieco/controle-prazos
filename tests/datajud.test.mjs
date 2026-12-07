@@ -17,3 +17,10 @@ test('falhas oficiais nunca viram processo não encontrado',async()=>{
  for(const status of [401,429,500]) await assert.rejects(consultarDatajud(n,'test',async()=>new Response('{}',{status})),e=>e.status===(status===429?429:502));
  await assert.rejects(consultarDatajud(n,'test',async()=>new Response('{}')),/inválida/);
 });
+
+test('respostas parciais só aproveitam movimentos confirmados, sem declarar ausência',()=>{
+ const raw={timed_out:false,_shards:{failed:1},hits:{hits:[{_source:{numeroProcesso:n,movimentos:[{dataHora:'2026-12-01T10:00:00Z',codigo:1,nome:'Intimação'}]}}]}};
+ assert.throws(()=>normalizarDatajud(raw,n),/incompleta/);
+ const result=normalizarDatajud(raw,n,{allowPartial:true});assert.equal(result.complete,false);assert.equal(result.found,true);assert.equal(result.movimentos.length,1);
+ const empty=normalizarDatajud({...raw,hits:{hits:[]} },n,{allowPartial:true});assert.equal(empty.complete,false);assert.equal(empty.found,false);
+});

@@ -40,4 +40,18 @@ class Tests(unittest.TestCase):
    r=worker.run({'state_dir':tmp,'supabase_url':'https://example.test','job_token':'test','publishable_key':'test','api_key':'test'})
    self.assertTrue(r['complete']);self.assertEqual(len(queries),1)
    self.assertEqual(saved['one']['movimentos'][0]['codigo'],1);self.assertEqual(saved['two']['movimentos'][0]['codigo'],2)
+ def test_partial_response_saves_only_confirmed_hits_without_false_absence(self):
+  other='11322495920258260053';saved={}
+  def fake(url,body,headers):
+   if url.endswith('datajud_job_pastas'):return [{'id':'one','numero':N},{'id':'two','numero':other}]
+   if url.endswith('datajud_sync_pasta'):
+    saved[body['p_pasta_id']]=body['p_payload'];return {'ok':True,'inserted':len(body['p_payload']['movimentos'])}
+   return {'timed_out':False,'_shards':{'failed':1},'hits':{'hits':[{'_source':{'numeroProcesso':N,'movimentos':[{'dataHora':'2026-12-01T13:00:00Z','codigo':1,'nome':'Distribuição'}]}}]}}
+  with tempfile.TemporaryDirectory() as tmp,patch.object(worker,'request',fake),patch.object(worker.time,'sleep'):
+   r=worker.run({'state_dir':tmp,'supabase_url':'https://example.test','job_token':'test','publishable_key':'test','api_key':'test'})
+   self.assertFalse(r['complete']);self.assertEqual(r['inserted'],1);self.assertEqual(r['not_found'],0)
+   self.assertEqual(saved['one']['status'],'partial');self.assertEqual(saved['two']['status'],'error')
+ def test_rejected_execution_is_overload_not_identity_or_quota_failure(self):
+  self.assertTrue(worker.upstream_overloaded({'error':{'caused_by':{'type':'es_rejected_execution_exception'}}}))
+  self.assertFalse(worker.upstream_overloaded({'error':{'type':'security_exception'}}))
 if __name__=='__main__':unittest.main()

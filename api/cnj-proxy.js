@@ -13,6 +13,7 @@ export default async function handler(req) {
   try { tribunalDoNumero(numero); } catch(e){return reply({error:e.message},400);}
   try {
     const result=await consultarDatajud(numero,key);
+    if(!result.complete && !result.found) return reply({error:'DataJud retornou uma consulta parcial. Não foi possível confirmar este processo; registros preservados.'},503);
     if(!result.found) return reply({...result,index:result.tribunal,error:'Processo ainda não localizado na base pública do DataJud. Os andamentos já salvos foram preservados.'},404);
     return reply(result);
   } catch(e) {return reply({error:e.name==='TimeoutError'?'DataJud não respondeu a tempo. Os andamentos salvos foram preservados.':e.status?e.message:'Não foi possível consultar o DataJud. Tente novamente mais tarde.'},e.status||502);}

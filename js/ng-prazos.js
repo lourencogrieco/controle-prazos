@@ -360,7 +360,7 @@
     }
 
     function filingFields(r) {
-      return `<fieldset class="filing-fields"><legend>Protocolo no tribunal (opcional na baixa)</legend><label>Quem protocolou<select name="filed_by">${options(r.lawyer || data.user.id, false)}</select></label><label>Data do protocolo<input name="filed_on" type="date" max="${today}" value="${today}"></label><label>Número ou referência do comprovante<textarea name="filing_evidence"></textarea></label><label class="check"><input type="checkbox" name="filing_confirmed">Confirmei o protocolo no tribunal.</label></fieldset>`;
+      return `<fieldset class="filing-fields"><legend>Registrar protocolo no tribunal (separado da baixa)</legend><label>Quem protocolou<select name="filed_by">${options(r.lawyer || data.user.id, false)}</select></label><label>Data do protocolo<input name="filed_on" type="date" max="${today}" value="${today}"></label><label>Número ou referência do comprovante<textarea name="filing_evidence"></textarea></label><label class="check"><input type="checkbox" name="filing_confirmed">Confirmei o protocolo no tribunal.</label></fieldset>`;
     }
     function filingDetail(r) {
       const f = (data.filings || []).find((x) => x.task_id === r.id);
@@ -554,7 +554,7 @@
         editing = true;
         const r = data.tasks.find((x) => x.id === selected);
         $('#completion').innerHTML =
-          `<form id="completion-form" class="field"><h3>${r.phase === 'Concluído' ? 'Reabrir prazo' : 'Confirmar cumprimento'}</h3><label>Motivo<input name="reason" required minlength="3"></label>${r.phase === 'Concluído' ? '' : `<label>Protocolo ou confirmação do cumprimento<textarea name="evidence" required></textarea></label>${(data.filings || []).some((x) => x.task_id === r.id) ? '' : filingFields(r)}`}<button class="action">${r.phase === 'Concluído' ? 'Confirmar reabertura' : 'Confirmar baixa'}</button></form>`;
+          `<form id="completion-form" class="field"><h3>${r.phase === 'Concluído' ? 'Reabrir prazo' : 'Confirmar cumprimento'}</h3><label>Motivo<input name="reason" required minlength="3"></label><button class="action">${r.phase === 'Concluído' ? 'Confirmar reabertura' : 'Confirmar baixa'}</button></form>`;
       }
     });
     root.addEventListener('submit', async (e) => {
@@ -603,7 +603,12 @@
           id: r.id,
           version: Number($('#ngp-detail').dataset.version),
           action: r.phase === 'Concluído' ? 'reopen' : 'complete',
-          filing_confirmed: v.filing_confirmed === 'on',
+          // Clicking Confirmar baixa is the user's confirmation of completion.
+          // Keep the existing API contract; this is not evidence of filing.
+          ...(r.phase === 'Concluído' ? {} : {
+            evidence: 'Cumprimento confirmado pelo usuário na baixa do Legal Hub.',
+            filing_confirmed: false,
+          }),
         };
       } else if (f.id === 'new-task-form') {
         path = '/api/tasks/create';

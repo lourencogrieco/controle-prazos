@@ -4,13 +4,19 @@ Registrados em 07/12/2026. Não implementar durante a separação estrutural; pr
 
 ## Simplificar o formulário de baixa
 
+Implementado em 07/12/2026 por autorização específica: o formulário de cumprimento/reabertura apresenta somente o motivo e o botão de confirmação. O número do processo não é solicitado: o fluxo atual de baixa não cria uma pasta automaticamente.
+
 - Lourenço considera excessivos os campos atuais. Simplificar para o motivo e avaliar a utilidade do número do processo/protocolo.
 - O número só faz sentido para ele se servir à criação automática da pasta correspondente; evitar pedir informação sem uso no fluxo.
 - Definir essa integração antes da alteração. Preservar histórico, responsável e sincronização com o Claudinho, sem exigir preenchimentos repetidos e sem confundir conclusão com confirmação de protocolo.
 
+O motivo continua obrigatório e é enviado ao endpoint existente com versão e chave idempotente. O clique em “Confirmar baixa” fornece a confirmação de cumprimento exigida pelo contrato atual, sem afirmar protocolo nem registrar distribuição. O cadastro opcional de protocolo continua separado. Nenhuma mudança no backend, banco, agentes ou coletor foi necessária.
+
+Verificação isolada com o código atual de `Store`: payload gerado pelo próprio controlador aceito, motivo e ator preservados no histórico, repetição com uma única operação na fila, confirmação do Claudinho reconciliada e nenhuma distribuição ou protocolo inferido. Os testes de interface também cobrem erro de confirmação/reenvio e reabertura. A checagem completa passou com 43 arquivos JavaScript, 15 arquivos de testes e coletores.
+
 ## Visão inicial e filtros dos prazos
 
-Implementado em 07/12/2026 após autorização específica, em etapa posterior à revisão estrutural. A simplificação da baixa acima continua pendente.
+Implementado em 07/12/2026 após autorização específica, em etapa posterior à revisão estrutural.
 
 - Ao abrir, mostrar os prazos do **dia atual** pelos quais o **usuário conectado** é responsável.
 - Permitir escolher outro dia ou a visão da semana.

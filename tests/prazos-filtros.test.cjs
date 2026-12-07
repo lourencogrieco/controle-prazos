@@ -16,25 +16,7 @@ test('dia e semana incluem limites, domingo e virada de mês/ano sem alterar dat
   assert.equal(c.dataNoFiltroPrazos('2026-12-07',c.intervaloFiltroPrazos('dia','','2026-12-07')),false);
 });
 
-async function setup(user='lourenco') {
-  const elements=new Map(),requests=[],timers=[];let now='2026-12-07T15:00:00Z';
-  class Clock extends Date {constructor(...args){super(...(args.length?args:[now]));}}
-  function el(id){if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',hidden:false,disabled:false,dataset:{},events:{},style:{},classList:{add(){},remove(){},toggle(){},contains(){return true;}},setAttribute(){},querySelectorAll(){return [];},addEventListener(k,f){this.events[k]=f;},replaceChildren(){},getClientRects(){return [{}];}});return elements.get(id);}
-  const root=el('ng-prazos-preview');root.querySelector=s=>el(s);root.querySelectorAll=()=>[];
-  const data={user:{id:user,name:'Usuário de exemplo',perfil:'socio_fundador'},lawyers:{lourenco:'Lourenço',lucca:'Lucca',jeronimo:'Jerônimo'},tasks:[
-    {id:'own',title:'Prazo próprio hoje',lawyer:user,due:'2026-12-07',phase:'Pendente',sync:'synced'},
-    {id:'other',title:'Outro responsável hoje',lawyer:user==='lucca'?'jeronimo':'lucca',due:'2026-12-07',phase:'Pendente',sync:'synced'},
-    {id:'done',title:'Concluído hoje',lawyer:user,due:'2026-12-07',phase:'Concluído',sync:'synced'},
-    ...Array.from({length:12},(_,i)=>({id:'next-'+i,title:'Prazo do outro dia '+i,lawyer:user,due:'2026-12-09',phase:'Pendente',sync:'synced'}))
-  ],publications:[],distributions:[],filings:[],meta:{},deadline_decisions:[]};
-  const before=JSON.stringify(data);
-  const ctx={window:{},document:{getElementById:el,visibilityState:'visible'},Date:Clock,Intl,AbortSignal,console,templatePrazosEscritorio:()=>'',db:{auth:{async getSession(){return {data:{session:{access_token:'fixture'}}};}}},fetch:async(url,options)=>{requests.push({url,method:options.method});assert.equal(options.method,'GET','Filtro não pode escrever no backend');return {ok:true,json:async()=>structuredClone(data)};},setInterval:fn=>{timers.push(fn);return 1;},clearInterval(){}};
-  vm.createContext(ctx);vm.runInContext(filters,ctx);vm.runInContext(fs.readFileSync('js/ng-prazos.js','utf8'),ctx);
-  ctx.window.NGPrazos.mount('12311f74-21af-4a72-9b60-6a06399e7f87');
-  const settle=()=>new Promise(resolve=>setImmediate(resolve));await settle();
-  const change=(id,value)=>{el(id).value=value;el(id).events.change();};
-  return {ctx,el,data,before,requests,timers,settle,change,midnight(){now='2026-12-08T04:00:00Z';}};
-}
+const {setup}=require('./helpers/prazos-fixture.cjs');
 
 test('abre em hoje/meus prazos para fundador e sócios, com contadores coerentes',async()=>{
   for(const user of ['lourenco','lucca','jeronimo']) {

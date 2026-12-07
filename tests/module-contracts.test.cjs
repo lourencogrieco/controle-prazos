@@ -30,6 +30,8 @@ test('dependências dos módulos separados vêm antes dos consumidores e da inic
   }
   assert.ok(local.indexOf('js/configuracoes/tema.js')<local.indexOf('js/configuracoes.js'));
   assert.ok(local.indexOf('js/financeiro/parcelas.js')<local.indexOf('js/financeiro.js'));
+  assert.ok(local.includes('js/ng-prazos/filtros.js'));
+  assert.ok(local.indexOf('js/ng-prazos/filtros.js')<local.indexOf('js/ng-prazos.js'));
   const publicSync = local.filter(f=>/async function sincronizarAndamentos\(/.test(fs.readFileSync(f,'utf8')));
   assert.deepEqual(publicSync,['js/andamentos/datajud.js']);
 });

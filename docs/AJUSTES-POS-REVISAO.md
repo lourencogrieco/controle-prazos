@@ -10,8 +10,12 @@ Registrados em 07/12/2026. Não implementar durante a separação estrutural; pr
 
 ## Visão inicial e filtros dos prazos
 
+Implementado em 07/12/2026 após autorização específica, em etapa posterior à revisão estrutural. A simplificação da baixa acima continua pendente.
+
 - Ao abrir, mostrar os prazos do **dia atual** pelos quais o **usuário conectado** é responsável.
 - Permitir escolher outro dia ou a visão da semana.
 - Permitir alternar entre o próprio usuário, todos os responsáveis ou um usuário específico.
 - Combinar filtros de data e responsável. Ajustar lista, contadores e paginação ao mesmo recorte, preservando as regras de acesso existentes.
 - Não alterar as datas, responsáveis ou situações dos registros para implementar filtros.
+
+O padrão de entrada é “Hoje” + “Meus prazos”, usando a identidade retornada pela sessão autenticada do controle integrado. “Escolher dia” revela um campo de data; “Esta semana” considera segunda a domingo. Os filtros anteriores de mês, próxima semana e histórico foram preservados. Lista, contadores e paginação seguem o mesmo recorte. Atualizações automáticas preservam a seleção; o filtro “Hoje” acompanha a virada da data em São Paulo.

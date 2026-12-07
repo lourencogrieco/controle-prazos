@@ -1,5 +1,5 @@
 // Estrutura visual estática do controle integrado de prazos.
-// Fragmentos unidos sem alterar o HTML que já estava em produção.
+// Mantida separada do controlador e dos filtros de apresentação.
 function templatePrazosEscritorio() {
   return [
     '<div class="app">',
@@ -89,19 +89,23 @@ function templatePrazosEscritorio() {
     '</div>',
     '<div class="tools">',
     '<input id="ngp-search" type="search" aria-label="Buscar processo ou providência" placeholder="Buscar processo ou providência">',
-    '<select id="ngp-week" aria-label="Selecionar semana">',
+    '<select id="ngp-week" aria-label="Filtrar por período">',
+    '<option value="hoje" selected>Hoje</option>',
+    '<option value="dia">Escolher dia</option>',
+    '<option value="atual">Esta semana</option>',
+    '<option value="proxima">Próxima semana</option>',
     '<option value="">As duas semanas</option>',
     '<option value="all">Todo o histórico</option>',
     '<option value="mes">Este mês</option>',
     '<option value="mes-anterior">Mês anterior</option>',
-    '<option value="atual">Esta semana · 30/11–04/12</option>',
-    '<option value="proxima">Próxima · 07–11/12</option>',
     '</select>',
-    '<select id="ngp-lawyer" aria-label="Filtrar por advogado">',
-    '<option value="">Todos os advogados</option>',
-    '<option>Lourenço</option>',
-    '<option>Lucca</option>',
-    '<option>Jerônimo</option>',
+    '<input id="ngp-day" type="date" aria-label="Escolher dia dos prazos" hidden>',
+    '<select id="ngp-lawyer" aria-label="Filtrar por responsável">',
+    '<option value="meu" selected>Meus prazos</option>',
+    '<option value="">Todos os responsáveis</option>',
+    '<option value="lourenco">Lourenço</option>',
+    '<option value="lucca">Lucca</option>',
+    '<option value="jeronimo">Jerônimo</option>',
     '<option value="nao-informado">Responsável não informado</option>',
     '</select>',
     '</div>',

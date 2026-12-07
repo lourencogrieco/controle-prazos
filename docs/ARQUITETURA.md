@@ -23,6 +23,7 @@ A aplicação usa **scripts clássicos**. Vários nomes globais são chamados po
 | Painel | `js/dashboard.js` | Indicadores e escolha da fonte de prazos |
 | Atividades | `js/atividades.js`, `js/tarefas.js`, `js/prazos.js` | Listas e formulários nativos/históricos |
 | Prazos integrados | `js/ng-prazos.js`, `js/ng-prazos/template.js`, `ng-prazos.css` | Controlador, estrutura visual e estilo, respectivamente |
+| Filtros dos prazos | `js/ng-prazos/filtros.js` | Intervalos de datas e responsável da sessão; funções de apresentação sem gravação ou sincronização |
 | API dos prazos | `api/ng-prazos.js` | Encaminhamento autenticado ao backend existente |
 | Cadastro e detalhe de pastas | `js/pastas.js` | Formulários, edição, vínculos e abertura do detalhe |
 | Lista de pastas | `js/pastas/lista.js` | Consulta, busca e paginação; somente a resposta corrente atualiza a memória |

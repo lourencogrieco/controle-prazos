@@ -110,14 +110,6 @@
         day: '2-digit',
       }).format(new Date());
     const today = actualToday();
-    let monday = new Date(today + 'T12:00:00Z');
-    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
-    const mondayISO = monday.toISOString().slice(0, 10);
-    const add = (n) => {
-      let d = new Date(monday);
-      d.setUTCDate(d.getUTCDate() + n);
-      return d.toISOString().slice(0, 10);
-    };
     function say(text, error = false) {
       $('#feedback').hidden = false;
       $('#feedback').classList.toggle('error', error);
@@ -151,51 +143,39 @@
       return d;
     }
 
+    function selectedPeriod() {
+      return intervaloFiltroPrazos($('#ngp-week').value, $('#ngp-day').value, actualToday());
+    }
     function inPeriod(r, field = 'due') {
-      const date = r[field],
-        w = $('#ngp-week').value;
-      if (w === 'mes') return date?.slice(0, 7) === today.slice(0, 7);
-      if (w === 'mes-anterior') {
-        const d = new Date(today + 'T12:00:00Z');
-        d.setUTCDate(1);
-        d.setUTCMonth(d.getUTCMonth() - 1);
-        return date?.slice(0, 7) === d.toISOString().slice(0, 7);
-      }
-      return (
-        w === 'all' ||
-        (w === 'atual'
-          ? date >= mondayISO && date <= add(4)
-          : w === 'proxima'
-            ? date >= add(7) && date <= add(11)
-            : date >= mondayISO && date <= add(11))
-      );
+      return dataNoFiltroPrazos(r[field], selectedPeriod());
+    }
+    function matchesLaw(r, publication = false) {
+      return correspondeResponsavelPrazo(r, $('#ngp-lawyer').value, data.user.id, publication);
+    }
+    function matchesSearch(r) {
+      const q = $('#ngp-search').value.toLocaleLowerCase('pt-BR');
+      return !q || JSON.stringify([r.title, r.cnj, r.client, r.text]).toLocaleLowerCase('pt-BR').includes(q);
     }
     function render() {
       if (!data) return;
       $('#account-name').textContent = data.user.name;
-      const period = $('#ngp-week').value;
-      $('#period-label').textContent =
-        period === 'all'
-          ? 'Todo o histórico'
-          : period === 'mes'
-            ? 'Este mês'
-            : period === 'mes-anterior'
-              ? 'Mês anterior'
-              : period === 'atual'
-                ? `${day(mondayISO)} a ${day(add(4))}`
-                : period === 'proxima'
-                  ? `${day(add(7))} a ${day(add(11))}`
-                  : `${day(mondayISO)} a ${day(add(11))}`;
-      $('#ngp-week option[value=atual]').textContent =
-        `Esta semana · ${day(mondayISO)}–${day(add(4))}`;
-      $('#ngp-week option[value=proxima]').textContent =
-        `Próxima · ${day(add(7))}–${day(add(11))}`;
+      const period = $('#ngp-week').value, interval = selectedPeriod();
+      $('#ngp-day').hidden = period !== 'dia';
+      $('#period-label').textContent = period === 'all' ? 'Todo o histórico'
+        : !interval ? 'Escolha uma data'
+        : period === 'hoje' ? `Hoje · ${day(interval.inicio)}`
+        : period === 'dia' ? day(interval.inicio)
+        : `${day(interval.inicio)} a ${day(interval.fim)}`;
+      for (const [mode, label] of [['atual','Esta semana'],['proxima','Próxima semana']]) {
+        const range = intervaloFiltroPrazos(mode, '', actualToday());
+        $(`#ngp-week option[value=${mode}]`).textContent = `${label} · ${day(range.inicio)}–${day(range.fim)}`;
+      }
       root
         .querySelectorAll('nav button')
         .forEach((b) =>
           b.setAttribute('aria-pressed', b.dataset.view === view),
         );
-      const tasks = data.tasks.filter((r) => inPeriod(r));
+      const tasks = data.tasks.filter((r) => inPeriod(r) && matchesLaw(r) && matchesSearch(r));
       $('#ngp-open').textContent = tasks.filter(
         (r) => r.phase !== 'Concluído',
       ).length;
@@ -203,7 +183,7 @@
         (r) => r.phase === 'Concluído',
       ).length;
       $('#ngp-distributed').textContent = data.distributions.filter((r) =>
-        inPeriod(r, 'filed_on'),
+        inPeriod(r, 'filed_on') && matchesLaw(r) && matchesSearch(r),
       ).length;
       const reviews = (data.deadline_decisions || []).filter(
         (x) =>
@@ -250,8 +230,6 @@
         renderProductivity();
         return;
       }
-      const q = $('#ngp-search').value.toLocaleLowerCase('pt-BR'),
-        law = $('#ngp-lawyer').value;
       let rows = [];
       if (view === 'prazos' || view === 'concluidos')
         rows = tasks
@@ -269,19 +247,7 @@
         );
       if (view === 'iniciais')
         rows = data.distributions.filter((r) => inPeriod(r, 'filed_on'));
-      rows = rows.filter(
-        (r) =>
-          (!q ||
-            JSON.stringify([r.title, r.cnj, r.client, r.text])
-              .toLocaleLowerCase('pt-BR')
-              .includes(q)) &&
-          (!law ||
-            (view === 'intimacoes'
-              ? r.lawyers.includes(law)
-              : law === 'nao-informado'
-                ? !r.lawyer
-                : r.lawyer === law)),
-      );
+      rows = rows.filter((r) => matchesSearch(r) && matchesLaw(r, view === 'intimacoes'));
       population = rows;
       const pages = Math.max(1, Math.ceil(rows.length / size));
       page = Math.min(page, pages - 1);
@@ -406,7 +372,7 @@
     }
     function renderProductivity() {
       const q = $('#ngp-search').value.toLocaleLowerCase('pt-BR'),
-        law = $('#ngp-lawyer').value;
+        law = $('#ngp-lawyer').value === 'meu' ? data.user.id : $('#ngp-lawyer').value;
       const match = (r) =>
         !q ||
         JSON.stringify([r.title, r.cnj, r.client])
@@ -689,14 +655,19 @@
       page = 0;
       render();
     });
-    $('#ngp-week').addEventListener('change', () => {
+    $('#ngp-week').value = 'hoje';
+    $('#ngp-day').value = today;
+    function changePeriod() {
       page = 0;
       selected = null;
       editing = false;
       render();
-    });
+    }
+    $('#ngp-week').addEventListener('change', changePeriod);
+    $('#ngp-day').addEventListener('change', changePeriod);
     $('#ngp-lawyer').innerHTML =
-      '<option value="">Todos os advogados</option><option value="lourenco">Lourenço</option><option value="lucca">Lucca</option><option value="jeronimo">Jerônimo</option><option value="nao-informado">Responsável não informado</option>';
+      '<option value="meu">Meus prazos</option><option value="">Todos os responsáveis</option><option value="lourenco">Lourenço</option><option value="lucca">Lucca</option><option value="jeronimo">Jerônimo</option><option value="nao-informado">Responsável não informado</option>';
+    $('#ngp-lawyer').value = 'meu';
     $('#ngp-lawyer').addEventListener('change', () => {
       page = 0;
       selected = null;

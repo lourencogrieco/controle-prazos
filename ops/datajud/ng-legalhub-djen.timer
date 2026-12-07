@@ -1,0 +1,10 @@
+[Unit]
+Description=Legal Hub - DJEN às 7h de Brasília, dias úteis
+[Timer]
+OnCalendar=Mon..Fri *-*-* 07:00:00 America/Sao_Paulo
+OnCalendar=Mon..Fri *-*-* 07:20:00 America/Sao_Paulo
+Persistent=true
+AccuracySec=1min
+Unit=ng-legalhub-djen.service
+[Install]
+WantedBy=timers.target

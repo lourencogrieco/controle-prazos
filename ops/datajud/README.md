@@ -21,3 +21,11 @@ systemctl status ng-datajud.service
 Testes locais: `node --test tests/datajud.test.mjs` e `python3 -m unittest discover -s ops/datajud -p 'test_*.py'`. A implantação também foi testada em transação revertida no banco: primeira inclusão, replay com fuso equivalente, credencial inválida e CNJ divergente. Sem dados fictícios persistidos.
 
 Documentação oficial: https://datajud-wiki.cnj.jus.br/api-publica/acesso/ e https://datajud-wiki.cnj.jus.br/api-publica/endpoints/
+
+## Intimações e prazos às 7h
+
+`ng-legalhub-djen.timer` coleta diretamente o DJEN às 7h e às 7h20 nos dias úteis, com janela de recuperação de sete dias, paginação completa e validação exata de OAB/SP dos três advogados. Não usa IA e não envia avisos. O recibo fica em `/var/lib/ng-datajud/djen-last-run.json`. A gravação passa pelo endpoint já existente de publicações (`127.0.0.1:8790`), preservando as chaves oficiais e a deduplicação compartilhada entre os três.
+
+Essa rotina adicional não altera os horários ou arquivos dos agentes. O mecanismo existente do controle de prazos processa a entrada: Lucca e Jerônimo têm cálculo automático quando o ato, o destinatário e o calendário são inequívocos; os demais casos ficam para revisão. Os registros de Lourenço continuam vinculados ao fluxo Aia/Claudinho, sem criar uma segunda agenda. A coleta DJEN independe do resultado da consulta DataJud.
+
+Transporte DJEN usa IPv4/curl, como o coletor oficial já validado no escritório; a tentativa com urllib recebeu bloqueio HTTP e foi substituída antes da ativação. Teste de leitura real: 111 atos com OAB de Lourenço, 14 de Lucca e 27 de Jerônimo na janela consultada em 07/12/2026; as listas podem se sobrepor e não representam necessariamente novos atos. Nenhum dado de cliente faz parte dos testes versionados.

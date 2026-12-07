@@ -1,0 +1,18 @@
+[Unit]
+Description=Legal Hub - coleta DJEN às 7h dos três advogados
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+User=ng-datajud
+Group=ng-datajud
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/ng-datajud/djen_worker.py --config /etc/ng-datajud/djen.json
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/ng-datajud
+TimeoutStartSec=900
+MemoryMax=192M
+CPUQuota=25%

@@ -399,7 +399,7 @@
         JSON.stringify([r.title, r.cnj, r.client])
           .toLocaleLowerCase('pt-BR')
           .includes(q);
-      const tasks = consultaTasks(data).filter((r) => inPeriod(r) && match(r));
+      const tasks = data.tasks.filter((r) => inPeriod(r) && match(r));
       const ids = new Map(data.tasks.map((t) => [t.id, t]));
       const filings = (data.filings || []).filter(
         (f) => inPeriod(f, 'filed_on') && match(ids.get(f.task_id) || {}),

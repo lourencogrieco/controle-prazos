@@ -10,6 +10,7 @@ try{
  assert.equal((await handler(new Request('https://hub.test/api/ng-prazos?path=state',{headers:{Origin:'https://evil.test',Authorization:'Bearer test'}}))).status,403);
  const r=await handler(new Request('https://hub.test/api/ng-prazos?path=state',{headers:{Authorization:'Bearer test'}}));assert.equal(r.status,200);assert.deepEqual(await r.json(),{tasks:[]});assert.equal(called,1);
  assert.equal((await handler(new Request('https://hub.test/api/ng-prazos?path=integrations/publications',{method:'POST',headers:{Authorization:'Bearer test'}}))).status,404);
+ global.fetch=async(url,opts)=>{assert.equal(opts.redirect,'manual');return new Response('',{status:302,headers:{Location:'https://other.invalid'}})};assert.equal((await handler(new Request('https://hub.test/api/ng-prazos?path=state',{headers:{Authorization:'Bearer test'}}))).status,502);
  global.fetch=async()=>new Response('<html>upstream down</html>',{status:502});assert.equal((await handler(new Request('https://hub.test/api/ng-prazos?path=state',{headers:{Authorization:'Bearer test'}}))).status,502);
  console.log('NG Prazos proxy: autenticação, origem, escopo, encaminhamento e falha do upstream: OK');
 }finally{global.fetch=original;}

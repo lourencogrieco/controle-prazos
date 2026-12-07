@@ -24,13 +24,14 @@ export default async function handler(req) {
   try {
     const response=await fetch('https://prazos.ngadvogados.com.br/api/legalhub/'+path,{
       method:req.method,headers:{Authorization:authorization,'Content-Type':'application/json'},
-      body,redirect:'error',signal:controller.signal
+      body,redirect:'manual',signal:controller.signal
     });
+    if(response.status>=300 && response.status<400) return fail(502,'O controle de prazos retornou um redirecionamento inesperado.');
     if(!(response.headers.get('content-type') || '').includes('application/json')) return fail(502,'O controle de prazos está indisponível. Nenhuma alteração foi presumida.');
     return new Response(await response.text(),{status:response.status,headers});
   } catch (error) {
     // Never log request headers, token, body, or client records.
-    console.error('ng-prazos upstream failure',error?.name,String(error?.message || '').slice(0,200),error?.cause?.code || '');
+    console.error('ng-prazos upstream failure',error?.name,error?.cause?.code || '');
     return fail(503,'Não foi possível confirmar a operação. Atualize para conferir antes de repetir.');
   } finally { clearTimeout(timeout); }
 }

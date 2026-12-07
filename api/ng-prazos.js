@@ -30,7 +30,7 @@ export default async function handler(req) {
     return new Response(await response.text(),{status:response.status,headers});
   } catch (error) {
     // Never log request headers, token, body, or client records.
-    console.error('ng-prazos upstream failure',error?.name,error?.cause?.code || '');
+    console.error('ng-prazos upstream failure',error?.name,String(error?.message || '').slice(0,200),error?.cause?.code || '');
     return fail(503,'Não foi possível confirmar a operação. Atualize para conferir antes de repetir.');
   } finally { clearTimeout(timeout); }
 }

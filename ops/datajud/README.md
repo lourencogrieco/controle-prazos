@@ -43,3 +43,7 @@ A consulta agora usa filtros exatos por CNJ, sem cálculo de relevância, e soli
 Foi confirmada a primeira importação real: quatro movimentos do DataJud foram persistidos na pasta existente e apareceram na seção recursal do Legal Hub, preservando a intimação já vinculada ao STJ. A segunda importação do mesmo retorno acrescentou zero registros. A comparação dos dados de prazos, publicações, protocolos e fila de saída do Claudinho antes/depois foi idêntica. Recibos completos e dados de clientes permanecem apenas no diretório privado `validation` da VPS, fora do repositório.
 
 Essa evidência confirma a gravação e a deduplicação reais; não certifica que todas as pastas receberam uma consulta completa enquanto o CNJ estiver sobrecarregado.
+
+Uma segunda pasta recebeu 40 movimentos reais do DataJud, preservando seus dois registros manuais. A verificação agrupada no banco encontrou zero grupos duplicados. Os 331 prazos, 189 publicações e as tabelas de protocolos/fila do Claudinho conservaram as mesmas contagens e os mesmos resumos criptográficos após as duas importações.
+
+O coletor aceita `--numero CNJ --force` para validar ou repetir uma pasta cadastrada pelo mesmo caminho da rotina diária. Esse modo grava seu recibo em `case-runs`, separado de `last-run.json`: um teste individual jamais marca o lote diário das demais pastas como concluído.

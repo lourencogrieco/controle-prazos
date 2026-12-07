@@ -70,9 +70,11 @@ def normalize(data,number,allow_partial=False):
    movements.append(dict(dataHora=stamp,codigo=code,nome=name,grau=grau,complemento=comp or None,isIntimacao=bool(re.search(r'intima[çc]|publica[çc][aã]o.*di[aá]rio',name,re.I))))
  return dict(movimentos=movements,tribunal=index,numeroFormatado=d,found=bool(hits),complete=complete,fonte='CNJ/DataJud')
 
-def _run(config,force=False,limit=None,check=False):
+def _run(config,force=False,limit=None,check=False,numero=None):
  root=Path(config['state_dir']);root.mkdir(parents=True,exist_ok=True)
  now=dt.datetime.now(ZoneInfo('America/Sao_Paulo'));report_path=root/'last-run.json'
+ if numero:
+  digits,_=tribunal(numero);(root/'case-runs').mkdir(mode=0o700,exist_ok=True);report_path=root/'case-runs'/(digits+'-run.json')
  if not force and report_path.exists():
   old=json.loads(report_path.read_text())
   if old.get('date')==now.date().isoformat() and old.get('complete'):print(json.dumps({'skipped':'already_completed_today'}));return old
@@ -80,9 +82,12 @@ def _run(config,force=False,limit=None,check=False):
  pastas=rpc('datajud_job_pastas',{})
  if check:
   print(json.dumps({'ok':True,'mode':'check','pastas':len(pastas),'writes':0}));return {}
+ if numero:
+  pastas=[p for p in pastas if tribunal(p['numero'])[0]==digits]
+  if not pastas:raise ValueError('Processo não cadastrado nas pastas desta integração.')
  pastas=sorted(pastas,key=lambda p:p.get('checked_at') or '')
  if limit:pastas=pastas[:limit]
- report={'date':now.date().isoformat(),'started_at':now.isoformat(),'total':len(pastas),'checked':0,'found':0,'not_found':0,'inserted':0,'partial':0,'errors':[],'complete':False}
+ report={'date':now.date().isoformat(),'started_at':now.isoformat(),'total':len(pastas),'scope':'case' if numero else 'all','checked':0,'found':0,'not_found':0,'inserted':0,'partial':0,'errors':[],'complete':False}
  cached={};partial_batch=False
  for position,p in enumerate(pastas):
   try:
@@ -125,13 +130,13 @@ def _run(config,force=False,limit=None,check=False):
  report['finished_at']=dt.datetime.now(ZoneInfo('America/Sao_Paulo')).isoformat()
  tmp=report_path.with_suffix('.tmp');tmp.write_text(json.dumps(report,ensure_ascii=False,indent=2));tmp.replace(report_path)
  print(json.dumps(report,ensure_ascii=False));return report
-def run(config,force=False,limit=None,check=False):
+def run(config,force=False,limit=None,check=False,numero=None):
  root=Path(config['state_dir']);root.mkdir(parents=True,exist_ok=True)
  with open(root/'lock','a') as lock:
   fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-  return _run(config,force,limit,check)
+  return _run(config,force,limit,check,numero)
 
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--config',required=True);p.add_argument('--force',action='store_true');p.add_argument('--limit',type=int);p.add_argument('--check',action='store_true');args=p.parse_args()
- report=run(json.loads(Path(args.config).read_text()),args.force,args.limit,args.check)
+ p=argparse.ArgumentParser();p.add_argument('--config',required=True);p.add_argument('--force',action='store_true');p.add_argument('--limit',type=int);p.add_argument('--check',action='store_true');p.add_argument('--numero');args=p.parse_args()
+ report=run(json.loads(Path(args.config).read_text()),args.force,args.limit,args.check,args.numero)
  if report.get('errors'):raise SystemExit(1)

@@ -54,4 +54,14 @@ class Tests(unittest.TestCase):
  def test_rejected_execution_is_overload_not_identity_or_quota_failure(self):
   self.assertTrue(worker.upstream_overloaded({'error':{'caused_by':{'type':'es_rejected_execution_exception'}}}))
   self.assertFalse(worker.upstream_overloaded({'error':{'type':'security_exception'}}))
+ def test_selected_case_does_not_mark_the_full_daily_batch_complete(self):
+  def fake(url,body,headers):
+   if url.endswith('datajud_job_pastas'):return [{'id':'one','numero':N},{'id':'two','numero':'11322495920258260053'}]
+   if url.endswith('datajud_sync_pasta'):return {'ok':True,'inserted':0}
+   return {'hits':{'hits':[{'_source':{'numeroProcesso':N,'movimentos':[]}}]}}
+  with tempfile.TemporaryDirectory() as tmp,patch.object(worker,'request',fake),patch.object(worker.time,'sleep'):
+   cfg={'state_dir':tmp,'supabase_url':'https://example.test','job_token':'test','publishable_key':'test','api_key':'test'}
+   r=worker.run(cfg,numero=N)
+   self.assertEqual(r['scope'],'case');self.assertEqual(r['total'],1);self.assertFalse((Path(tmp)/'last-run.json').exists())
+   r=worker.run(cfg);self.assertEqual(r['total'],2)
 if __name__=='__main__':unittest.main()

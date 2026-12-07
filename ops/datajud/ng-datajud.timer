@@ -1,0 +1,11 @@
+[Unit]
+Description=Legal Hub - DataJud diário às 7h de Brasília (retentativas limitadas)
+[Timer]
+OnCalendar=*-*-* 07:00:00 America/Sao_Paulo
+OnCalendar=*-*-* 07:20:00 America/Sao_Paulo
+OnCalendar=*-*-* 07:40:00 America/Sao_Paulo
+Persistent=true
+AccuracySec=1min
+Unit=ng-datajud.service
+[Install]
+WantedBy=timers.target

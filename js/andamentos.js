@@ -31,6 +31,7 @@ async function carregarAndamentosCNJ(pastaId) {
 
   state.andamentosCNJ = montarAndamentosComIntimacoesVinculadas(data || [], pastaId);
   renderAndamentosNasInstancias(state.andamentosCNJ);
+  await carregarStatusDatajud(pastaId);
 }
 
 function grauDaIntimacao(intim) {
@@ -458,55 +459,17 @@ async function sincronizarAndamentos(silencioso = false) {
     const res  = await proxyFetch(`/api/cnj-proxy?numero=${encodeURIComponent(processo)}`);
     const json = await res.json();
 
-    let movimentos, tribunal, numeroFormatado;
-
     if (!res.ok) {
-      // DataJud não encontrou — se for TJSP tenta ESAJ diretamente
-      if (json.index === 'api_publica_tjsp') {
-        if (!silencioso) toast('DataJud sem dados para TJSP — consultando ESAJ…', 'info');
-        const esajRes  = await fetch(`https://esaj-proxy-lhub.fly.dev/esaj?numero=${encodeURIComponent(processo)}`);
-        const esajJson = await esajRes.json();
-        if (!esajRes.ok) {
-          if (!silencioso) toast(esajJson.error || 'Processo não encontrado no ESAJ.', 'error');
-          return;
-        }
-        movimentos     = esajJson.movimentos;
-        tribunal       = esajJson.tribunal;
-        numeroFormatado = esajJson.numeroFormatado;
-      } else {
-        if (!silencioso) toast(json.error || 'Erro ao consultar DataJud.', 'error');
-        return;
-      }
-    } else {
-      movimentos     = json.movimentos;
-      tribunal       = json.tribunal;
-      numeroFormatado = json.numeroFormatado;
+      // Never route an eproc case into an unrelated ESAJ lookup, or turn an
+      // upstream failure into a successful empty synchronization.
+      await db.rpc('datajud_sync_pasta', {p_pasta_id:pasta.id,p_payload:{numeroFormatado:processo,status:res.status===404?'not_found':'error',message:json.error || 'Consulta indisponível.'}});
+      if (!silencioso) toast(json.error || 'Erro ao consultar DataJud.', 'error');
+      await carregarStatusDatajud(pasta.id);
+      return;
     }
-
-    const rows = movimentos.map(m => ({
-      empresa_id:      state.empresaId,
-      pasta_id:        pasta.id,
-      numero_processo: numeroFormatado || processo,
-      data_hora:       m.dataHora || null,
-      nome:            m.nome || null,
-      complemento:     m.complemento || null,
-      codigo:          m.codigo || null,
-      is_intimacao:    !!m.isIntimacao,
-      grau:            m.grau || 'G1',
-      tribunal:        tribunal,
-      sincronizado_em: new Date().toISOString(),
-    }));
-
-    if (rows.length) {
-      // ESAJ não tem código — usa pasta_id+data_hora+nome como chave
-      const onConflict = rows[0]?.codigo != null
-        ? 'pasta_id,data_hora,codigo'
-        : 'pasta_id,data_hora,nome';
-      const { error } = await db
-        .from('andamentos_processo')
-        .upsert(rows, { onConflict, ignoreDuplicates: true });
-      if (error) { if (!silencioso) toast('Erro ao salvar andamentos: ' + error.message, 'error'); return; }
-    }
+    const movimentos = json.movimentos || [];
+    const {data:receipt,error:saveError}=await db.rpc('datajud_sync_pasta', {p_pasta_id:pasta.id,p_payload:{...json,status:'success'}});
+    if(saveError) {if(!silencioso) toast('Erro ao salvar andamentos: '+saveError.message,'error');return;}
 
     // Reload from DB to show updated data
     const { data } = await db
@@ -518,13 +481,10 @@ async function sincronizarAndamentos(silencioso = false) {
     if (state.currentPastaId !== pasta.id) return;
     state.andamentosCNJ = montarAndamentosComIntimacoesVinculadas(data || [], pasta.id);
     renderAndamentosNasInstancias(state.andamentosCNJ);
+    await carregarStatusDatajud(pasta.id);
 
     if (!silencioso) {
-      const novosIntimacoes = movimentos.filter(m => m.isIntimacao);
-      const msg = rows.length
-        ? `${rows.length} movimentação(ões) sincronizada(s)${novosIntimacoes.length ? ` — ${novosIntimacoes.length} intimação(ões) detectada(s)` : ''}.`
-        : 'Nenhuma movimentação encontrada no DataJud.';
-      toast(msg);
+      toast(`${receipt.inserted} novo(s) andamento(s) salvo(s); ${movimentos.length - receipt.inserted} já registrado(s).`);
     }
   } catch (e) {
     console.error('Erro sincronizar CNJ:', e);
@@ -853,4 +813,17 @@ async function carregarDocumentosDetalhe(andamentoId) {
       </div>
     </div>`;
   }).join('');
+}
+
+// Durable status also covers unattended VPS runs, including failed/empty queries.
+async function carregarStatusDatajud(pastaId) {
+  const {data,error}=await db.from('datajud_sync_state').select('*').eq('pasta_id',pastaId).eq('empresa_id',state.empresaId).maybeSingle();
+  if(error || !data || state.currentPastaId!==pastaId)return;
+  const el=document.getElementById('cnjSyncInfo');
+  if(el){
+    const checked=new Date(data.checked_at).toLocaleString('pt-BR');
+    const labels={success:'Consulta concluída',not_found:'Processo não localizado na base pública',error:'Consulta indisponível; registros preservados'};
+    el.textContent=`CNJ/DataJud · ${labels[data.status] || data.status} · ${checked} · Coleta diária às 7h`;
+    el.title=data.message || 'Fonte: Conselho Nacional de Justiça / DataJud. Prazos dependem da intimação oficial e da conferência do termo inicial.';
+  }
 }

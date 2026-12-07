@@ -1,0 +1,95 @@
+"""Isolated read-only CNJ collector; saves only through office-scoped RPCs.
+No agents, email, eproc sessions, Telegram or deadline dates are mutated.
+"""
+import argparse,datetime as dt,fcntl,json,os,time,urllib.request,urllib.error
+from pathlib import Path
+from zoneinfo import ZoneInfo
+STATES=['','tjac','tjal','tjap','tjam','tjba','tjce','tjdft','tjes','tjgo','tjma','tjmt','tjms','tjmg','tjpa','tjpb','tjpr','tjpe','tjpi','tjrj','tjrn','tjrs','tjro','tjrr','tjsc','tjse','tjsp','tjto']
+class UpstreamError(Exception):
+ def __init__(self,status):self.status=status;super().__init__('HTTP '+str(status))
+def request(url,body,headers):
+ req=urllib.request.Request(url,data=json.dumps(body).encode(),headers={**headers,'Content-Type':'application/json','User-Agent':'NG-LegalHub-DataJud/1'})
+ try:
+  with urllib.request.urlopen(req,timeout=25) as r:return json.load(r)
+ except urllib.error.HTTPError as e:raise UpstreamError(e.code) from None
+
+def tribunal(number):
+ d=''.join(c for c in str(number) if c.isdigit())
+ if len(d)!=20:raise ValueError('Número CNJ inválido')
+ j,tt=d[13],int(d[14:16]);t=None
+ if j=='8' and 1<=tt<=27:t=STATES[tt]
+ elif j=='4' and 1<=tt<=6:t='trf'+str(tt)
+ elif j=='5' and 1<=tt<=24:t='trt'+str(tt)
+ elif j=='3':t='stj'
+ if not t:raise ValueError('Tribunal não suportado')
+ return d,'api_publica_'+t
+
+def normalize(data,number):
+ import re
+ d,index=tribunal(number)
+ if not isinstance(data.get('hits',{}).get('hits'),list):raise ValueError('Resposta DataJud inválida')
+ hits=[h['_source'] for h in data['hits']['hits'] if ''.join(c for c in str(h.get('_source',{}).get('numeroProcesso','')) if c.isdigit())==d]
+ total=data.get('hits',{}).get('total',{})
+ if isinstance(total,dict) and total.get('value',0)>100:raise ValueError('Cobertura incompleta')
+ movements=[];seen=set()
+ for s in hits:
+  g=str(s.get('grau','')).upper();grau='G2' if g in ['G2','TR','SEGUNDO_GRAU'] else 'SUP' if g in ['SUP','SUPERIOR'] else 'G1'
+  for m in s.get('movimentos',[]):
+   if not m.get('dataHora'):continue
+   try:
+    stamp=dt.datetime.fromisoformat(m['dataHora'].replace('Z','+00:00'))
+    # DataJud timestamps without zone follow the existing browser ISO convention (UTC).
+    if stamp.tzinfo is None:stamp=stamp.replace(tzinfo=dt.timezone.utc)
+    stamp=stamp.astimezone(dt.timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z')
+   except ValueError:continue
+   code=m.get('codigo');code=int(code) if code is not None else None
+   name=str(m.get('nome') or 'Movimento sem descrição');key=(stamp,code if code is not None else name)
+   if key in seen:continue
+   seen.add(key);comp='; '.join(str(c.get('descricao') or c.get('nome') or '') for c in m.get('complementosTabelados',[]) if c.get('descricao') or c.get('nome'))
+   movements.append(dict(dataHora=stamp,codigo=code,nome=name,grau=grau,complemento=comp or None,isIntimacao=bool(re.search(r'intima[çc]|publica[çc][aã]o.*di[aá]rio',name,re.I))))
+ return dict(movimentos=movements,tribunal=index,numeroFormatado=d,found=bool(hits),fonte='CNJ/DataJud')
+
+def _run(config,force=False,limit=None,check=False):
+ root=Path(config['state_dir']);root.mkdir(parents=True,exist_ok=True)
+ now=dt.datetime.now(ZoneInfo('America/Sao_Paulo'));report_path=root/'last-run.json'
+ if not force and report_path.exists():
+  old=json.loads(report_path.read_text())
+  if old.get('date')==now.date().isoformat() and old.get('complete'):print(json.dumps({'skipped':'already_completed_today'}));return old
+ def rpc(name,body):return request(config['supabase_url']+'/rest/v1/rpc/'+name,dict(body,p_token=config['job_token']),{'apikey':config['publishable_key']})
+ pastas=rpc('datajud_job_pastas',{})
+ if check:
+  print(json.dumps({'ok':True,'mode':'check','pastas':len(pastas),'writes':0}));return {}
+ pastas=sorted(pastas,key=lambda p:p.get('checked_at') or '')
+ if limit:pastas=pastas[:limit]
+ report={'date':now.date().isoformat(),'started_at':now.isoformat(),'total':len(pastas),'checked':0,'found':0,'not_found':0,'inserted':0,'errors':[],'complete':False}
+ for p in pastas:
+  try:
+   d,index=tribunal(p['numero'])
+   data=request('https://api-publica.datajud.cnj.jus.br/'+index+'/_search',{'size':100,'query':{'match':{'numeroProcesso':d}}},{'Authorization':'APIKey '+config['api_key']})
+   result=normalize(data,d);result['status']='success' if result['found'] else 'not_found'
+   result['message']='Fonte CNJ/DataJud. Metadados não substituem o teor da intimação.' if result['found'] else 'Processo ainda não localizado na base pública; dados anteriores preservados.'
+   saved=rpc('datajud_sync_pasta',{'p_pasta_id':p['id'],'p_payload':result})
+   report['checked']+=1;report['found' if result['found'] else 'not_found']+=1;report['inserted']+=saved['inserted']
+  except Exception as e:
+   status=getattr(e,'status',None)
+   reason='Limite do DataJud (429).' if status==429 else 'Consulta indisponível; dados preservados.'
+   report['errors'].append({'pasta_id':p['id'],'reason':reason,'type':type(e).__name__,'http_status':status})
+   try:rpc('datajud_sync_pasta',{'p_pasta_id':p['id'],'p_payload':{'numeroFormatado':p['numero'],'status':'error','message':reason}})
+   except Exception:pass
+   # Stop on rate limit/outage instead of hammering CNJ or reporting false 404s.
+   if status in [401,403,429,500,502,503,504] or isinstance(e,(TimeoutError,urllib.error.URLError)):break
+  time.sleep(2)
+ report['complete']=report['checked']==len(pastas) and not report['errors'] and not limit
+ report['finished_at']=dt.datetime.now(ZoneInfo('America/Sao_Paulo')).isoformat()
+ tmp=report_path.with_suffix('.tmp');tmp.write_text(json.dumps(report,ensure_ascii=False,indent=2));tmp.replace(report_path)
+ print(json.dumps(report,ensure_ascii=False));return report
+def run(config,force=False,limit=None,check=False):
+ root=Path(config['state_dir']);root.mkdir(parents=True,exist_ok=True)
+ with open(root/'lock','a') as lock:
+  fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+  return _run(config,force,limit,check)
+
+if __name__=='__main__':
+ p=argparse.ArgumentParser();p.add_argument('--config',required=True);p.add_argument('--force',action='store_true');p.add_argument('--limit',type=int);p.add_argument('--check',action='store_true');args=p.parse_args()
+ report=run(json.loads(Path(args.config).read_text()),args.force,args.limit,args.check)
+ if report.get('errors'):raise SystemExit(1)

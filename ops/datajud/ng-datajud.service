@@ -1,0 +1,18 @@
+[Unit]
+Description=Legal Hub - andamentos oficiais CNJ/DataJud
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+User=ng-datajud
+Group=ng-datajud
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/ng-datajud/worker.py --config /etc/ng-datajud/config.json
+StateDirectory=ng-datajud
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+TimeoutStartSec=2400
+MemoryMax=192M
+CPUQuota=25%

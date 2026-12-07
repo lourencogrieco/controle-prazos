@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const elements=new Map();const el=id=>{if(!elements.has(id))elements.set(id,{textContent:'',innerHTML:'',hidden:false,style:{},classList:{add(){},remove(){}}});return elements.get(id)};
+let data={loaded:true,error:'',updatedAt:'2026-12-07T14:00:00Z',user:{id:'lourenco'},lawyers:{lourenco:'Lourenço',lucca:'Lucca',jeronimo:'Jerônimo'},tasks:[
+ {id:'a',title:'Manifestação',due:'2026-12-07',phase:'Pendente',lawyer:'lourenco'},
+ {id:'b',title:'Recurso vencido',due:'2026-12-04',phase:'Pendente',lawyer:'lucca'},
+ {id:'c',title:'Concluído',due:'2026-12-09',phase:'Concluído',lawyer:'jeronimo'}]};
+const state={meuPerfil:{perfil:'socio_fundador',nome:'Lourenço'},prazos:[{id:'legacy',status:'Pendente',prazoFatal:'2026-12-07'}],tarefas:[],pastas:[],intimacoes:[],cobrancas:[]};
+const ctx={state,agendaEventos:[],window:{NGPrazos:{active:true,getDashboard:()=>data}},document:{getElementById:el},daysUntil:d=>Math.round((Date.parse(d)-Date.parse('2026-12-07'))/86400000),escHtml:String,escAttr:String,formatDate:String,initials:()=>'',Date,console};vm.createContext(ctx);vm.runInContext(fs.readFileSync('js/dashboard.js','utf8'),ctx);
+ctx.renderDashboard();assert.equal(el('dashPrazosSemana').textContent,1);assert.equal(el('dashPrazosVencidos').textContent,1);assert.match(el('dashProximosPrazos').innerHTML,/Manifestação/);assert.doesNotMatch(el('dashProximosPrazos').innerHTML,/legacy|Concluído/);
+// A local completion must immediately affect homepage counts and productivity.
+data.tasks[0].phase='Concluído';ctx.renderDashboard();assert.equal(el('dashPrazosSemana').textContent,0);assert.match(el('dashProdTable').innerHTML,/Lourenço/);
+// Partner views follow the authenticated actor, not the founder's personal agenda.
+state.meuPerfil={perfil:'advogado',nome:'Lucca Blois'};data.user.id='lucca';assert.equal(ctx._dashboardPrazos().length,1);assert.equal(ctx._dashboardPrazos()[0].id,'b');
+// No silent fallback to old rows or a false zero while connecting.
+data.loaded=false;data.tasks=[];ctx.renderDashboard();assert.equal(el('dashPrazosSemana').textContent,'—');assert.match(el('dashProximosPrazos').innerHTML,/Aguardando/);
+ctx.window.NGPrazos.active=false;state.meuPerfil.perfil='socio_fundador';assert.equal(ctx._dashboardPrazos()[0].id,'legacy');
+console.log('Dashboard integrado: fonte única, baixas, próximos prazos, identidade e indisponibilidade: OK');

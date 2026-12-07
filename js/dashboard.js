@@ -1,3 +1,14 @@
+// Integrated deadlines are a projection only; native historical rows stay intact.
+function _dashboardPrazos() {
+  const ng=window.NGPrazos;
+  if(!ng?.active) return state.prazos.filter(p=>_dashboardResponsavelEhUsuario(p.responsavel));
+  const d=ng.getDashboard();
+  return d.tasks.filter(t=>_dashboardVisaoEmpresa()||t.lawyer===d.user?.id).map(t=>({
+    id:t.id,integrated:true,cliente:t.client||t.cnj||t.title,pastaNr:t.cnj,
+    tipoPrazo:t.title,prazoFatal:t.due,status:t.phase,responsavel:d.lawyers[t.lawyer]||'Não informado'
+  }));
+}
+
 // ──────────────────────────────────────────────────────────────────────
 // NAV BADGES
 // ──────────────────────────────────────────────────────────────────────
@@ -34,7 +45,7 @@ function _dashboardIntimacaoDoUsuario(intimacao) {
 }
 
 function renderNavBadges() {
-  const urgentes = state.prazos.filter(p => _dashboardResponsavelEhUsuario(p.responsavel)).filter(p => {
+  const urgentes = _dashboardPrazos().filter(p => {
     if (p.status === 'Concluído') return false;
     return daysUntil(p.prazoFatal) <= 3;
   }).length;
@@ -53,6 +64,9 @@ function renderNavBadges() {
 // NAVEGAR PARA PRAZO ESPECÍFICO
 // ──────────────────────────────────────────────────────────────────────
 function navegarParaPrazo(prazoId) {
+  if(window.NGPrazos?.active && window.NGPrazos.getDashboard().tasks.some(t=>t.id===prazoId)){
+    navegarPara('atividades');document.querySelector('.subtab[data-subtab="prazos"]')?.click();window.NGPrazos.open(prazoId);return;
+  }
   // Navega para atividades > aba prazos
   navegarPara('atividades');
   setTimeout(() => {
@@ -149,7 +163,7 @@ function abrirRisco(tipo) {
 // ──────────────────────────────────────────────────────────────────────
 function renderDashboard() {
   const tarefasPainel = state.tarefas.filter(t => _dashboardResponsavelEhUsuario(t.responsavel));
-  const prazosPainel = state.prazos.filter(p => _dashboardResponsavelEhUsuario(p.responsavel));
+  const prazosPainel = _dashboardPrazos();
   const eventosPainel = agendaEventos.filter(_dashboardEventoDoUsuario);
 
   const tarefasPendentes = tarefasPainel.filter(t => t.status === 'Pendente').length;
@@ -168,6 +182,10 @@ function renderDashboard() {
   set('dashPrazosVencidos',   prazosVencidos);
 
   renderDashboardRiscos();
+  const integrated=window.NGPrazos?.active, connection=integrated?window.NGPrazos.getDashboard():null;
+  const source=document.getElementById('dashPrazosFonte');
+  if(source){source.hidden=!integrated;source.textContent=connection?(connection.error?'Atualização de prazos indisponível. Confira a conexão; os últimos dados carregados foram preservados.':connection.loaded?'Prazos do controle integrado · atualizados às '+new Date(connection.updatedAt).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Conectando aos prazos do controle integrado…'):'';}
+  if(integrated&&!connection.loaded){set('dashPrazosSemana','—');set('dashPrazosVencidos','—');set('riskPrazosVencidos','—');}
 
   // ── Alertas de prazos urgentes ─────────────────────────────────────
   const alertas = prazosPainel.filter(p => {
@@ -202,7 +220,7 @@ function renderDashboard() {
 
   const contPrazos = document.getElementById('dashProximosPrazos');
   if (contPrazos) {
-    contPrazos.innerHTML = proximos.length
+    contPrazos.innerHTML = integrated&&!connection.loaded ? '<p class="dash-empty">Aguardando conexão com o controle de prazos.</p>' : proximos.length
       ? proximos.map(p => {
           const diff  = daysUntil(p.prazoFatal);
           const cor   = diff <= 3 ? 'var(--red)' : diff <= 7 ? '#e07a17' : 'var(--mu)';
@@ -286,8 +304,7 @@ function renderDashboard() {
 
 function renderDashboardRiscos() {
   const hoje = new Date().toISOString().slice(0, 10);
-  const prazosVencidos = state.prazos
-    .filter(p => _dashboardResponsavelEhUsuario(p.responsavel))
+  const prazosVencidos = _dashboardPrazos()
     .filter(p => p.status !== 'Concluído' && daysUntil(p.prazoFatal) < 0)
     .sort((a, b) => (a.prazoFatal || '').localeCompare(b.prazoFatal || ''));
   const intimacoesPendentes = state.intimacoes
@@ -373,7 +390,7 @@ function renderDashProdutividade() {
     return stats.get(nome);
   };
 
-  for (const p of state.prazos) {
+  for (const p of _dashboardPrazos()) {
     const resps = (p.responsavel || '').split(';').map(n => n.trim()).filter(Boolean);
     for (const nome of resps) {
       const s = _s(nome);

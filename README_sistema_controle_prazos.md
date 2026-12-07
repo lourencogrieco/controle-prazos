@@ -1,3 +1,5 @@
+> Documento histórico de escopo e planejamento. Para a estrutura atual e a manutenção do código, consulte [README.md](README.md) e [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+
 # Sistema de Controle de Prazos Jurídicos
 
 ## Visão Geral

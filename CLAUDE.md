@@ -1,3 +1,13 @@
+# Contexto atual do Legal Hub — 07/12/2026
+
+Para manutenção do código atual, comece por `AGENTS.md`, `README.md`, `docs/ARQUITETURA.md` e `docs/MANUTENCAO.md`.
+
+O conteúdo abaixo foi preservado como **registro histórico de objetivos e auditorias anteriores**. Ele cita estrutura e problemas que podem já ter mudado; não é uma lista de falhas confirmadas hoje nem uma ordem para executar migrações, alterar permissões ou substituir partes do sistema. Por exemplo, o antigo `script.js` já não integra a página, os proxies têm verificações de acesso e a chave publicável do Supabase não é uma chave secreta.
+
+A revisão atual e seu alcance estão em `docs/REVISAO-2026-12-07.md`. Preserve o que funciona, faça uma mudança por vez e valide com fixtures. Estado operacional deve ser conferido nos sistemas reais.
+
+---
+
 Você deve se comportar como:
 
 1) Um ESPECIALISTA em desenvolvimento de sistemas SaaS para escritórios de advocacia, com profundo conhecimento em:

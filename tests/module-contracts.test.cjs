@@ -1,0 +1,42 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const html = fs.readFileSync('index.html','utf8');
+const sources = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/g)].map(m=>m[1]);
+const local = sources.filter(s=>!/^https?:\/\//.test(s)).map(s=>s.split('?')[0]);
+function ids(markup) { return [...markup.replace(/<!--[\s\S]*?-->/g,'').matchAll(/\bid\s*=\s*["']([^"']+)["']/g)].map(m=>m[1]); }
+
+test('todos os scripts locais existem, carregam uma vez e compartilham um contexto válido',()=>{
+  assert.equal(new Set(local).size,local.length);
+  for (const f of local) assert.ok(fs.existsSync(f),'Arquivo ausente: '+f);
+  assert.equal(local.at(-1),'js/bootstrap.js');
+  new vm.Script(local.map(f=>fs.readFileSync(f,'utf8')).join('\n;\n'),{filename:'frontend-in-load-order.js'});
+});
+
+test('dependências dos módulos separados vêm antes dos consumidores e da inicialização',()=>{
+  const pairs=[['js/core.js','js/auth.js'],['js/core.js','js/mappers.js'],['js/andamentos.js','js/andamentos/datajud.js'],['js/andamentos/datajud.js','js/bootstrap.js'],['js/ng-prazos/template.js','js/ng-prazos.js'],['js/ng-prazos.js','js/bootstrap.js']];
+  for(const [provider,consumer] of pairs) {
+    assert.ok(local.includes(provider),provider+' não incluído no HTML');
+    assert.ok(local.indexOf(provider)<local.indexOf(consumer),provider+' precisa carregar antes de '+consumer);
+  }
+  const publicSync = local.filter(f=>/async function sincronizarAndamentos\(/.test(fs.readFileSync(f,'utf8')));
+  assert.deepEqual(publicSync,['js/andamentos/datajud.js']);
+});
+
+test('estrutura de prazos mantém IDs únicos e os elementos usados pelo controlador',()=>{
+  const context={};vm.createContext(context);vm.runInContext(fs.readFileSync('js/ng-prazos/template.js','utf8'),context);
+  const markup=context.templatePrazosEscritorio();
+  const shellIds=ids(html), templateIds=ids(markup);
+  assert.equal(new Set(shellIds).size,shellIds.length,'IDs repetidos na página');
+  assert.equal(new Set(templateIds).size,templateIds.length,'IDs repetidos na estrutura de prazos');
+  assert.deepEqual(templateIds.filter(id=>shellIds.includes(id)),[],'Estrutura de prazos colide com outro módulo');
+  const controller=fs.readFileSync('js/ng-prazos.js','utf8');
+  const provided=new Set([...templateIds,...ids(controller)]);
+  const required=[...controller.matchAll(/\$\(['"]#([\w-]+)/g)].map(m=>m[1]);
+  assert.deepEqual([...new Set(required)].filter(id=>!provided.has(id)),[],'Controlador usa um elemento sem estrutura correspondente');
+  for(const asset of [...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map(m=>m[1]).filter(s=>s.endsWith('.css')||/\.css\?/.test(s))) {
+    if(!/^https?:/.test(asset))assert.ok(fs.existsSync(path.resolve(asset.split('?')[0])),asset+' ausente');
+  }
+});

@@ -1,0 +1,115 @@
+// Listagem de pastas: consulta, busca, paginação e apresentação.
+// Cadastro, detalhe e vínculos permanecem em ../pastas.js.
+
+let pastaPagAtual = 1;
+let pastaLinhas   = 10;
+let _pastaListSeq = 0;
+
+function pastasVisiveis() {
+  const busca = (document.getElementById('buscaPasta')?.value ?? '').trim().toLowerCase();
+  if (!busca) return state.pastas;
+  return state.pastas.filter(p =>
+    p.numero.toLowerCase().includes(busca) ||
+    p.cliente.toLowerCase().includes(busca) ||
+    (p.servico || '').toLowerCase().includes(busca) ||
+    (p.parteContraria || '').toLowerCase().includes(busca)
+  );
+}
+
+async function carregarPastasPagina() {
+  const busca = postgrestIlikeTerm(document.getElementById('buscaPasta')?.value ?? '');
+  const inicio = (pastaPagAtual - 1) * pastaLinhas;
+  let query = db.from('pastas')
+    .select('*', { count: 'exact' })
+    .eq('empresa_id', state.empresaId)
+    .order('created_at', { ascending: false });
+
+  if (busca) {
+    const like = `%${busca}%`;
+    query = query.or([
+      `numero.ilike.${like}`,
+      `cliente.ilike.${like}`,
+      `tipo_acao.ilike.${like}`,
+      `parte_contraria.ilike.${like}`,
+      `numero_processo.ilike.${like}`,
+    ].join(','));
+  }
+
+  const { data, count, error } = await query.range(inicio, inicio + pastaLinhas - 1);
+  if (error) throw error;
+  const lista = (data || []).map(dbParaPasta);
+  lista.forEach(p => _stateUpsert(state.pastas, p));
+  _reconstruirIndicePastas();
+  return { lista, total: count ?? lista.length };
+}
+
+async function renderPastaList() {
+  const seq = ++_pastaListSeq;
+  const body = document.getElementById('tabelaPastasBody');
+  if (!body) return;
+  body.innerHTML = `<tr><td colspan="7" class="tbl-empty">Carregando pastas…</td></tr>`;
+
+  let lista = [];
+  let total = 0;
+  try {
+    ({ lista, total } = await carregarPastasPagina());
+  } catch (err) {
+    if (seq !== _pastaListSeq) return;
+    body.innerHTML = `<tr><td colspan="7" class="tbl-empty">Erro ao carregar pastas: ${escHtml(err.message)}</td></tr>`;
+    return;
+  }
+  if (seq !== _pastaListSeq) return;
+
+  const pages   = Math.max(1, Math.ceil(total / pastaLinhas));
+  if (pastaPagAtual > pages) {
+    pastaPagAtual = pages;
+    renderPastaList();
+    return;
+  }
+  const inicio  = (pastaPagAtual - 1) * pastaLinhas;
+
+  body.innerHTML = lista.map(p => `
+    <tr data-pasta="${escAttr(p.numero)}">
+      <td><input type="checkbox" onclick="event.stopPropagation()"></td>
+      <td><span class="pasta-link">${escHtml(p.numero)}</span></td>
+      <td class="pasta-client">${escHtml(p.cliente)}</td>
+      <td>${escHtml(p.parteContraria)}</td>
+      <td style="font-family:'IBM Plex Mono',monospace;font-size:.72rem">${escHtml(p.processo || '—')}</td>
+      <td>${escHtml(p.tipoServico)}</td>
+      <td>${escHtml(p.servico)}</td>
+    </tr>`).join('') || `<tr><td colspan="7" class="tbl-empty">Nenhuma pasta encontrada.</td></tr>`;
+
+  const fim = Math.min(inicio + pastaLinhas, total);
+  document.getElementById('pastasPaginacaoInfo').textContent =
+    `Exibindo ${total ? inicio + 1 : 0} - ${fim} de ${total} • Página`;
+
+  const pgSel = document.getElementById('pastaPagina');
+  pgSel.innerHTML = Array.from({ length: pages }, (_, i) =>
+    `<option value="${i+1}" ${i+1 === pastaPagAtual ? 'selected' : ''}>${i+1}</option>`
+  ).join('');
+  document.getElementById('pastaTotalPaginas').textContent = `de ${pages}`;
+  document.getElementById('pastaPgAnterior').disabled = pastaPagAtual <= 1;
+  document.getElementById('pastaPgProxima').disabled  = pastaPagAtual >= pages;
+
+  document.querySelectorAll('#tabelaPastasBody tr[data-pasta]').forEach(tr => {
+    tr.addEventListener('click', () => abrirPasta(tr.dataset.pasta));
+  });
+}
+
+
+document.getElementById('pastaPgAnterior').addEventListener('click', () => {
+  if (pastaPagAtual > 1) { pastaPagAtual--; renderPastaList(); }
+});
+document.getElementById('pastaPgProxima').addEventListener('click', () => {
+  pastaPagAtual++; renderPastaList();
+});
+document.getElementById('pastaPagina').addEventListener('change', e => {
+  pastaPagAtual = Number(e.target.value); renderPastaList();
+});
+document.getElementById('pastaLinhasPorPagina').addEventListener('change', e => {
+  pastaLinhas = Number(e.target.value); pastaPagAtual = 1; renderPastaList();
+});
+document.getElementById('buscaPasta').addEventListener('input', () => {
+  pastaPagAtual = 1; renderPastaList();
+});
+

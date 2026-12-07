@@ -21,6 +21,8 @@ test('dependências dos módulos separados vêm antes dos consumidores e da inic
     assert.ok(local.includes(provider),provider+' não incluído no HTML');
     assert.ok(local.indexOf(provider)<local.indexOf(consumer),provider+' precisa carregar antes de '+consumer);
   }
+  assert.ok(local.indexOf('js/pastas/lista.js') < local.indexOf('js/pastas.js'));
+  assert.deepEqual(local.filter(f=>/async function renderPastaList\(/.test(fs.readFileSync(f,'utf8'))),['js/pastas/lista.js']);
   const publicSync = local.filter(f=>/async function sincronizarAndamentos\(/.test(fs.readFileSync(f,'utf8')));
   assert.deepEqual(publicSync,['js/andamentos/datajud.js']);
 });

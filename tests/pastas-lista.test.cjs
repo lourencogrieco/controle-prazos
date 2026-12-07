@@ -1,0 +1,76 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+// Only SELECT is available in this fixture. No database, deadline or agent runs.
+const row = (id, cliente='Cliente de exemplo') => ({id,numero:'10/2026-'+id,cliente,parteContraria:'Parte contrária',processo:'1234567-00.2026.8.26.0001',tipoServico:'Judicial',servico:'Ação'});
+function setup(reply=()=>({data:[row('one')],count:1,error:null})) {
+  const elements=new Map(),calls=[],opened=[],rebuilds=[];
+  function el(id) {
+    if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',disabled:false,events:{},addEventListener(name,fn){this.events[name]=fn;}});
+    return elements.get(id);
+  }
+  const state={empresaId:'office',pastas:[],prazos:[{id:'deadline',status:'Pendente'}],tarefas:[{id:'task'}]};
+  const ctx={state,document:{getElementById:el,querySelectorAll:()=>[]},db:{from(table){
+    const call={table};calls.push(call);
+    const q={select(...v){call.select=v;return q;},eq(...v){call.eq=v;return q;},order(...v){call.order=v;return q;},or(v){call.or=v;return q;},range(...v){call.range=v;return reply(call,calls.length);}};
+    return q;
+  }},dbParaPasta:r=>({...r}),_stateUpsert(array,r){const i=array.findIndex(x=>x.id===r.id);if(i<0)array.push(r);else array[i]=r;},_reconstruirIndicePastas(){rebuilds.push(true);},abrirPasta:n=>opened.push(n),escAttr:escapeHtml,escHtml:escapeHtml};
+  vm.createContext(ctx);
+  const core=fs.readFileSync('js/core.js','utf8');
+  vm.runInContext(core.slice(core.indexOf('function postgrestIlikeTerm('),core.indexOf('\n}',core.indexOf('function postgrestIlikeTerm('))+2),ctx);
+  let source;
+  if(fs.existsSync('js/pastas/lista.js'))source=fs.readFileSync('js/pastas/lista.js','utf8');
+  else { const s=fs.readFileSync('js/pastas.js','utf8');source=s.slice(s.indexOf('let pastaPagAtual'),s.indexOf('// PASTA DETAIL'));source=source.slice(0,source.lastIndexOf('// ─'));source+='\n'+s.slice(s.lastIndexOf("document.getElementById('pastaPgAnterior')"),s.indexOf('// ── Máscara de moeda')); }
+  vm.runInContext(source,ctx);
+  return {ctx,el,state,calls,opened,rebuilds,set:code=>vm.runInContext(code,ctx)};
+}
+function escapeHtml(v){return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');}
+
+test('consulta é restrita à empresa, busca inclui processo e mantém faixa e ordem',async()=>{
+  const s=setup();s.el('buscaPasta').value='  exemplo,%  ';s.set('pastaPagAtual=2;pastaLinhas=25');
+  await s.ctx.carregarPastasPagina();
+  assert.equal(s.calls[0].table,'pastas');assert.deepEqual(s.calls[0].eq,['empresa_id','office']);
+  assert.deepEqual(s.calls[0].range,[25,49]);assert.equal(s.calls[0].order[0],'created_at');assert.equal(s.calls[0].order[1].ascending,false);
+  assert.match(s.calls[0].or,/numero_processo.ilike.%exemplo  %/);
+  assert.equal(s.calls[0].or.split(',').length,5);
+  assert.equal(s.state.prazos[0].status,'Pendente');assert.equal(s.state.tarefas.length,1);
+});
+
+test('lista mantém seleção de página, totais e escape de conteúdo',async()=>{
+  const s=setup(()=>({data:[row('one','<script>externo</script>')],count:21}));
+  s.set('pastaPagAtual=2');await s.ctx.renderPastaList();
+  assert.match(s.el('tabelaPastasBody').innerHTML,/&lt;script&gt;/);
+  assert.equal(s.el('pastasPaginacaoInfo').textContent,'Exibindo 11 - 20 de 21 • Página');
+  assert.equal(s.el('pastaTotalPaginas').textContent,'de 3');
+  assert.equal(s.el('pastaPgAnterior').disabled,false);assert.equal(s.el('pastaPgProxima').disabled,false);
+});
+
+test('busca vazia e fim da paginação não inventam linhas ou outra página',async()=>{
+  const s=setup(()=>({data:[],count:0}));await s.ctx.renderPastaList();
+  assert.match(s.el('tabelaPastasBody').innerHTML,/Nenhuma pasta encontrada/);
+  assert.equal(s.el('pastasPaginacaoInfo').textContent,'Exibindo 0 - 0 de 0 • Página');
+  assert.equal(s.el('pastaPgAnterior').disabled,true);assert.equal(s.el('pastaPgProxima').disabled,true);
+});
+
+test('redução da quantidade corrige página fora do intervalo e consulta a página correta',async()=>{
+  const s=setup((call,i)=>({data:i===1?[]:[row('one')],count:1}));s.set('pastaPagAtual=3');
+  await s.ctx.renderPastaList();await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(s.calls.map(c=>c.range),[[20,29],[0,9]]);
+  assert.equal(s.el('pastaPgProxima').disabled,true);
+});
+
+test('falha é visível e não remove pastas nem prazos do estado',async()=>{
+  const s=setup(()=>({error:{message:'<falha externa>'}}));s.state.pastas=[row('saved')];
+  await s.ctx.renderPastaList();
+  assert.match(s.el('tabelaPastasBody').innerHTML,/Erro ao carregar pastas: &lt;falha externa&gt;/);
+  assert.equal(s.state.pastas[0].id,'saved');assert.equal(s.state.prazos[0].status,'Pendente');
+});
+
+test('busca e quantidade por página reiniciam a paginação',async()=>{
+  const s=setup();s.set('pastaPagAtual=3');s.el('buscaPasta').events.input();
+  await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(s.calls.at(-1).range,[0,9]);
+  s.set('pastaPagAtual=2');s.el('pastaLinhasPorPagina').events.change({target:{value:'50'}});
+  await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(s.calls.at(-1).range,[0,49]);
+});

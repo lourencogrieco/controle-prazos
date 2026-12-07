@@ -39,4 +39,8 @@ class AgendaDedupTests(unittest.TestCase):
   self.s.resolve_agenda_review(req(source_id=r['source_id'],fingerprint=r['fingerprint'],decision='same',task_id=t,confirmed=True,reason='Mesmo ato confirmado'),'lourenco')
   with self.s.db() as c:self.assertEqual(c.execute("select state from outbox").fetchone()[0],'done')
   self.assertEqual(len(self.s.snapshot()['tasks']),1)
+ def test_unformatted_process_number_is_also_compared(self):
+  remote=row(title='12345670020268260001 Cumprir despacho')
+  self.s.import_agenda([remote]);d=self.s.snapshot()
+  self.assertEqual(len(d['tasks']),1);self.assertEqual(len(d['agenda_reviews']),1)
 if __name__=='__main__':unittest.main()

@@ -1,6 +1,20 @@
 --- a/store.py
 +++ b/store.py
-@@ -37,6 +37,7 @@
+@@ -5,6 +5,13 @@
+ TZ=ZoneInfo('America/Sao_Paulo')
+ LAWYERS={'lourenco':'Lourenço','lucca':'Lucca','jeronimo':'Jerônimo'}
+ CNJ=re.compile(r'\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}')
++def cnj_in_text(text):
++ found=CNJ.search(str(text))
++ if found:return found.group()
++ found=re.search(r'(?<!\d)(\d{7})(\d{2})(\d{4})([1-9])(\d{2})(\d{4})(?!\d)',str(text))
++ if found:
++  a,b,c,d,e,f=found.groups();return f'{a}-{b}.{c}.{d}.{e}.{f}'
++ return ''
+ def now():return dt.datetime.now(TZ).isoformat(timespec='seconds')
+ def uid():return uuid.uuid4().hex
+ def norm(s):return ' '.join(''.join(c for c in unicodedata.normalize('NFKD',html.unescape(re.sub('<[^>]+>',' ',str(s or '')))) if not unicodedata.combining(c)).casefold().split())
+@@ -37,6 +44,7 @@
  CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS filings(id TEXT PRIMARY KEY,task_id TEXT NOT NULL UNIQUE REFERENCES tasks(id),lawyer TEXT NOT NULL,filed_on TEXT NOT NULL,evidence TEXT NOT NULL,actor TEXT NOT NULL,created TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS deadline_decisions(publication_id TEXT PRIMARY KEY REFERENCES publications(id),publication_version INTEGER NOT NULL,status TEXT NOT NULL,reason TEXT NOT NULL,plan_json TEXT NOT NULL,task_id TEXT REFERENCES tasks(id),updated TEXT NOT NULL);
@@ -8,7 +22,7 @@
  ''')
    with self.db() as c:
     if 'sync_target' not in {r['name'] for r in c.execute('PRAGMA table_info(tasks)')}:
-@@ -58,7 +59,10 @@
+@@ -58,7 +66,10 @@
     pubs=[dict(r) for r in c.execute('SELECT id,cnj,published,text,lawyers,version,active,updated FROM publications ORDER BY published DESC')]
     for p in pubs:
      p['lawyers']=json.loads(p['lawyers']);p['communication_count']=c.execute('SELECT count(*) FROM publication_keys WHERE publication_id=?',(p['id'],)).fetchone()[0]
@@ -20,7 +34,16 @@
   def assign_existing(self,who,actor):
    lawyer(who)
    if not who:raise ValueError('Informe o responsável.')
-@@ -115,6 +119,30 @@
+@@ -105,7 +116,7 @@
+   with self.db() as c:
+    c.execute('BEGIN IMMEDIATE')
+    for r in prepared:
+-    sid=r['id'];row=c.execute('SELECT * FROM tasks WHERE source_id=?',(sid,)).fetchone();title=r['titulo'];cnj=CNJ.search(title);cnj=cnj.group() if cnj else ''
++    sid=r['id'];row=c.execute('SELECT * FROM tasks WHERE source_id=?',(sid,)).fetchone();title=r['titulo'];cnj=cnj_in_text(title)
+     if not row:
+      local=c.execute("SELECT * FROM tasks WHERE sync_target='legalhub' AND source_id IS NULL AND title=? AND due=?",(title,r['data'])).fetchall()
+      if len(local)==1:
+@@ -115,6 +126,30 @@
       pending=c.execute("SELECT t.*,o.id as op_id FROM tasks t JOIN outbox o ON o.task_id=t.id WHERE t.source_id IS NULL AND t.title=? AND t.due=? AND o.action='create' AND o.state IN ('pending','sending','uncertain')",(title,r['data'])).fetchall()
       if len(pending)==1:
        existing=pending[0];c.execute("UPDATE tasks SET source_id=?,source_json=?,sync='synced' WHERE id=?",(sid,json.dumps(r,ensure_ascii=False),existing['id']));c.execute("UPDATE outbox SET state='done' WHERE id=?",(existing['op_id'],));continue
@@ -51,7 +74,7 @@
       id=uid();phase='Concluído' if norm(r['status'])=='concluido' else 'Pendente'
       c.execute('INSERT INTO tasks(id,source_id,source_json,title,due,cnj,phase,updated) VALUES(?,?,?,?,?,?,?,?)',(id,sid,json.dumps(r,ensure_ascii=False),title,r['data'],cnj,phase,now()))
       self.audit(c,'task',id,'claudinho','import',None,{'source_id':sid,'title':title,'due':r['data'],'phase':phase},'Registro existente importado');count+=1;continue
-@@ -141,6 +169,32 @@
+@@ -141,6 +176,32 @@
      self.audit(c,'task',old['id'],'claudinho','sync',old,dict(title=title,due=r['data'],phase=phase),'Atualização recebida do Claudinho');count+=1
     c.execute("INSERT OR REPLACE INTO meta VALUES('agenda_last_success',?)",(now(),))
    return count

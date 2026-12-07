@@ -11,4 +11,6 @@ A correção em `claudinho-dedup.patch` foi aplicada ao backend existente `/opt/
 
 Fonte local: `/Users/lourencogrieco/Documents/Codex/2026-12-04/prazos-ng`. A aplicação do patch teve backup do código e do SQLite, verificação de que os arquivos na VPS ainda correspondiam à versão lida e reinício apenas de `ng-prazos.service`.
 
-Verificações: 53 testes do backend passaram, incluindo os seis casos novos desta pasta. Em cópia isolada do banco real, a reimportação repetida das linhas do Claudinho manteve os mesmos 331 prazos. Não foram criados registros fictícios no banco de produção, protocolos ou baixas para testar. Os testes do frontend conferem a comparação, as datas brasileiras e o escape de texto recebido.
+Verificações: 54 testes do backend passaram, incluindo os sete casos novos desta pasta. Em cópia isolada do banco real, a reimportação repetida das linhas do Claudinho manteve os mesmos 331 prazos. Não foram criados registros fictícios no banco de produção, protocolos ou baixas para testar. Os testes do frontend conferem a comparação, as datas brasileiras e o escape de texto recebido.
+
+A comparação também normaliza números CNJ escritos só com os 20 dígitos, sem depender da máscara.

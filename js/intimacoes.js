@@ -76,14 +76,12 @@ function mesmoIdIntimacao(a, b) {
 }
 
 function grauProcessoIntimacao(intim) {
-  if (intim?.grau) return intim.grau;
-  const tribunal = String(intim?.tribunal || '').toLowerCase();
-  if (tribunal.includes('stf')) return 'STF';
-  if (tribunal.includes('stj')) return 'STJ';
-
-  const digits = String(intim?.processo || intim?.numero_processo || '').replace(/\D/g, '');
-  const foro = digits.length >= 20 ? digits.slice(16) : '';
-  return foro === '0000' ? 'G2' : 'G1';
+  return classificarGrauProcessual({
+    grau: intim?.grau,
+    orgao: intim?.orgao || intim?.nome_orgao,
+    tribunal: intim?.tribunal,
+    processo: intim?.processo || intim?.numero_processo,
+  });
 }
 
 function isGrauRecursal(grau) {

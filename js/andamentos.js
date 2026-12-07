@@ -137,10 +137,9 @@ function montarAndamentosComIntimacoesVinculadas(andamentos, pastaId) {
     .filter(i => i.pastaId === pastaId && (i.status || 'pendente') !== 'arquivada')
     .map(i => {
       const numNorm = normalizarNumeroProcesso(i.processo);
-      // Prioridade: grau salvo na intimação > detecção pelo número CNJ > andamentos existentes
-      // (andamentos sincronizados podem estar classificados erroneamente se o processo
-      // mudou de instância após a sincronização)
-      const grau = i.grau || detectarGrauPorProcesso(i.processo, i.tribunal) || grauPorProcesso.get(numNorm) || 'G1';
+      // Classificar o próprio ato: o mesmo CNJ pode ter história em G1 e G2.
+      // Não propagar o grau atual da pasta aos movimentos anteriores.
+      const grau = grauDaIntimacao(i);
 
       return {
         id: `intimacao-${i.id}`,

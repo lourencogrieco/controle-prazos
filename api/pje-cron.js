@@ -1,6 +1,6 @@
 /**
  * Vercel Cron — Sync automático de intimações PJe
- * Schedule: 0 10 * * 1-5  →  07h BRT (10h UTC) em dias úteis (Seg-Sex)
+ * Schedule: 0 11 * * 1-5  →  08h BRT (11h UTC) em dias úteis (Seg-Sex)
  *
  * Env vars necessárias no Vercel:
  *   CRON_SECRET       — segredo para proteger o endpoint
@@ -46,17 +46,13 @@ export default async function handler(req, res) {
       }
     );
 
-    const text = await response.text();
-    let payload;
-    try { payload = JSON.parse(text); } catch { payload = { raw: text }; }
-
-    if (!response.ok) {
-      console.error('[pje-cron] Edge Function erro:', response.status, payload);
-      return res.status(502).json({ ok: false, status: response.status, ...payload });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || payload?.ok !== true) {
+      console.error('[pje-cron] Conector não confirmou conclusão. HTTP', response.status);
+      return res.status(502).json({ ...(payload && typeof payload === 'object' ? payload : {}), status: response.status, ok: false });
     }
 
-    console.log('[pje-cron] Sync concluído:', payload);
-    return res.status(200).json({ ok: true, ...payload });
+    return res.status(200).json(payload);
 
   } catch (err) {
     console.error('[pje-cron] Erro:', err);

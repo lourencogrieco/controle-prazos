@@ -43,17 +43,13 @@ export default async function handler(req, res) {
       },
     );
 
-    const text = await response.text();
-    let payload;
-    try { payload = JSON.parse(text); } catch { payload = { raw: text }; }
-
-    if (!response.ok) {
-      console.error('[notificar-prazos-cron] Edge Function erro:', response.status, payload);
-      return res.status(502).json({ ok: false, status: response.status, ...payload });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || payload?.ok !== true) {
+      console.error('[notificar-prazos-cron] Conector não confirmou conclusão. HTTP', response.status);
+      return res.status(502).json({ ...(payload && typeof payload === 'object' ? payload : {}), status: response.status, ok: false });
     }
 
-    console.log('[notificar-prazos-cron] Concluído:', payload);
-    return res.status(200).json({ ok: true, ...payload });
+    return res.status(200).json(payload);
 
   } catch (err) {
     console.error('[notificar-prazos-cron] Erro:', err);

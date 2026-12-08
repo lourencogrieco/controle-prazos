@@ -251,9 +251,9 @@ async function abrirSessaoDoUsuario(user) {
   if (avatarEl) { avatarEl.textContent = iniciais; avatarEl.title = nome; }
 
   aplicarPermissoes();
+  esconderLogin();
   await carregarDados();
   if (state.user?.id !== user.id || state.empresaId !== data.empresa_id) return;
-  esconderLogin();
   window.NGPrazos?.mount(state.empresaId);
   aplicarPermissoes();
   _iniciarRealtime();

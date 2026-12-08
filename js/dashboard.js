@@ -207,7 +207,7 @@ function renderDashboard() {
   const eventosPainel = _dashboardMostrarTodos() ? agendaEventos : agendaEventos.filter(eventoDaMinhaAgenda);
 
   const tarefasPendentes = tarefasPainel.filter(t => t.status !== 'Concluída').length;
-  const prazosSemana     = prazosPainel.filter(p => {
+  const prazosHoje = prazosPainel.filter(p => {
     if (p.status === 'Concluído') return false;
     return p.prazoFatal === hojePainel;
   }).length;
@@ -217,14 +217,14 @@ function renderDashboard() {
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   set('dashTarefasPendentes', tarefasPendentes);
   set('dashTarefasLabel',     `Tarefa${tarefasPendentes !== 1 ? 's' : ''} a fazer`);
-  set('dashPrazosSemana',     prazosSemana);
+  set('dashPrazosHoje',     prazosHoje);
   set('dashPrazosVencidos',   prazosVencidos);
 
   renderDashboardRiscos();
   const integrated=window.NGPrazos?.active, connection=integrated?window.NGPrazos.getDashboard():null;
   const source=document.getElementById('dashPrazosFonte');
   if(source){source.hidden=!integrated;source.textContent=connection?(connection.error?'Atualização de prazos indisponível. Confira a conexão; os últimos dados carregados foram preservados.':connection.loaded?'Prazos do controle integrado · atualizados às '+new Date(connection.updatedAt).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Conectando aos prazos do controle integrado…'):'';}
-  if(integrated&&!connection.loaded){set('dashPrazosSemana','—');set('dashPrazosVencidos','—');set('riskPrazosVencidos','—');}
+  if(integrated&&!connection.loaded){set('dashPrazosHoje','—');set('dashPrazosVencidos','—');set('riskPrazosVencidos','—');}
 
   // ── Alertas de prazos urgentes ─────────────────────────────────────
   const alertas = prazosPainel.filter(p => {
@@ -251,19 +251,19 @@ function renderDashboard() {
     }
   }
 
-  // ── Próximos prazos ────────────────────────────────────────────────
-  const proximos = prazosPainel
-    .filter(p => p.status !== 'Concluído' && p.prazoFatal === hojePainel)
-    .sort((a, b) => (a.prazoFatal || '').localeCompare(b.prazoFatal || ''))
-    .slice(0, 6);
+  const semanaAtual = intervaloFiltroPrazos('atual', null, hojePainel);
+  const prazosDaSemana = prazosPainel
+    .filter(p => p.status !== 'Concluído' && p.status !== 'Cancelado' && dataNoFiltroPrazos(p.prazoFatal, semanaAtual))
+    .sort((a, b) => a.prazoFatal.localeCompare(b.prazoFatal));
 
   const contPrazos = document.getElementById('dashProximosPrazos');
   if (contPrazos) {
-    contPrazos.innerHTML = integrated&&!connection.loaded ? '<p class="dash-empty">Aguardando conexão com o controle de prazos.</p>' : proximos.length
-      ? proximos.map(p => {
+    contPrazos.innerHTML = integrated&&!connection.loaded ? '<p class="dash-empty">Aguardando conexão com o controle de prazos.</p>' : prazosDaSemana.length
+      ? prazosDaSemana.map(p => {
           const diff  = daysUntil(p.prazoFatal);
           const cor   = diff <= 3 ? 'var(--red)' : diff <= 7 ? '#e07a17' : 'var(--mu)';
-          const label = diff === 0 ? 'Hoje' : diff + 'd';
+          const [, mes, dia] = p.prazoFatal.split('-');
+          const label = p.prazoFatal === hojePainel ? 'Hoje' : dia + '/' + mes;
           const id = escAttr(p.id);
           return `<div class="dash-list-item" style="cursor:pointer" onclick="navegarParaPrazo('${id}')" title="Abrir prazo">
             <span class="dash-item-dot" style="background:${cor}"></span>
@@ -272,7 +272,7 @@ function renderDashboard() {
             <span class="dash-item-days" style="color:${cor}">${escHtml(label)}</span>
           </div>`;
         }).join('')
-      : '<div class="dash-empty">Nenhum prazo pendente para hoje neste filtro.</div>';
+      : '<div class="dash-empty">Nenhum prazo pendente nesta semana para este filtro.</div>';
   }
 
   // ── Tarefas pendentes ──────────────────────────────────────────────

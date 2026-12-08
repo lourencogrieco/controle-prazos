@@ -101,6 +101,18 @@
       <div class="dashboard-grid">
         <div class="dash-card">
           <div class="dash-card-head">
+            <span class="dash-label">PRAZOS DE HOJE</span>
+            <button class="dash-refresh" onclick="carregarDados()" title="Atualizar">↻</button>
+          </div>
+          <a href="#" class="dash-stat" onclick="navegarParaPrazosDeHoje();return false">
+            <strong id="dashPrazosHoje">—</strong>
+            <span>Vencendo hoje</span>
+          </a>
+          <p class="dash-time" id="time2">Atualizado às --:--:--</p>
+        </div>
+
+        <div class="dash-card">
+          <div class="dash-card-head">
             <span class="dash-label">TAREFAS EM ABERTO</span>
             <button class="dash-refresh" onclick="carregarDados()" title="Atualizar">↻</button>
           </div>
@@ -109,18 +121,6 @@
             <span id="dashTarefasLabel">Tarefa(s) a fazer</span>
           </a>
           <p class="dash-time" id="time1">Atualizado às --:--:--</p>
-        </div>
-
-        <div class="dash-card">
-          <div class="dash-card-head">
-            <span class="dash-label">PRAZOS DE HOJE</span>
-            <button class="dash-refresh" onclick="carregarDados()" title="Atualizar">↻</button>
-          </div>
-          <a href="#" class="dash-stat" onclick="navegarParaPrazosDeHoje();return false">
-            <strong id="dashPrazosSemana">—</strong>
-            <span>Vencendo hoje</span>
-          </a>
-          <p class="dash-time" id="time2">Atualizado às --:--:--</p>
         </div>
 
         <div class="dash-card">
@@ -167,7 +167,7 @@
       <div class="dash-panel-row">
         <div class="dash-panel">
           <div class="dash-card-head">
-            <span class="dash-label">Prazos de Hoje</span>
+            <span class="dash-label">Prazos da semana</span>
             <button class="dash-refresh" onclick="carregarDados()" title="Atualizar">↻</button>
           </div>
           <div class="dash-list" id="dashProximosPrazos"></div>
@@ -3396,7 +3396,7 @@
 <script src="js/mappers.js?v=76"></script>
 <script src="js/produtividade.js?v=1"></script>
 <script src="js/agenda/filtro.js?v=2"></script>
-<script src="js/dashboard.js?v=70"></script>
+<script src="js/dashboard.js?v=71"></script>
 <script src="js/nav.js?v=64"></script>
 <script src="js/atividades.js?v=55"></script>
 <script src="js/prospeccao.js?v=57"></script>

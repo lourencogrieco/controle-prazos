@@ -321,6 +321,7 @@ async function carregarEventosAgenda(empresaId) {
 async function carregarDados() {
   const eid = state.empresaId;
   const seq = ++_carregarDadosSeq;
+  state.origemParcelasConfirmada = null;
 
   if (eid) {
     await db.rpc('limpar_intimacoes_arquivadas', { p_dias: 14 })
@@ -439,6 +440,7 @@ async function carregarDadosSecundarios(eid, seq = _carregarDadosSeq) {
     if (erros.length) console.warn('Carga secundária incompleta:', erros.map(e => e.message).join(' | '));
     if (seq !== _carregarDadosSeq || eid !== state.empresaId) return;
 
+    state.origemParcelasConfirmada = financeiro && !cob.error && !ctp.error ? eid : null;
     if (!hon.error) state.honorarios = (hon.data || []).map(dbParaHonorario);
     if (!cob.error) state.cobrancas = (cob.data || []).map(dbParaCobranca);
     if (!ctp.error) state.contasPagar = (ctp.data || []).map(dbParaContaPagar);

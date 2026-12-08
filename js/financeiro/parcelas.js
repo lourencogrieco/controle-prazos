@@ -73,7 +73,8 @@ function _cobrancaSemGrupoDaMesmaSerie(base, item) {
 function _idsCobrancasDaSerie(cobranca) {
   if (!cobranca) return [];
   const lista = state.cobrancas || [];
-  const grupoId = cobranca.grupoId || (Number(cobranca.parcelaTotal || 0) > 1 ? cobranca.id : null);
+  const base = _baseDaParcelaFinanceira(lista, cobranca, _mesmaSerieFinanceira);
+  const grupoId = cobranca.grupoId || base?.grupoId || base?.id;
 
   const idsGrupo = lista.filter(item => {
     if (item.id === cobranca.id) return true;
@@ -84,6 +85,8 @@ function _idsCobrancasDaSerie(cobranca) {
 
   const ids = lista.filter(item => {
     if (item.id === cobranca.id) return true;
+    if (grupoId && (item.id === grupoId || item.grupoId === grupoId)) return true;
+    if (!grupoId || item.grupoId || Number(item.parcelaNum) === 1) return false;
     if (_cobrancaSemGrupoDaMesmaSerie(cobranca, item)) return true;
     return false;
   }).map(item => item.id);
@@ -122,7 +125,8 @@ function _contaSemGrupoDaMesmaSerie(base, item) {
 function _idsContasDaSerie(conta) {
   if (!conta) return [];
   const lista = state.contasPagar || [];
-  const grupoId = conta.grupoId || (Number(conta.parcelaTotal || 0) > 1 ? conta.id : null);
+  const base = _baseDaParcelaFinanceira(lista, conta, _mesmaSerieContaPagar);
+  const grupoId = conta.grupoId || base?.grupoId || base?.id;
 
   const idsGrupo = lista.filter(item => {
     if (item.id === conta.id) return true;
@@ -133,6 +137,8 @@ function _idsContasDaSerie(conta) {
 
   const ids = lista.filter(item => {
     if (item.id === conta.id) return true;
+    if (grupoId && (item.id === grupoId || item.grupoId === grupoId)) return true;
+    if (!grupoId || item.grupoId || Number(item.parcelaNum) === 1) return false;
     if (_contaSemGrupoDaMesmaSerie(conta, item)) return true;
     return false;
   }).map(item => item.id);
@@ -148,7 +154,7 @@ function _contaTemSerie(conta) {
     || !!conta.grupoId;
 }
 
-let _syncParcelasFinanceirasRodou = false;
+let _empresaComParcelasConferidas = null;
 let _syncParcelasFinanceirasEmAndamento = false;
 
 function _mesmaSerieFinanceira(a, b) {
@@ -171,7 +177,7 @@ function _parcelasAusentes(lista, base) {
     const vencimento = _vencimentoParcela(base.vencimento, base.recorrencia, num - 1);
     const existe = lista.some(item => {
       if (item.id === base.id) return false;
-      if (item.grupoId && item.grupoId === grupoId && Number(item.parcelaNum) === num) return true;
+      if (item.grupoId) return item.grupoId === grupoId && Number(item.parcelaNum) === num;
       if (!_mesmaSerieFinanceira(base, item)) return false;
       if (item.vencimento !== vencimento) return false;
       return !item.parcelaNum || Number(item.parcelaNum) === num;
@@ -183,7 +189,6 @@ function _parcelasAusentes(lista, base) {
 
 function _rowCobrancaParcela(base, info, grupoId) {
   return {
-    id:              uid(),
     empresa_id:      state.empresaId,
     cliente_nome:    base.clienteNome || null,
     descricao:       base.descricao || '',
@@ -203,7 +208,6 @@ function _rowCobrancaParcela(base, info, grupoId) {
 
 function _rowContaParcela(base, info, grupoId) {
   return {
-    id:              uid(),
     empresa_id:      state.empresaId,
     descricao:       base.descricao || '',
     tipo:            base.tipo || null,
@@ -220,7 +224,20 @@ function _rowContaParcela(base, info, grupoId) {
   };
 }
 
+// A mesma parcela recuperada em duas sessões precisa ter a mesma chave no banco.
+async function _idParcelaRecuperada(tabela, row) {
+  const chave = JSON.stringify([row.empresa_id, tabela, row.grupo_id, row.parcela_num]);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(chave));
+  const bytes = new Uint8Array(digest, 0, 16);
+  bytes[6] = (bytes[6] & 15) | 128;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join('-');
+}
+
 async function _completarParcelasTabela(tabela, lista, mapper, rowFactory) {
+  const empresaId = state.empresaId;
+  let criadas = 0;
   const novos = [];
   const atualizacoesGrupo = [];
 
@@ -239,14 +256,18 @@ async function _completarParcelasTabela(tabela, lista, mapper, rowFactory) {
     const { error } = await db.from(tabela)
       .update({ grupo_id: row.grupo_id })
       .eq('id', row.id)
-      .eq('empresa_id', state.empresaId);
+      .eq('empresa_id', empresaId);
     if (error) throw error;
   }
 
   if (novos.length) {
-    const { error } = await db.from(tabela).insert(novos);
+    for (const row of novos) row.id = await _idParcelaRecuperada(tabela, row);
+    if (empresaId !== state.empresaId) return 0;
+    const { data, error } = await db.from(tabela)
+      .upsert(novos, { onConflict: 'id', ignoreDuplicates: true }).select('*');
     if (error) throw error;
-    novos.map(mapper).forEach(item => _stateUpsert(lista, item));
+    criadas = data.length;
+    data.map(mapper).forEach(item => _stateUpsert(lista, item));
   }
 
   lista.forEach(item => {
@@ -254,7 +275,7 @@ async function _completarParcelasTabela(tabela, lista, mapper, rowFactory) {
     if (upd) item.grupoId = upd.grupo_id;
   });
 
-  return novos.length;
+  return criadas;
 }
 
 function _baseDaParcelaFinanceira(lista, item, mesmaSerieFn) {
@@ -266,17 +287,17 @@ function _baseDaParcelaFinanceira(lista, item, mesmaSerieFn) {
     const porGrupo = (lista || []).find(base =>
       base.id === grupoId || (base.grupoId === grupoId && Number(base.parcelaNum || 0) === 1)
     );
-    if (porGrupo) return porGrupo;
+    return porGrupo || null;
   }
 
   const num = Number(item.parcelaNum || 0);
-  const vencBase = num > 1 ? _vencimentoParcela(item.vencimento, item.recorrencia, -(num - 1)) : null;
-  return (lista || []).find(base =>
+  const candidatas = (lista || []).filter(base =>
     base.id !== item.id
     && Number(base.parcelaNum || 0) === 1
     && mesmaSerieFn(base, item)
-    && (!vencBase || base.vencimento === vencBase)
-  ) || null;
+    && (!item.vencimento || num < 2 || _vencimentoParcela(base.vencimento, base.recorrencia, num - 1) === item.vencimento)
+  );
+  return candidatas.length === 1 ? candidatas[0] : null;
 }
 
 async function _registrarParcelasExcluidasFinanceiro(tabela, lista, itens, mesmaSerieFn) {
@@ -306,7 +327,8 @@ async function _registrarParcelasExcluidasFinanceiro(tabela, lista, itens, mesma
 }
 
 async function sincronizarParcelasFinanceirasExistentes() {
-  if (_syncParcelasFinanceirasRodou || _syncParcelasFinanceirasEmAndamento || !state.empresaId) return;
+  const empresaId = state.empresaId;
+  if (!empresaId || state.origemParcelasConfirmada !== empresaId || _empresaComParcelasConferidas === empresaId || _syncParcelasFinanceirasEmAndamento) return;
   if (![...(state.cobrancas || []), ...(state.contasPagar || [])].some(item => Number(item.parcelaTotal || 0) > 1)) {
     return;
   }
@@ -314,7 +336,10 @@ async function sincronizarParcelasFinanceirasExistentes() {
   _syncParcelasFinanceirasEmAndamento = true;
   try {
     const criadasCobrancas = await _completarParcelasTabela('cobrancas', state.cobrancas || [], dbParaCobranca, _rowCobrancaParcela);
+    if (state.empresaId !== empresaId || state.origemParcelasConfirmada !== empresaId) return;
     const criadasContas = await _completarParcelasTabela('contas_pagar', state.contasPagar || [], dbParaContaPagar, _rowContaParcela);
+    if (state.empresaId !== empresaId) return;
+    _empresaComParcelasConferidas = empresaId;
     const total = criadasCobrancas + criadasContas;
     if (total) {
       renderFinVisaoGeral();
@@ -326,7 +351,6 @@ async function sincronizarParcelasFinanceirasExistentes() {
     console.warn('Falha ao completar parcelas financeiras:', err.message);
     toast('Não consegui completar parcelas antigas: ' + err.message, 'error');
   } finally {
-    _syncParcelasFinanceirasRodou = true;
     _syncParcelasFinanceirasEmAndamento = false;
   }
 }

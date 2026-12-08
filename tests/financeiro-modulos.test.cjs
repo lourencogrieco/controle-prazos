@@ -37,3 +37,36 @@ test('carregamento não grava e a entrada do financeiro mantém um único dispar
   assert.equal(listeners.filter(x=>x.id==='formDarBaixa'&&x.n==='submit').length,1);
   assert.equal(listeners.filter(x=>x.id==='formCobranca'&&x.n==='submit').length,1);
 });
+
+test('séries com características iguais preservam a identidade nas duas tabelas', () => {
+  const {ctx:c,state}=setup();
+  const base={id:'a',grupoId:'a',vencimento:'2026-01-31',parcelaNum:1,parcelaTotal:2,recorrencia:'mensal',descricao:'igual',valor:40};
+  const outra={...base,id:'b',grupoId:'b'};
+  const segunda={...outra,id:'b2',parcelaNum:2,vencimento:'2026-02-28'};
+  const lista=[base,outra,segunda];
+  state.cobrancas=lista;
+  state.contasPagar=lista;
+  assert.deepEqual([...c._idsCobrancasDaSerie(base)],['a']);
+  assert.deepEqual([...c._idsContasDaSerie(base)],['a']);
+  assert.equal(c._parcelasAusentes(lista,base).length,1);
+  assert.equal(c._baseDaParcelaFinanceira([base],{...segunda,vencimento:'2026-03-31',parcelaNum:3},()=>true),null);
+});
+
+test('dois navegadores conciliando a mesma parcela obtêm uma única inclusão', async () => {
+  const {ctx:c}=setup();
+  c.crypto=require('node:crypto').webcrypto;
+  c.TextEncoder=TextEncoder;
+  c._stateUpsert=(lista,item)=>lista.push(item);
+  const persistidos=new Map();
+  c.db={from:()=>({upsert:(rows,opcoes)=>({select:async()=>{
+    assert.equal(opcoes.ignoreDuplicates,true);
+    const data=rows.filter(row=>!persistidos.has(row.id));
+    data.forEach(row=>persistidos.set(row.id,row));
+    return {data};
+  }})})};
+  const base={id:'serie',grupoId:'serie',vencimento:'2026-01-31',parcelaNum:1,parcelaTotal:2,recorrencia:'mensal',valor:50};
+  const completar=()=>c._completarParcelasTabela('cobrancas',[{...base}],row=>({id:row.id,parcelaNum:row.parcela_num}),c._rowCobrancaParcela);
+  const resultados=await Promise.all([completar(),completar()]);
+  assert.equal(resultados.reduce((a,b)=>a+b,0),1);
+  assert.equal(persistidos.size,1);
+});

@@ -48,3 +48,14 @@ test('opções incluem responsáveis antigos e escapam rótulos sem alterar cada
   s.ctx.renderTarefasAba();assert.match(s.el('filtroTarefasResponsavel').innerHTML,/&lt;Nome antigo&gt;/);
   assert.equal((s.el('filtroTarefasResponsavel').innerHTML.match(/value="pessoa:pessoa um"/g)||[]).length,1);
 });
+
+test('atalho de tarefas em aberto exclui concluídas e respeita o escopo do painel',()=>{
+  const s=setup();
+  s.ctx.navegarPara=()=>{};
+  vm.runInContext(fs.readFileSync('js/dashboard.js','utf8'),s.ctx);
+  s.ctx._dashboardMostrarTodos=()=>true;
+  s.ctx.navegarParaTarefasDoPainel();
+  assert.deepEqual(s.ids(),['own','shared','unassigned']);
+  s.ctx.navegarParaTarefasDoPainel(true);
+  assert.deepEqual(s.ids(),['unassigned']);
+});

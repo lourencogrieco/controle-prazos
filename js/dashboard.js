@@ -1,9 +1,9 @@
 // Integrated deadlines are a projection only; native historical rows stay intact.
 function _dashboardPrazos(todos = _dashboardMostrarTodos()) {
   const ng=window.NGPrazos;
-  if(!ng?.active) return state.prazos.filter(p=>_dashboardResponsavelEhUsuario(p.responsavel, todos));
+  if(!ng?.active) return state.prazos.filter(p=>p.status !== 'Cancelado' && _dashboardResponsavelEhUsuario(p.responsavel, todos));
   const d=ng.getDashboard();
-  return d.tasks.filter(t=>todos || (!!d.user?.id && (t.responsibleIds || [t.lawyer]).includes(d.user.id))).map(t=>({
+  return d.tasks.filter(t=>t.phase !== 'Cancelado').filter(t=>todos || (!!d.user?.id && (t.responsibleIds || [t.lawyer]).includes(d.user.id))).map(t=>({
     id:t.id,integrated:true,cliente:t.client||t.cnj||t.title,pastaNr:t.cnj,
     tipoPrazo:t.title,prazoFatal:t.due,status:t.phase,completed_by:t.completed_by,completed_name:t.completed_name,completed_at:t.completed_at,responsavel:t.responsibleLabel||d.lawyers[t.lawyer]||'Não informado'
   }));
@@ -117,15 +117,16 @@ function navegarParaPrazosDeHoje() {
   window.NGPrazos?.showToday?.(_dashboardMostrarTodos());
 }
 
-function navegarParaTarefasDoPainel() {
+function navegarParaTarefasDoPainel(semResponsavel = false) {
   navegarPara('atividades');
   document.querySelector('.subtab[data-subtab="tarefas"]')?.click();
   if (typeof atualizarFiltroResponsaveisTarefas === 'function') atualizarFiltroResponsaveisTarefas();
   const responsavel = document.getElementById('filtroTarefasResponsavel');
-  if (responsavel) responsavel.value = _dashboardMostrarTodos() ? '' : 'meu';
-  for (const id of ['buscaTarefas','filtroTarefasTipo','filtroTarefasStatus']) {
+  if (responsavel) responsavel.value = semResponsavel ? 'sem-responsavel' : _dashboardMostrarTodos() ? '' : 'meu';
+  for (const id of ['buscaTarefas','filtroTarefasTipo']) {
     const el = document.getElementById(id); if (el) el.value = '';
   }
+  document.getElementById('filtroTarefasStatus').value = 'abertas';
   if (typeof renderTarefasAba === 'function') renderTarefasAba();
 }
 
@@ -155,7 +156,8 @@ function navegarParaEvento(eventoId) {
 function abrirRisco(tipo) {
   if (tipo === 'prazos_vencidos') {
     navegarPara('atividades');
-    setTimeout(() => document.querySelector('[data-subtab=prazos]')?.click(), 80);
+    document.querySelector('[data-subtab=prazos]')?.click();
+    window.NGPrazos?.showPeriod?.('anteriores', _dashboardMostrarTodos());
     return;
   }
   if (tipo === 'intimacoes_pendentes') {
@@ -173,8 +175,7 @@ function abrirRisco(tipo) {
     return;
   }
   if (tipo === 'tarefas_sem_responsavel') {
-    navegarPara('atividades');
-    setTimeout(() => document.querySelector('[data-subtab=tarefas]')?.click(), 80);
+    if (_dashboardMostrarTodos() && _dashboardVisaoEmpresa()) navegarParaTarefasDoPainel(true);
     return;
   }
   if (tipo === 'financeiro_vencido') navegarPara('financeiro');
@@ -198,7 +199,7 @@ function renderDashboard() {
     return p.prazoFatal === hojePainel;
   }).length;
   const prazosVencidos = prazosPainel.filter(p =>
-    p.status !== 'Concluído' && daysUntil(p.prazoFatal) < 0
+    p.status !== 'Concluído' && p.prazoFatal && p.prazoFatal < hojePainel
   ).length;
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   set('dashTarefasPendentes', tarefasPendentes);
@@ -329,9 +330,9 @@ function renderDashboard() {
 }
 
 function renderDashboardRiscos() {
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = _dashboardHoje();
   const prazosVencidos = _dashboardPrazos()
-    .filter(p => p.status !== 'Concluído' && daysUntil(p.prazoFatal) < 0)
+    .filter(p => p.status !== 'Concluído' && p.prazoFatal && p.prazoFatal < hoje)
     .sort((a, b) => (a.prazoFatal || '').localeCompare(b.prazoFatal || ''));
   const intimacoesPendentes = state.intimacoes
     .filter(_dashboardIntimacaoDoUsuario)

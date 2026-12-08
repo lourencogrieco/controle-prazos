@@ -7,6 +7,10 @@ function intervaloFiltroPrazos(modo, dia, hoje) {
   if (modo === 'hoje') return {inicio:hoje,fim:hoje};
   if (modo === 'dia') return valido(dia) ? {inicio:dia,fim:dia} : null;
   const base = new Date(hoje + 'T12:00:00Z');
+  if (modo === 'anteriores') {
+    base.setUTCDate(base.getUTCDate() - 1);
+    return {inicio:null, fim:base.toISOString().slice(0,10)};
+  }
   if (modo === 'mes' || modo === 'mes-anterior') {
     base.setUTCDate(1);
     if (modo === 'mes-anterior') base.setUTCMonth(base.getUTCMonth()-1);
@@ -21,7 +25,8 @@ function intervaloFiltroPrazos(modo, dia, hoje) {
 
 function dataNoFiltroPrazos(data, intervalo) {
   if (!intervalo) return false;
-  return intervalo.inicio === null || (data >= intervalo.inicio && data <= intervalo.fim);
+  if (intervalo.inicio === null && intervalo.fim === null) return true;
+  return !!data && (!intervalo.inicio || data >= intervalo.inicio) && data <= intervalo.fim;
 }
 
 function correspondeResponsavelPrazo(registro, filtro, usuarioId, publicacao=false) {

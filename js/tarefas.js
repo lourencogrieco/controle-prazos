@@ -252,7 +252,8 @@ function tarefasFiltradas() {
     const nomes = responsaveisDaTarefa(t).map(normalizarResponsavelTarefa);
     const responsavel = filtro === '' || (filtro === 'sem-responsavel' ? !nomes.length : !!alvo && nomes.includes(alvo));
     const m = !busca || String(t.titulo || '').toLowerCase().includes(busca) || String(t.descricao || '').toLowerCase().includes(busca);
-    return responsavel && m && (!tipo || t.tipo === tipo) && (!status || t.status === status);
+    const situacao = status === 'abertas' ? t.status !== 'Concluída' : !status || t.status === status;
+    return responsavel && m && (!tipo || t.tipo === tipo) && situacao;
   });
 }
 

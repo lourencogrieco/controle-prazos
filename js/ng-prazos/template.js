@@ -56,6 +56,7 @@ function templatePrazosEscritorio() {
     '<select id="ngp-week" aria-label="Filtrar por período">',
     '<option value="hoje" selected>Hoje</option>',
     '<option value="dia">Escolher dia</option>',
+    '<option value="anteriores">Antes de hoje</option>',
     '<option value="atual">Esta semana</option>',
     '<option value="proxima">Próxima semana</option>',
     '<option value="">As duas semanas</option>',

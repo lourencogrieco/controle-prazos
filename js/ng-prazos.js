@@ -7,7 +7,7 @@
     dashboardError = '',
     dashboardUpdatedAt = '',
     openTask = null,
-    showToday = null,
+    showPeriod = null,
     refreshNative = null;
   const root = document.getElementById('ng-prazos-preview'),
     publicacoes = document.getElementById('lhub-publicacoes-prazos');
@@ -30,9 +30,12 @@
       return true;
     },
     showToday(todos = false) {
-      if (!showToday) return false;
+      return this.showPeriod('hoje', todos);
+    },
+    showPeriod(period, todos = false) {
+      if (!showPeriod) return false;
       root.hidden = false;
-      showToday(todos);
+      showPeriod(period, todos);
       return true;
     },
     refreshNative() { refreshNative?.(); },
@@ -53,7 +56,7 @@
       dashboardError = '';
       dashboardUpdatedAt = '';
       openTask = null;
-      showToday = null;
+      showPeriod = null;
       refreshNative = null;
       root.hidden = true;
       root.replaceChildren();
@@ -208,6 +211,7 @@
       const period = $('#ngp-week').value, interval = selectedPeriod();
       $('#ngp-day').hidden = period !== 'dia';
       $('#period-label').textContent = period === 'all' ? 'Todo o histórico'
+        : period === 'anteriores' ? 'Antes de hoje'
         : !interval ? 'Escolha uma data'
         : period === 'hoje' ? `Hoje · ${day(interval.inicio)}`
         : period === 'dia' ? day(interval.inicio)
@@ -753,13 +757,13 @@
     });
 
     refreshNative = () => { if (!disposed && !editing) render(); };
-    showToday = (todos) => {
+    showPeriod = (period, todos) => {
       view = 'prazos';
       selected = null;
       page = 0;
       editing = false;
       reviewOnly = false;
-      $('#ngp-week').value = 'hoje';
+      $('#ngp-week').value = period;
       $('#ngp-lawyer').value = todos ? '' : 'meu';
       $('#ngp-search').value = '';
       render();

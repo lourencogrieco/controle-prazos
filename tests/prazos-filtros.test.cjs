@@ -139,3 +139,15 @@ test('lista apresenta pasta, partes e datas, inclusive em buscas por pasta ou pa
   }
   assert.ok(s.requests.every(r => r.method === 'GET'));
 });
+
+test('atalho do radar mostra só datas anteriores a hoje e preserva o responsável',async()=>{
+  const s=await setup();
+  s.midnight();
+  assert.equal(s.ctx.window.NGPrazos.showPeriod('anteriores',false),true);
+  assert.equal(s.el('#ngp-week').value,'anteriores');
+  assert.equal(s.el('#ngp-open').textContent,1);
+  assert.match(s.el('#ngp-rows').innerHTML,/Prazo próprio hoje/);
+  s.ctx.window.NGPrazos.showPeriod('anteriores',true);
+  assert.equal(s.el('#ngp-open').textContent,2);
+  assert.equal(JSON.stringify(s.data),s.before);
+});

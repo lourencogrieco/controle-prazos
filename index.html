@@ -128,7 +128,7 @@
             <span class="dash-label">PRAZOS VENCIDOS</span>
             <button class="dash-refresh" onclick="carregarDados()" title="Atualizar">↻</button>
           </div>
-          <a href="#" class="dash-stat dash-stat--alert" onclick="document.querySelector('[data-view=atividades]').click();document.querySelector('[data-subtab=prazos]').click()">
+          <a href="#" class="dash-stat dash-stat--alert" onclick="abrirRisco('prazos_vencidos');return false">
             <strong id="dashPrazosVencidos">—</strong>
             <span>Vencidos e pendentes</span>
           </a>
@@ -261,6 +261,7 @@
           <label class="select-field">
             <select id="filtroTarefasStatus">
               <option value="">Todos os status</option>
+              <option value="abertas">Em aberto</option>
               <option>Pendente</option>
               <option>Em andamento</option>
               <option>Concluída</option>

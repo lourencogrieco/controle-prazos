@@ -45,7 +45,9 @@ ${tipo !== 'cont' ? `<div class="rec-row"><span>Cliente</span><strong>${cliente}
 </body></html>`;
 
   const w = window.open('', '_blank', 'width=700,height=600');
-  if (w) { w.document.write(html); w.document.close(); }
+  if (!w) { toast('Permita abrir a janela de impressão neste navegador.', 'error'); return; }
+  w.document.write(html);
+  w.document.close();
 }
 
 // ── Relatórios ────────────────────────────────────────────────────────
@@ -194,16 +196,15 @@ function relFinExportarCSV() {
   const tbody = document.getElementById('relFinBody');
   if (!tbody) return;
 
-  const rows = Array.from(tbody.querySelectorAll('tr:not(.tbl-empty)'));
+  const rows = Array.from(tbody.querySelectorAll('tr')).filter(tr => !tr.querySelector('.tbl-empty'));
   if (!rows.length) { toast('Nenhum dado para exportar.', 'error'); return; }
 
   const headers = Array.from(document.getElementById('relFinThead').querySelectorAll('th'))
-    .map(th => `"${th.textContent.trim()}"`).join(';');
+    .map(th => celulaCSV(th.textContent.trim())).join(';');
 
   const lines = rows.map(tr =>
     Array.from(tr.querySelectorAll('td')).map(td => {
-      const txt = td.textContent.trim().replace(/\s+/g, ' ').replace(/"/g, '""');
-      return `"${txt}"`;
+      return celulaCSV(td.textContent.trim());
     }).join(';')
   );
 
@@ -256,7 +257,7 @@ function relFinExportarPDF() {
         c.categoria || '—',
         c.vencimento ? formatDate(c.vencimento) : '—',
         formatCurrency(c.valor),
-        `<span style="color:${stColor};font-weight:600">${stLabel}</span>`,
+        { label: stLabel, color: stColor },
         c.dataPagamento ? formatDate(c.dataPagamento) : '—',
       ];
     };
@@ -268,7 +269,7 @@ function relFinExportarPDF() {
       if (fCat && c.tipo !== fCat) return false;
       if (fDe  && (c.vencimento || '') < fDe)  return false;
       if (fAte && (c.vencimento || '') > fAte + '-31') return false;
-      if (busca && !c.descricao.toLowerCase().includes(busca)) return false;
+      if (busca && !(c.descricao || '').toLowerCase().includes(busca)) return false;
       return true;
     }).sort((a, b) => (a.vencimento || '').localeCompare(b.vencimento || ''));
 
@@ -282,7 +283,7 @@ function relFinExportarPDF() {
         c.tipo || '—',
         c.vencimento ? formatDate(c.vencimento) : '—',
         formatCurrency(c.valor),
-        `<span style="color:${stColor};font-weight:600">${stLabel}</span>`,
+        { label: stLabel, color: stColor },
         c.dataPagamento ? formatDate(c.dataPagamento) : '—',
       ];
     };
@@ -307,7 +308,7 @@ function relFinExportarPDF() {
         d.categoria || '—',
         d.data ? formatDate(d.data) : '—',
         formatCurrency(d.valor),
-        `<span style="color:${stColor};font-weight:600">${stLabel}</span>`,
+        { label: stLabel, color: stColor },
       ];
     };
   }
@@ -330,14 +331,14 @@ function relFinExportarPDF() {
     busca   && `Busca: "${busca}"`,
   ].filter(Boolean).join(' · ');
 
-  const thead = theadCols.map(c => `<th>${c}</th>`).join('');
+  const thead = theadCols.map(c => `<th>${escHtml(c)}</th>`).join('');
   const tbody = lista.map(r => {
     const cells = rowFn(r);
-    return `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+    return `<tr>${cells.map(c => typeof c === 'object' && c?.color ? `<td><span style="color:${c.color};font-weight:600">${escHtml(c.label)}</span></td>` : `<td>${escHtml(c ?? '—')}</td>`).join('')}</tr>`;
   }).join('');
 
   const html = `<!DOCTYPE html><html lang="pt-BR">
-<head><meta charset="UTF-8"><title>Relatório ${tipoLabel}</title>
+<head><meta charset="UTF-8"><title>Relatório ${escHtml(tipoLabel)}</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: Arial, sans-serif; font-size: 11px; color: #222; margin: 24px; }
@@ -361,9 +362,9 @@ function relFinExportarPDF() {
   @media print { body { margin: 10px; } @page { size: A4 landscape; margin: 12mm; } }
 </style></head>
 <body>
-<h1>Relatório de ${tipoLabel}</h1>
-<p class="meta">${empresa} · Gerado em ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')} · ${lista.length} registro${lista.length !== 1 ? 's' : ''}</p>
-${filtros ? `<p class="filtros">Filtros: ${filtros}</p>` : ''}
+<h1>Relatório de ${escHtml(tipoLabel)}</h1>
+<p class="meta">${escHtml(empresa)} · Gerado em ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')} · ${lista.length} registro${lista.length !== 1 ? 's' : ''}</p>
+${filtros ? `<p class="filtros">Filtros: ${escHtml(filtros)}</p>` : ''}
 <div class="totais">
   <div class="tot-blk">
     <span class="tot-label">Total</span>
@@ -386,5 +387,7 @@ ${filtros ? `<p class="filtros">Filtros: ${filtros}</p>` : ''}
 </body></html>`;
 
   const w = window.open('', '_blank', 'width=1000,height=750');
-  if (w) { w.document.write(html); w.document.close(); }
+  if (!w) { toast('Permita abrir a janela de impressão neste navegador.', 'error'); return; }
+  w.document.write(html);
+  w.document.close();
 }

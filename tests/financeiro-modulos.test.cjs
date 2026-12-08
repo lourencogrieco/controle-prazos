@@ -70,3 +70,21 @@ test('dois navegadores conciliando a mesma parcela obtêm uma única inclusão',
   assert.equal(resultados.reduce((a,b)=>a+b,0),1);
   assert.equal(persistidos.size,1);
 });
+
+test('PDF financeiro preserva nomes literais e informa quando a impressão é bloqueada',()=>{
+  const {ctx:c,state}=setup();
+  state.meuPerfil={empresa_nome:'Firma & Oficina'};
+  state.despesas=[{descricao:'Texto <exemplo>',status:'pendente',valor:10}];
+  c.document.getElementById('relFinTipo').value='despesas';
+  c.formatCurrency=String;
+  c.escHtml=value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  let html,alerta;
+  c.window={open:()=>({document:{write:text=>{html=text},close(){}}})};
+  c.relFinExportarPDF();
+  assert.match(html,/Texto &lt;exemplo&gt;/);
+  assert.match(html,/Firma &amp; Oficina/);
+  c.toast=msg=>{alerta=msg};
+  c.window.open=()=>null;
+  c.relFinExportarPDF();
+  assert.match(alerta,/impressão/);
+});

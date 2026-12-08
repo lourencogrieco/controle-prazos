@@ -25,7 +25,7 @@ test('CSV preserva aspas, ponto e vírgula e números e exporta texto como texto
   const c={document:{createElement(){return anchor={click(){}}}}};
   vm.createContext(c);
   const source=fs.readFileSync('js/core.js','utf8');
-  vm.runInContext(source.slice(source.indexOf('function exportarCSV('),source.indexOf('// ── TOUCH KANBAN')),c);
+  vm.runInContext(source.slice(source.indexOf('function celulaCSV('),source.indexOf('// ── TOUCH KANBAN')),c);
   c.exportarCSV([{a:'"Texto";ficha',b:'=nome',c:-10}],['a','b','c'].map(key=>({key,label:key})),'teste.csv');
   const csv=decodeURIComponent(anchor.href.split(',').slice(1).join(','));
   assert.match(csv,/"""Texto"";ficha";"'=nome";"-10"/);

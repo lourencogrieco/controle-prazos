@@ -529,18 +529,19 @@ function toast(msg, tipo = 'success') {
 // ── EXPORT CSV ────────────────────────────────────────────────────────
 // Gera e faz download de um CSV a partir de um array de objetos.
 // headers: array de { label, key } — define colunas e ordem.
+function celulaCSV(value) {
+  let text = String(value ?? '');
+  if (typeof value === 'string' && /^\s*[=+@-]/.test(text) && !/^-?\d+(?:[.,]\d+)?$/.test(text))
+    text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
 function exportarCSV(dados, headers, nomeArquivo) {
   if (!dados.length) { toast('Nenhum dado para exportar.', 'error'); return; }
   const sep  = ';';
   const bom  = '﻿'; // UTF-8 BOM para Excel abrir corretamente
-  const esc = value => {
-    let text = String(value ?? '');
-    if (typeof value === 'string' && /^\s*[=+@-]/.test(text) && !/^-?\d+(?:[.,]\d+)?$/.test(text))
-      text = "'" + text;
-    return '"' + text.replace(/"/g, '""') + '"';
-  };
-  const head = headers.map(h => esc(h.label)).join(sep);
-  const rows = dados.map(d => headers.map(h => esc(d[h.key] ?? '')).join(sep));
+  const head = headers.map(h => celulaCSV(h.label)).join(sep);
+  const rows = dados.map(d => headers.map(h => celulaCSV(d[h.key] ?? '')).join(sep));
   const csv  = bom + [head, ...rows].join('\n');
   const a    = Object.assign(document.createElement('a'), {
     href:     'data:text/csv;charset=utf-8,' + encodeURIComponent(csv),

@@ -3119,6 +3119,7 @@
     <div class="modal-body">
       <form id="novaTarefaForm">
         <input type="hidden" id="tarefaId">
+        <input type="hidden" id="tarefaIntimacaoId">
         <div class="field">
           <span class="field-label">Título *</span>
           <input type="text" id="tTitulo" placeholder="Descrição da tarefa" required>
@@ -3314,6 +3315,7 @@
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
         <span class="field-label">Documentos vinculados</span>
         <div style="display:flex;gap:8px">
+          <button class="btn-outline" id="btnCriarTarefaAndamento" style="display:none" type="button">+ Tarefa</button>
           <button class="btn-outline" id="btnCriarPrazoAndamento" style="font-size:.75rem;padding:4px 10px;display:none" type="button">+ Prazo</button>
           <button class="btn-outline" id="btnLerIntimacaoAndamento" style="font-size:.75rem;padding:4px 10px;display:none" type="button">Ler intimação</button>
           <button class="btn-outline" id="btnExcluirAndamento" style="font-size:.75rem;padding:4px 10px;display:none;border-color:var(--red);color:var(--red)" onclick="excluirAndamentoAtual()">✕ Excluir</button>
@@ -3445,7 +3447,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/core.js?v=68"></script>
 <script src="js/auth.js?v=65"></script>
-<script src="js/mappers.js?v=73"></script>
+<script src="js/mappers.js?v=74"></script>
 <script src="js/produtividade.js?v=1"></script>
 <script src="js/agenda/filtro.js?v=2"></script>
 <script src="js/dashboard.js?v=69"></script>
@@ -3461,13 +3463,13 @@
 <script src="js/agenda.js?v=74"></script>
 <script src="js/prazo-calculo.js?v=2"></script>
 <script src="js/grau-processual.js?v=1"></script>
-<script src="js/intimacoes.js?v=77"></script>
-<script src="js/prazos.js?v=69"></script>
-<script src="js/tarefas.js?v=66"></script>
+<script src="js/intimacoes.js?v=78"></script>
+<script src="js/prazos.js?v=70"></script>
+<script src="js/tarefas.js?v=67"></script>
 <script src="js/pastas/lista.js?v=1"></script>
-<script src="js/pastas.js?v=72"></script>
+<script src="js/pastas.js?v=73"></script>
 <script src="js/relatorio.js?v=52"></script>
-<script src="js/andamentos.js?v=77"></script>
+<script src="js/andamentos.js?v=78"></script>
 <script src="js/andamentos/datajud.js?v=1"></script>
 <script src="js/documentos.js?v=59"></script>
 <script src="js/financeiro/parcelas.js?v=1"></script>
@@ -3476,10 +3478,10 @@
 <script src="js/financeiro/despesas-baixas.js?v=1"></script>
 <script src="js/financeiro/relatorios.js?v=1"></script>
 <script src="js/financeiro.js?v=73"></script>
-<script src="js/realtime.js?v=70"></script>
-<script src="js/ng-prazos/template.js?v=3"></script>
-<script src="js/ng-prazos/filtros.js?v=4"></script>
-<script src="js/ng-prazos.js?v=14"></script>
+<script src="js/realtime.js?v=71"></script>
+<script src="js/ng-prazos/template.js?v=4"></script>
+<script src="js/ng-prazos/filtros.js?v=5"></script>
+<script src="js/ng-prazos.js?v=15"></script>
 <script src="js/bootstrap.js?v=1"></script>
 </body>
 </html>

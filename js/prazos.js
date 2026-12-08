@@ -64,6 +64,7 @@ function abrirModalNovoPrazo(id) {
   popularSelectsPastas({ prazoPastaSelect: p?.pastaId || '' });
   const campoId = document.getElementById('prazoId');
   campoId.value = p?.id || '';
+  campoId.dataset.novoId = id || uid();
   campoId.dataset.dataInterna = p?.dataInterna || '';
   campoId.dataset.prazoFatal = p?.prazoFatal || '';
   campoId.dataset.responsavel = p?.responsavel || '';
@@ -280,7 +281,7 @@ document.getElementById('novoPrazoForm').addEventListener('submit', async e => {
     const prazoCalculado = fatalEl.dataset.calculado === '1';
 
     const obj = {
-      id:           prazoId || uid(),
+      id:           prazoId || campoId.dataset.novoId,
       empresa_id:   state.empresaId,
       pasta_id:     document.getElementById('prazoPastaSelect').value || null,
       cliente:      document.getElementById('prazoCliente').value.trim() || null,
@@ -299,6 +300,7 @@ document.getElementById('novoPrazoForm').addEventListener('submit', async e => {
         : {},
     };
 
+    if (obj.intimacao_id && !obj.responsavel) { toast('Selecione o responsável pelo prazo.', 'error'); return; }
     const parametros = {
       p_id: obj.id,
       p_empresa_id: obj.empresa_id,

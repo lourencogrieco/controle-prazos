@@ -35,7 +35,7 @@ function correspondeResponsavelPrazo(registro, filtro, usuarioId, publicacao=fal
 
 // Read-only projection: native requests keep their own IDs, storage and history.
 // Never infer duplicates from a process/date alone: distinct acts may share both.
-function prazosNativosParaConsulta(prazos = [], usuarios = [], integrados = []) {
+function indiceResponsaveisPainel(usuarios = []) {
   const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   const names = new Map([
     ['lourenco grieco neto','lourenco'], ['lucca blois','lucca'],
@@ -46,9 +46,14 @@ function prazosNativosParaConsulta(prazos = [], usuarios = [], integrados = []) 
     for (const id of ['lourenco','lucca','jeronimo'])
       if (email === id + '@ngadvogados.com.br') names.set(norm(u.nome), id);
   }
+  return (responsavel) => [...new Set(String(responsavel || '').split(/[;,]/).map(n => names.get(norm(n))).filter(Boolean))];
+}
+
+function prazosNativosParaConsulta(prazos = [], usuarios = [], integrados = []) {
+  const idsDe = indiceResponsaveisPainel(usuarios);
   const linked = new Set(integrados.flatMap(t => [t.id, t.source_id, t.native_id].filter(Boolean)));
   return prazos.filter(p => p.status !== 'Cancelado' && !linked.has(p.id) && !linked.has('native:' + p.id)).map(p => {
-    const responsibleIds = [...new Set(String(p.responsavel || '').split(/[;,]/).map(n => names.get(norm(n))).filter(Boolean))];
+    const responsibleIds = idsDe(p.responsavel);
     return {id:'native:' + p.id, nativeId:p.id, native:true, client:p.cliente,
       cnj:p.processo || '', title:p.tipoPrazo || 'Prazo', text:p.descricao || '',
       completed_by:p.concluidoPor || '', completed_name:p.concluidoNome || '', completed_at:p.concluidoEm || '',

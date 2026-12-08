@@ -3,19 +3,47 @@
 // ──────────────────────────────────────────────────────────────────────
 
 let _andamentosLoadSeq = 0;
+let _intimacoesCarregadasDaPasta = null;
+
+function atividadePertenceAPasta(item, pastaId) {
+  if (item.pastaId) return item.pastaId === pastaId;
+  if (!item.intimacaoId) return false;
+  const cache = _intimacoesCarregadasDaPasta;
+  const avisos = cache?.empresaId === state.empresaId && cache?.pastaId === pastaId ? cache.itens : state.intimacoes;
+  return avisos.some(i => i.pastaId === pastaId && String(i.id) === String(item.intimacaoId));
+}
+
+async function consultarIntimacoesDaPasta(empresaId, pastaId) {
+  const itens = [];
+  let ultimoId = null;
+  for (;;) {
+    let consulta = db.from('intimacoes_com_pasta').select('*')
+      .eq('empresa_id', empresaId).eq('pasta_id_efetiva', pastaId)
+      .order('id').limit(200);
+    if (ultimoId !== null) consulta = consulta.gt('id', ultimoId);
+    const {data, error} = await consulta;
+    if (error) return {error};
+    itens.push(...data.map(dbParaIntimacao));
+    if (data.length < 200) return {data: itens};
+    ultimoId = data[data.length - 1].id;
+  }
+}
 
 async function carregarAndamentosCNJ(pastaId) {
   const seq = ++_andamentosLoadSeq;
-  const { data, error } = await db
+  const empresaId = state.empresaId;
+  const [movimentos, intimacoes] = await Promise.all([db
     .from('andamentos_processo')
     .select('*')
     .eq('pasta_id', pastaId)
     .eq('empresa_id', state.empresaId)
-    .order('data_hora', { ascending: false });
+    .order('data_hora', { ascending: false }), consultarIntimacoesDaPasta(empresaId, pastaId)]);
+  const {data, error} = movimentos;
+  if (seq !== _andamentosLoadSeq || state.currentPastaId !== pastaId || state.empresaId !== empresaId) return;
+  if (intimacoes.error) toast('Não foi possível atualizar as intimações desta pasta.', 'error');
+  else _intimacoesCarregadasDaPasta = {empresaId, pastaId, itens: intimacoes.data};
 
   if (error) { console.error('Erro ao carregar andamentos:', error); return; }
-  if (seq !== _andamentosLoadSeq || state.currentPastaId !== pastaId) return;
-
   // Atualizar índice de processos com os recursais desta pasta
   if (data) {
     for (const a of data) {
@@ -31,6 +59,7 @@ async function carregarAndamentosCNJ(pastaId) {
 
   state.andamentosCNJ = montarAndamentosComIntimacoesVinculadas(data || [], pastaId);
   renderAndamentosNasInstancias(state.andamentosCNJ);
+  renderPrazosNaPasta(); renderTarefasNaPasta(); renderSolicitacoesNaPasta();
   await carregarStatusDatajud(pastaId);
 }
 
@@ -115,7 +144,9 @@ function agruparAndamentosPorProcesso(andamentos) {
 function montarAndamentosComIntimacoesVinculadas(andamentos, pastaId) {
   const base = [...(andamentos || [])];
 
-  const vinculadas = (state.intimacoes || [])
+  const cache = _intimacoesCarregadasDaPasta;
+  const avisos = cache?.empresaId === state.empresaId && cache?.pastaId === pastaId ? cache.itens : state.intimacoes || [];
+  const vinculadas = avisos
     .filter(i => i.pastaId === pastaId && (i.status || 'pendente') !== 'arquivada')
     .map(i => {
       // Classificar o próprio ato: o mesmo CNJ pode ter história em G1 e G2.
@@ -641,6 +672,14 @@ function abrirDetalheAndamento(andamentoId) {
     lerIntimBtn.onclick = () => {
       document.getElementById('modalDetalheAndamento').classList.remove('open');
       lerIntimacao(intimacao);
+    };
+  }
+  const tarefaBtn = document.getElementById('btnCriarTarefaAndamento');
+  if (tarefaBtn) {
+    tarefaBtn.style.display = intimacao ? '' : 'none';
+    tarefaBtn.onclick = () => {
+      document.getElementById('modalDetalheAndamento').classList.remove('open');
+      criarTarefaDaIntimacao(intimacao);
     };
   }
   if (prazoIntimBtn) {

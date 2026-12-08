@@ -502,7 +502,7 @@ function abrirPasta(numero) {
 function renderPrazosNaPasta() {
   const id = state.currentPastaId;
   if (!id) return;
-  const lista = state.prazos.filter(p => p.pastaId === id);
+  const lista = state.prazos.filter(p => atividadePertenceAPasta(p, id));
   const tbody = document.getElementById('ptabPrazosBody');
   const count = document.getElementById('ptabPrazosCount');
   if (!tbody) return;
@@ -539,7 +539,7 @@ function renderPrazosNaPasta() {
 function renderSolicitacoesNaPasta() {
   const id = state.currentPastaId;
   if (!id) return;
-  const lista = state.prazos.filter(p => p.pastaId === id);
+  const lista = state.prazos.filter(p => atividadePertenceAPasta(p, id));
   const pendentes  = lista.filter(p => p.status === 'Pendente' || p.status === 'Atrasado');
   const andamento  = lista.filter(p => p.status === 'Em andamento');
   const concluidos = lista.filter(p => p.status === 'Concluído');
@@ -576,7 +576,7 @@ function renderSolicitacoesNaPasta() {
 function renderTarefasNaPasta() {
   const id = state.currentPastaId;
   if (!id) return;
-  const lista      = state.tarefas.filter(t => t.pastaId === id);
+  const lista      = state.tarefas.filter(t => atividadePertenceAPasta(t, id));
   const pendentes  = lista.filter(t => t.status === 'Pendente');
   const andamento  = lista.filter(t => t.status === 'Em andamento');
   const concluidas = lista.filter(t => t.status === 'Concluída');

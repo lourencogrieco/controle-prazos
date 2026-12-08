@@ -133,6 +133,7 @@ function templatePrazosEscritorio() {
     '</aside>',
     '</div>',
     '\n',
+    '<section class="list" id="ngp-tarefas-intimacoes" hidden><div class="list-head"><h2>Tarefas das intimações</h2></div><div id="ngp-tarefas-rows"></div></section>',
     '<p class="note" id="ngp-note">',
     '</p>',
     '<p class="foot">O histórico registra as alterações. Peça pronta e baixa não substituem a confirmação de distribuição.</p>',

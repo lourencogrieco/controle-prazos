@@ -109,7 +109,7 @@ function dbParaPrazo(row) {
 function dbParaIntimacao(row) {
   return {
     id:               row.id,
-    pastaId:          row.pasta_id || null,
+    pastaId:          row.pasta_id_efetiva || row.pasta_id || null,
     dataPublicacao:   row.data_disponibilizacao,
     tribunal:         row.sigla_tribunal || '',
     tipoComunicacao:  row.tipo_comunicacao || 'Intimação',
@@ -155,6 +155,7 @@ function dbParaCliente(row) {
 
 function dbParaTarefa(row) {
   return {
+    intimacaoId: row.intimacao_id || null,
     concluidoPor: row.concluido_por || '',
     concluidoNome: row.concluido_nome || '',
     concluidoEm: row.concluido_em || '',
@@ -316,7 +317,7 @@ async function carregarDados() {
     cachedTipos ? Promise.resolve({ data: null }) : db.from('tipos_pasta').select('*').eq('empresa_id', eid).order('codigo'),
     db.from('clientes_lhub').select('*').eq('empresa_id', eid).order('nome'),
     cachedAreas ? Promise.resolve({ data: null }) : db.from('areas_juridicas').select('*').eq('empresa_id', eid).order('ordem'),
-    db.from('intimacoes_pje').select('*').eq('empresa_id', eid).order('data_disponibilizacao', { ascending: false }).limit(200),
+    db.from('intimacoes_com_pasta').select('*').eq('empresa_id', eid).order('data_disponibilizacao', { ascending: false }).order('id', { ascending: false }).limit(200),
     db.from('pje_config').select('*').eq('empresa_id', eid).maybeSingle(),
     carregarEventosAgenda(eid),
     db.from('usuarios_empresa').select('id,user_id,nome,email,perfil,area_id').eq('empresa_id', eid).order('nome'),
@@ -358,7 +359,8 @@ async function carregarDados() {
     state.areas = ar.data.map(dbParaArea);
     _cacheSet(cacheKeyAreas, state.areas);
   }
-  state.intimacoes = (it.data || []).map(dbParaIntimacao);
+  if (it.error) toast('Não foi possível carregar as intimações do escritório.', 'error');
+  else state.intimacoes = it.data.map(dbParaIntimacao);
   state.pjeConfig  = cfg.data || null;
   state.pjeSyncLogs = pjeLogs.data || [];
   state.usuarios   = (us.data || []);

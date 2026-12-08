@@ -48,12 +48,7 @@ function linkProcesso(processo, tribunal) {
 
 // Encontra pasta vinculada: primeiro por vínculo manual, depois por CNJ.
 function pastaDaIntimacao(intim) {
-  if (!intim) return null;
-  if (intim.pastaId) {
-    const manual = state.pastas.find(p => p.id === intim.pastaId);
-    if (manual) return manual;
-  }
-  return _pastaPorProcesso(intim.processo);
+  return intim?.pastaId ? state.pastas.find(p => p.id === intim.pastaId) || null : null;
 }
 
 const INTIM_STATUS_LABEL = {
@@ -331,7 +326,6 @@ function renderIntimacoesAba() {
           </td>
           <td style="white-space:nowrap">
             <button class="btn-link-sm" data-action="ler" data-id="${idAttr}" title="Ler texto">Ler</button>
-            <button class="btn-link-sm" data-action="vincular" data-id="${idAttr}" title="Vincular pasta" style="margin-left:6px">Vincular</button>
             <button class="btn-link-sm" data-action="criar-prazo" data-id="${idAttr}" title="Criar prazo" style="margin-left:6px">+ Prazo</button>
             <button class="btn-link-sm" data-action="criar-tarefa" data-id="${idAttr}" title="Criar tarefa" style="margin-left:4px">+ Tarefa</button>
           </td>
@@ -604,6 +598,7 @@ async function removerVinculoIntimacao() {
 function criarPrazoDaIntimacao(intim) {
   // Abre o modal via função oficial (configura pickers, permissões, etc.)
   abrirModalNovoPrazo(null);
+  popularRespPicker('prazoRespPicker', state.meuPerfil?.nome || '', state.usuarios);
   // Sobrescreve campos com dados da intimação
   const pasta = pastaDaIntimacao(intim);
   document.getElementById('prazoIntimacaoId').value = intim.id || '';
@@ -623,6 +618,8 @@ function criarPrazoDaIntimacao(intim) {
 function criarTarefaDaIntimacao(intim) {
   // Abre o modal via função oficial (configura pickers, seletores, etc.)
   abrirModalNovaTarefa(null);
+  popularSelectResponsaveisTarefa(state.meuPerfil?.nome || '');
+  document.getElementById('tarefaIntimacaoId').value = intim.id;
   // Sobrescreve campos com dados da intimação
   const pasta = pastaDaIntimacao(intim);
   document.getElementById('tTitulo').value     = `Intimação: ${intim.tipoDocumento || intim.nomeClasse || intim.orgao}`;

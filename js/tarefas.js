@@ -7,6 +7,8 @@ function popularSelectResponsaveisTarefa(valorAtual) {
 
 function abrirModalNovaTarefa(id) {
   const t = id ? state.tarefas.find(x => x.id === id) : null;
+  document.getElementById('tarefaIntimacaoId').value = t?.intimacaoId || '';
+  document.getElementById('tarefaId').dataset.novoId = id || uid();
   document.querySelector('#modalNovaTarefa .modal-head h3').textContent = t ? 'Editar Tarefa' : 'Nova Tarefa';
   document.getElementById('tarefaId').value          = t?.id || '';
   document.getElementById('tTitulo').value           = t?.titulo || '';
@@ -46,7 +48,8 @@ document.getElementById('novaTarefaForm').addEventListener('submit', async e => 
     if (!state.empresaId) { toast('Sessão não iniciada. Recarregue a página.', 'error'); return; }
     const tarefaId = document.getElementById('tarefaId').value;
     const obj = {
-      id:          tarefaId || uid(),
+      id:          tarefaId || document.getElementById('tarefaId').dataset.novoId,
+      intimacao_id: document.getElementById('tarefaIntimacaoId').value || null,
       empresa_id:  state.empresaId,
       pasta_id:    document.getElementById('tarefaPastaSelect').value || null,
       titulo:      document.getElementById('tTitulo').value.trim(),
@@ -58,18 +61,25 @@ document.getElementById('novaTarefaForm').addEventListener('submit', async e => 
       status:      document.getElementById('tStatus').value || 'pendente',
     };
 
+    if (obj.intimacao_id && !obj.responsavel) { toast('Selecione o responsável pela tarefa.', 'error'); return; }
     const saveReq = tarefaId
       ? db.from('tarefas_lhub').update(obj).eq('id', tarefaId).eq('empresa_id', state.empresaId)
       : db.from('tarefas_lhub').insert(obj);
     const tOut    = new Promise((_, r) => setTimeout(() => r(new Error('Sem resposta do banco em 12s. Verifique as políticas RLS.')), 12000));
-    const { data: salva, error } = await Promise.race([saveReq.select('*').single(), tOut]);
+    let { data: salva, error } = await Promise.race([saveReq.select('*').single(), tOut]);
+    if (!tarefaId && obj.intimacao_id && error?.code === '23505') {
+      // Uma resposta perdida pode chegar depois de a criação ter sido confirmada.
+      ({data: salva, error} = await db.from('tarefas_lhub').select('*')
+        .eq('id', obj.id).eq('empresa_id', obj.empresa_id).eq('intimacao_id', obj.intimacao_id).single());
+    }
     if (error) { toast('Erro: ' + error.message, 'error'); return; }
     const nova = dbParaTarefa(salva || obj);
     _stateUpsert(state.tarefas, nova);
     logAuditoria(tarefaId ? 'editar' : 'criar', 'tarefas_lhub', obj.id, `Tarefa ${tarefaId ? 'editada' : 'criada'}: ${obj.titulo}`);
     fecharModalNovaTarefa();
+    if (state.currentPastaId) renderTarefasNaPasta();
     toast('Tarefa salva');
-    renderTarefasAba(); renderDashboard();
+    renderTarefasAba(); renderDashboard(); globalThis.NGPrazos?.refreshNative();
   } catch (err) {
     toast('Erro inesperado: ' + err.message, 'error');
     console.error('[tarefa] exception:', err);
@@ -86,7 +96,7 @@ async function excluirTarefa(id) {
   logAuditoria('excluir', 'tarefas_lhub', id, `Tarefa excluída: ${t?.titulo || '—'}`);
   _stateRemove(state.tarefas, id);
   toast('Tarefa excluída');
-  renderTarefasAba(); renderDashboard();
+  renderTarefasAba(); renderDashboard(); globalThis.NGPrazos?.refreshNative();
   if (typeof renderTarefasNaPasta === 'function') renderTarefasNaPasta();
 }
 
@@ -102,7 +112,7 @@ async function alterarStatusTarefa(id, novoStatus) {
     t.status = novoStatus === 'concluida' ? 'Concluída'
              : novoStatus === 'em_andamento' ? 'Em andamento' : 'Pendente';
   }
-  renderTarefasAba(); renderDashboard();
+  renderTarefasAba(); renderDashboard(); globalThis.NGPrazos?.refreshNative();
   // Se o usuário está na aba de tarefas de uma pasta, atualiza aquele kanban também
   if (typeof renderTarefasNaPasta === 'function') renderTarefasNaPasta();
 }

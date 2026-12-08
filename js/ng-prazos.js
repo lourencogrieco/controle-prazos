@@ -175,6 +175,23 @@
       const q = $('#ngp-search').value.toLocaleLowerCase('pt-BR');
       return !q || JSON.stringify([r.title, r.cnj, r.client, r.text]).toLocaleLowerCase('pt-BR').includes(q);
     }
+    function renderTarefasDasIntimacoes() {
+      const painel = $('#ngp-tarefas-intimacoes');
+      painel.hidden = true;
+      if (view !== 'prazos' || typeof state === 'undefined') return;
+      const idsDe = indiceResponsaveisPainel(state.usuarios);
+      const tarefas = (state.tarefas || []).filter(t => {
+        if (!t.intimacaoId || t.status === 'Concluída') return false;
+        const pasta = state.pastas.find(p => p.id === t.pastaId);
+        return matchesLaw({responsibleIds: idsDe(t.responsavel)}) &&
+          (!t.dataLimite || inPeriod({due:t.dataLimite})) &&
+          matchesSearch({title:t.titulo, text:t.descricao, client:pasta?.cliente, cnj:pasta?.processo});
+      }).sort((a,b) => (a.dataLimite || '9999').localeCompare(b.dataLimite || '9999') || a.titulo.localeCompare(b.titulo));
+      painel.hidden = !tarefas.length;
+      $('#ngp-tarefas-rows').innerHTML = tarefas.map(t =>
+        `<button type="button" class="row" data-tarefa-intimacao="${esc(t.id)}"><span>${t.dataLimite ? esc(day(t.dataLimite)) : 'Sem data'}</span><span><strong>${esc(t.titulo)}</strong><span class="who">${esc(t.responsavel)}</span></span><span class="badge">${esc(t.status)}</span></button>`
+      ).join('');
+    }
     function render() {
       if (!data) return;
       $('#account-name').textContent = data.user.name;
@@ -194,6 +211,7 @@
         .forEach((b) =>
           b.setAttribute('aria-pressed', b.dataset.view === view),
         );
+      renderTarefasDasIntimacoes();
       const tasks = consultaTasks(data).filter((r) => inPeriod(r) && matchesLaw(r) && matchesSearch(r));
       $('#ngp-open').textContent = tasks.filter(
         (r) => r.phase !== 'Concluído',
@@ -545,6 +563,7 @@
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
+      if (b.dataset.tarefaIntimacao) { abrirModalNovaTarefa(b.dataset.tarefaIntimacao); return; }
       if (b.hasAttribute('data-review-only')) {
         view = 'intimacoes';
         reviewOnly = true;

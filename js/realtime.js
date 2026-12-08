@@ -14,6 +14,19 @@ function _rtRender(key, fn, delay = 120) {
   _rtDebounce[key] = setTimeout(fn, delay);
 }
 
+let _leituraIntimacoes = 0;
+function atualizarIntimacoesEmTempoReal(eid) {
+  const seq = ++_leituraIntimacoes;
+  _rtRender('intimacoes', async () => {
+    const {data, error} = await db.from('intimacoes_com_pasta').select('*')
+      .eq('empresa_id', eid).order('data_disponibilizacao', {ascending:false}).order('id', {ascending:false}).limit(200);
+    if (error || seq !== _leituraIntimacoes || state.empresaId !== eid) return;
+    state.intimacoes = data.map(dbParaIntimacao);
+    renderIntimacoesAba(); renderNavBadges(); renderDashboard();
+    if (state.currentPastaId) carregarAndamentosCNJ(state.currentPastaId);
+  });
+}
+
 function _iniciarRealtime() {
   if (_realtimeChannel) _pararRealtime();
   const eid = state.empresaId;
@@ -47,7 +60,7 @@ function _iniciarRealtime() {
       } else if (eventType === 'DELETE') {
         _stateRemove(state.tarefas, antigo.id);
       }
-      _rtRender('tarefas', () => { renderTarefasAba(); renderDashboard(); });
+      _rtRender('tarefas', () => { renderTarefasAba(); renderDashboard(); window.NGPrazos?.refreshNative(); });
     })
 
     // ── Oportunidades (Pipeline CRM) ───────────────────────────────────
@@ -74,6 +87,7 @@ function _iniciarRealtime() {
         _stateRemove(state.pastas, antigo.id);
       }
       _reconstruirIndicePastas();
+      atualizarIntimacoesEmTempoReal(eid);
       _rtRender('pastas', () => { renderPastaList(); renderDashboard(); popularSelectsPastas(); });
     })
 
@@ -147,14 +161,7 @@ function _iniciarRealtime() {
     .on('postgres_changes', {
       event: '*', schema: 'public', table: 'intimacoes_pje',
       filter: `empresa_id=eq.${eid}`,
-    }, ({ eventType, new: novo, old: antigo }) => {
-      if (eventType === 'INSERT' || eventType === 'UPDATE') {
-        _stateUpsert(state.intimacoes, dbParaIntimacao(novo));
-      } else if (eventType === 'DELETE') {
-        _stateRemove(state.intimacoes, antigo.id);
-      }
-      _rtRender('intimacoes', () => { renderIntimacoesAba(); renderNavBadges(); renderDashboard(); });
-    })
+    }, () => atualizarIntimacoesEmTempoReal(eid))
     .on('postgres_changes', {
       event: '*', schema: 'public', table: 'pje_sync_logs',
       filter: `empresa_id=eq.${eid}`,
@@ -214,10 +221,7 @@ function _iniciarRealtime() {
       event: '*', schema: 'public', table: 'andamentos_processo',
       filter: `empresa_id=eq.${eid}`,
     }, ({ eventType, new: novo, old: antigo }) => {
-      const pastaId = (eventType === 'DELETE' ? antigo?.pasta_id : novo?.pasta_id) || null;
-      if (pastaId && pastaId === state.currentPastaId && typeof carregarAndamentosCNJ === 'function') {
-        _rtRender('andamentos', () => carregarAndamentosCNJ(pastaId));
-      }
+      atualizarIntimacoesEmTempoReal(eid);
       if (novo?.numero_processo && novo?.pasta_id) {
         const pasta = state.pastas.find(p => p.id === novo.pasta_id);
         const chave = novo.numero_processo.replace(/\D/g, '');

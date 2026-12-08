@@ -1795,8 +1795,8 @@
         </div>
         <div class="page-bar-right">
           <div class="toggle-group" id="agendaFiltroToggle">
-            <button class="toggle-btn is-active" data-filtro="todos">Todos</button>
-            <button class="toggle-btn" data-filtro="minha">Minha agenda</button>
+            <button class="toggle-btn is-active" data-filtro="minha">Minha agenda</button>
+            <button class="toggle-btn" data-filtro="todos">Todos</button>
           </div>
           <button class="btn-outline" id="calHoje">Hoje</button>
           <button class="btn-primary" id="btnNovoEvento">+ Novo evento</button>
@@ -1919,6 +1919,21 @@
                 <span>Local / Observações</span>
                 <input type="text" id="evLocal" placeholder="Ex.: 2ª Vara Cível — Fórum Central">
               </label>
+              <div class="field modal-full" id="evOutlookPanel">
+                <span class="field-label">Meu Outlook · envio manual</span>
+                <p id="evOutlookStatus" role="status" aria-live="polite">Conferindo conexão…</p>
+                <button type="button" class="btn-outline" id="evOutlookConnect">Conectar meu Outlook</button>
+                <div id="evOutlookAuth" hidden>
+                  <p>Abra <a href="https://microsoft.com/devicelogin" target="_blank" rel="noopener noreferrer">o login da Microsoft</a> e informe: <strong id="evOutlookCode"></strong></p>
+                  <p>Use o mesmo e-mail com que entrou no Legal Hub. A conexão pede somente perfil e calendário.</p>
+                  <button type="button" class="btn-outline" id="evOutlookFinish">Já autorizei · conferir conexão</button>
+                </div>
+                <label><input type="checkbox" id="evOutlookSend" disabled> <span id="evOutlookSendLabel">Enviar ao meu Outlook ao salvar</span></label>
+                <label class="field"><span>Duração no Outlook (se houver horário)</span>
+                  <select id="evOutlookMinutes"><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60" selected>1 hora</option><option value="90">1h30</option><option value="120">2 horas</option></select>
+                </label>
+                <small>Desmarcado: salva somente no Legal Hub. Não envia convites nem importa sua agenda pessoal. Alterar ou excluir aqui não altera o Outlook por conta própria.</small>
+              </div>
             </div>
             <div class="form-foot">
               <button type="button" class="btn-outline" id="btnExcluirEvento" style="display:none;border-color:var(--red);color:var(--red)">Excluir</button>
@@ -3419,7 +3434,8 @@
 <script src="js/configuracoes/tema.js?v=1"></script>
 <script src="js/configuracoes.js?v=69"></script>
 <script src="js/configuracoes/modelos.js?v=1"></script>
-<script src="js/agenda.js?v=58"></script>
+<script src="js/agenda/outlook.js?v=1"></script>
+<script src="js/agenda.js?v=69"></script>
 <script src="js/prazo-calculo.js?v=2"></script>
 <script src="js/grau-processual.js?v=1"></script>
 <script src="js/intimacoes.js?v=77"></script>

@@ -8,7 +8,7 @@ const TIPO_COR = { 'Prazo':'prazo', 'Audiência':'audiencia', 'Reunião':'reunia
 let calAno = new Date().getFullYear();
 let calMes = new Date().getMonth();
 let calDataSelecionada = null;
-let agendaFiltro = 'todos'; // 'todos' | 'minha'
+let agendaFiltro = 'minha'; // 'todos' | 'minha'
 
 const MESES_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const DIAS_PT  = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
@@ -202,6 +202,7 @@ function abrirModalEvento(id) {
   const btnExcluir = document.getElementById('btnExcluirEvento');
   if (btnExcluir) btnExcluir.style.display = evento ? '' : 'none';
   document.getElementById('modalEvento').classList.add('open');
+  prepararOutlookEvento(evento?.id || '');
 }
 
 // ── Navegação ──────────────────────────────────────────────────────────
@@ -233,7 +234,7 @@ async function excluirEventoAtual() {
   if (!id) return;
   const evento = agendaEventos.find(e => e.id === id);
   const titulo = evento?.titulo || 'este compromisso';
-  if (!confirm(`Excluir "${titulo}" da agenda?`)) return;
+  if (!confirm(`Excluir "${titulo}" da agenda do Legal Hub? Se foi enviado ao Outlook, ele será mantido lá.`)) return;
 
   const btn = document.getElementById('btnExcluirEvento');
   if (btn) { btn.disabled = true; btn.textContent = 'Excluindo…'; }
@@ -294,21 +295,31 @@ document.getElementById('eventoForm').addEventListener('submit', async e => {
       ? db.from('agenda_eventos').update(payload).eq('id', eventoId).eq('empresa_id', state.empresaId)
       : db.from('agenda_eventos').insert(payload);
     const tOut    = new Promise((_, r) => setTimeout(() => r(new Error('Sem resposta do banco em 12s. Verifique as políticas RLS.')), 12000));
-    const { error } = await Promise.race([saveReq, tOut]);
+    const { error, data: saved } = await Promise.race([saveReq.select().single(), tOut]);
     if (error) {
       toast('Erro: ' + error.message, 'error');
       return;
     }
-    const atualizado = { ...payload, hora: payload.hora || '', local: payload.local || '', participantes: payload.participantes || '' };
+    const atualizado = { ...saved, hora: saved.hora || '', local: saved.local || '', participantes: saved.participantes || '' };
+    // Persist the ID before any Outlook request: retry must update the same native event.
+    document.getElementById('evId').value = atualizado.id;
     const idx = agendaEventos.findIndex(e => e.id === atualizado.id);
     if (idx >= 0) agendaEventos[idx] = atualizado;
     else agendaEventos.push(atualizado);
     agendaEventos.sort((a, b) => a.data.localeCompare(b.data));
-    document.getElementById('modalEvento').classList.remove('open');
-    e.target.reset();
     renderCalendario();
     if (calDataSelecionada) selecionarDia(calDataSelecionada);
-    toast(eventoId ? 'Evento atualizado!' : 'Evento salvo!');
+    if (document.getElementById('evOutlookSend').checked) {
+      try {
+        const result = await enviarEventoOutlook(atualizado.id);
+        toast(result.created ? 'Evento salvo e confirmado no Outlook.' : 'Evento salvo e atualizado no Outlook.');
+      } catch (err) {
+        toast('Evento salvo no Legal Hub. ' + err.message, 'error');
+        return; // Keep modal + ID for a safe, explicit retry.
+      }
+    } else toast(eventoId ? 'Evento atualizado no Legal Hub.' : 'Evento salvo no Legal Hub.');
+    document.getElementById('modalEvento').classList.remove('open');
+    e.target.reset();
   } catch (err) {
     toast('Erro inesperado: ' + err.message, 'error');
   } finally {

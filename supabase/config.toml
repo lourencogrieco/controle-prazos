@@ -34,3 +34,8 @@ entrypoint = "./functions/notificar-prazos/index.ts"
 enabled = true
 verify_jwt = true
 entrypoint = "./functions/convidar-usuario/index.ts"
+
+[functions.agenda-outlook]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/agenda-outlook/index.ts"

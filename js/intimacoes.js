@@ -801,15 +801,6 @@ async function sincronizarPJe() {
   }
 }
 
-function irParaPrazo(pastaNr) {
-  document.querySelectorAll('.subtab').forEach(b => b.classList.remove('is-active'));
-  document.querySelectorAll('.subtab-panel').forEach(p => p.classList.add('hidden'));
-  document.querySelector('.subtab[data-subtab="prazos"]').classList.add('is-active');
-  document.getElementById('subtab-prazos').classList.remove('hidden');
-  document.getElementById('buscaPrazosAba').value = pastaNr;
-  renderPrazosAba();
-}
-
 document.getElementById('buscaIntimacoes')?.addEventListener('input', renderIntimacoesAba);
 document.getElementById('filtroIntimacoesStatus')?.addEventListener('change', renderIntimacoesAba);
 document.getElementById('filtroIntimacoesVinculo')?.addEventListener('change', renderIntimacoesAba);

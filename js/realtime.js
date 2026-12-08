@@ -46,7 +46,7 @@ function _iniciarRealtime() {
       }
       _rtRender('prazos', () => {
         if (typeof atualizarViewsPrazoAposMudanca === 'function') atualizarViewsPrazoAposMudanca();
-        else { renderPrazosAba(); renderDashboard(); renderNavBadges(); }
+        else { window.NGPrazos?.refreshNative(); renderDashboard(); renderNavBadges(); }
       });
     })
 

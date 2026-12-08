@@ -7,7 +7,7 @@ document.querySelectorAll('.subtab[data-subtab]').forEach(btn => {
     document.querySelectorAll('.subtab-panel').forEach(p => p.classList.add('hidden'));
     btn.classList.add('is-active');
     document.getElementById(`subtab-${btn.dataset.subtab}`)?.classList.remove('hidden');
-    if (btn.dataset.subtab === 'prazos') { window.NGPrazos?.showToday(); renderPrazosAba(); }
+    if (btn.dataset.subtab === 'prazos') window.NGPrazos?.showToday();
     if (btn.dataset.subtab === 'tarefas')    { renderTarefasAba(); initMobileKanbanNav(); }
     if (btn.dataset.subtab === 'intimacoes') {
       const hoje = new Date().toISOString().slice(0, 10);
@@ -34,7 +34,6 @@ function navegarPara(view, semana = null) {
   if (el) el.classList.add('is-active');
   if (view === 'configuracoes') renderConfiguracoes();
   if (view === 'pipeline')      { renderPipeline();   initMobileKanbanNav(); }
-  if (view === 'atividades')    { renderAtividades(true); initMobileKanbanNav(); }
   if (view === 'agenda') {
     periodoSemanaAgenda = semana;
     renderCalendario();
@@ -68,7 +67,12 @@ function fecharMenuSolicitacao() {
 
 function escolherSolicitacao(tipo) {
   fecharMenuSolicitacao();
-  if (tipo === 'prazo')  { abrirModalNovoPrazo(null);  return; }
+  if (tipo === 'prazo') {
+    navegarPara('atividades');
+    document.querySelector('.subtab[data-subtab="prazos"]').click();
+    document.getElementById('add-task')?.click();
+    return;
+  }
   if (tipo === 'tarefa') { abrirModalNovaTarefa(null); return; }
   if (tipo === 'evento') { document.getElementById('modalEvento').classList.add('open'); }
 }

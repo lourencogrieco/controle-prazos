@@ -37,38 +37,37 @@ test('consulta páginas da empresa por ID, ordena por prazo e descarta a leitura
   assert.equal((await ctx.carregarSolicitacoesDoEscritorio('teste')).data,null);
 });
 
-test('quadro pessoal inclui corresponsáveis e mantém os encerrados fora da lista diária', () => {
-  const elementos = new Map();
-  function el(id) {
-    if (!elementos.has(id)) elementos.set(id, {value:'',style:{},innerHTML:'',addEventListener(){}});
-    return elementos.get(id);
-  }
-  const ana = {nome:'Ana Souza'}, bia = {nome:'Bia Silva'};
-  const item = (id, responsavel, status) => ({id, cliente:id, responsavel, status, prazoFatal:'2026-12-08'});
-  const state = {user:{id:'a'}, empresaId:'teste', meuPerfil:ana, usuarios:[ana,bia], prazos:[
-    item('compartilhado','ANA SOUZA; Bia Silva','Pendente'), item('da-bia','Bia Silva','Pendente'),
-    ...Array.from({length:14},(_,i)=>item('encerrado'+i,'Ana Souza','Concluído'))
+const {setup} = require('./helpers/prazos-fixture.cjs');
+
+test('consulta única conserva cancelamentos e exporta todas as páginas do filtro', async () => {
+  const s = await setup();
+  const nativo = {id:'antigo', cliente:'Exemplo', status:'Cancelado', prazoFatal:'2026-12-09', responsavel:'Lourenço Grieco Neto'};
+  s.ctx.state = {usuarios:[], prazos:[nativo], pastas:[], tarefas:[]};
+  const click = dataset => s.el('ng-prazos-preview').events.click({target:{closest:()=>({dataset,hasAttribute:()=>false})}});
+  s.change('#ngp-week','atual');
+  assert.equal(s.el('#ngp-open').textContent,13);
+  assert.doesNotMatch(s.el('#ngp-rows').innerHTML,/native:antigo/);
+  let csv;
+  s.ctx.exportarCSV = rows => {csv=rows;};
+  await s.el('ng-prazos-preview').events.click({target:{closest:()=>({id:'export-tasks',dataset:{},hasAttribute:()=>false})}});
+  assert.equal(csv.length,13);
+  await click({view:'cancelados'});
+  assert.equal(s.el('#ngp-count').textContent,'1 registro');
+  assert.match(s.el('#ngp-rows').innerHTML,/native:antigo/);
+  await click({open:'native:antigo'});
+  assert.match(s.el('#ngp-detail').innerHTML,/Editar prazo/);
+  assert.ok(s.requests.every(r=>r.method==='GET'));
+});
+
+test('outra empresa consulta somente os próprios dados nativos sem chamar a VPS da NG', async () => {
+  const s=await setup();
+  s.ctx.state={usuarios:[{nome:'Exemplo'}],meuPerfil:{nome:'Exemplo'},pastas:[],tarefas:[],prazos:[
+    {id:'local',cliente:'Teste local',status:'Pendente',responsavel:'Exemplo',prazoFatal:'2026-12-07'}
   ]};
-  const ctx = {state, document:{getElementById:el,querySelectorAll:()=>[]},daysUntil:()=>10,registerTouchKanban(){},
-    avatarGroup:()=>'', escHtml:String,escAttr:String,formatDate:String,statusClass:()=>''};
-  const tarefas = fs.readFileSync('js/tarefas.js','utf8');
-  vm.runInNewContext(tarefas.slice(tarefas.indexOf('function normalizarResponsavelTarefa'),tarefas.indexOf('let _tarefasFiltroSessao')),ctx);
-  vm.runInContext(fs.readFileSync('js/atividades.js','utf8'),ctx);
-  ctx.renderAtividades();
-  assert.equal(el('filtroResponsavel').value,'meu');
-  assert.match(el('colunaPendentes').innerHTML,/compartilhado/);
-  assert.doesNotMatch(el('colunaPendentes').innerHTML,/da-bia/);
-  assert.match(el('colunaConcluidos').innerHTML,/Ver histórico/);
-  assert.doesNotMatch(el('colunaConcluidos').innerHTML,/encerrado/);
-  vm.runInContext('paginasEncerradas.colunaConcluidos = 1; renderAtividades()',ctx);
-  assert.equal((el('colunaConcluidos').innerHTML.match(/<article /g)||[]).length,10);
-  vm.runInContext('paginasEncerradas.colunaConcluidos = 2; renderAtividades()',ctx);
-  assert.equal((el('colunaConcluidos').innerHTML.match(/<article /g)||[]).length,4);
-  el('filtroResponsavel').value='';ctx.refiltrarSolicitacoes();
-  assert.match(el('colunaPendentes').innerHTML,/da-bia/);
-  el('filtroResponsavel').value='pessoa:bia silva';ctx.refiltrarSolicitacoes();
-  assert.equal(el('countConcluidos').textContent,0);
-  assert.match(el('colunaPendentes').innerHTML,/compartilhado/);
-  ctx.renderAtividades(true);
-  assert.equal(el('filtroResponsavel').value,'meu');
+  const antes=s.requests.length;
+  s.ctx.window.NGPrazos.mount('outra-empresa');
+  assert.equal(s.ctx.window.NGPrazos.active,false);
+  assert.match(s.el('#ngp-rows').innerHTML,/Teste local/);
+  assert.doesNotMatch(s.el('#ngp-rows').innerHTML,/Prazo próprio hoje/);
+  assert.equal(s.requests.length,antes);
 });

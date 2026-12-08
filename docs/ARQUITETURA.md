@@ -21,7 +21,7 @@ A aplicação usa **scripts clássicos**. Vários nomes globais são chamados po
 |---|---|---|
 | Navegação | `js/nav.js` | `navegarPara`, seleção de menus e subabas |
 | Painel | `js/dashboard.js` | Indicadores e escolha da fonte de prazos |
-| Atividades | `js/atividades.js`, `js/tarefas.js`, `js/prazos.js` | Listas e formulários nativos/históricos |
+| Atividades | `js/tarefas.js`, `js/prazos.js` | Listas e formulários nativos/históricos |
 | Prazos integrados | `js/ng-prazos.js`, `js/ng-prazos/template.js`, `ng-prazos.css` | Controlador, estrutura visual e estilo, respectivamente |
 | Filtros dos prazos | `js/ng-prazos/filtros.js` | Intervalos de datas e responsável da sessão; funções de apresentação sem gravação ou sincronização |
 | API dos prazos | `api/ng-prazos.js` | Encaminhamento autenticado ao backend existente |
@@ -54,7 +54,7 @@ A aplicação usa **scripts clássicos**. Vários nomes globais são chamados po
 4. **DataJud:** acrescenta andamentos às pastas. Uma resposta parcial não certifica cobertura completa, e o nome de um movimento não define sozinho um prazo.
 5. **DJEN:** entrada de intimações pelo fluxo existente, com cálculo/conferência e deduplicação no controle de prazos.
 
-Os arquivos `js/prazos.js` e `js/ng-prazos.js` não são duas cópias intercambiáveis da mesma implementação: o primeiro mantém cadastros nativos/históricos, enquanto o segundo apresenta o controle integrado. O seletor da interface preserva essa distinção.
+A aba Prazos usa a tabela de `js/ng-prazos.js`. Ela inclui registros nativos por projeção, com deduplicação por vínculo explícito, e consulta a VPS apenas para a empresa integrada. O histórico e a edição de cada registro usam sua origem. O módulo `js/prazos.js` mantém o formulário usado nas pastas e nas intimações, inclusive cálculo auditável, corresponsáveis e permissões. O quadro de arrastar, o cadastro rápido e a consulta paralela da antiga aba foram retirados.
 
 ## VPS e publicação
 

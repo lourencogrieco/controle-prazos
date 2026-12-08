@@ -12,7 +12,7 @@
 
 #ng-prazos-preview a.secondary{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 
-#ng-prazos-preview .chrome{position:static}#lhub-prazos-switcher{display:flex;gap:12px;margin-bottom:16px}#lhub-prazos-switcher[hidden],#lhub-native-prazos[hidden],#ng-prazos-preview[hidden]{display:none!important}
+#ng-prazos-preview .chrome{position:static}#ng-prazos-preview[hidden]{display:none!important}
 
 #ng-prazos-preview .summary button:hover{border-color:var(--p-brand);background:var(--p-soft)}
 #lhub-publicacoes-prazos[hidden]{display:none}

@@ -4384,19 +4384,3 @@ tbody td {
   .rel-controls { flex-wrap: wrap; gap: 8px; }
   .rel-controls > * { flex: 1 1 45%; }
 }
-
-.sol-historico-paginacao {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
-  color: var(--mu);
-  font-size: .75rem;
-}
-.sol-historico-paginacao button:disabled { opacity: .45; }
-
-#lhub-native-prazos .cadastro-anterior { margin-top: 16px; }
-.cadastro-anterior > summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
-.cadastro-anterior .pane-toolbar { margin: 8px 0 16px; }
-.cadastro-anterior form { max-width: 60rem; }

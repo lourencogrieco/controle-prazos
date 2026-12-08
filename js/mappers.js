@@ -400,8 +400,7 @@ async function carregarDados() {
   renderDashboard();
   renderNavBadges();
   renderPastaList();
-  renderAtividades();
-  renderPrazosAba();
+  window.NGPrazos?.refreshNative();
   renderTarefasAba();
   renderIntimacoesAba();
   renderCalendario();

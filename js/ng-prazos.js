@@ -1,4 +1,6 @@
 (() => {
+  // O backend sincroniza os prazos de Lourenço com seu Claudinho pessoal.
+  // Lucca e Jerônimo controlam seus prazos e dão baixa pelo Legal Hub.
   const OFFICE = '12311f74-21af-4a72-9b60-6a06399e7f87';
   let cleanup = null,
     dashboardData = null,
@@ -8,8 +10,6 @@
     showToday = null,
     refreshNative = null;
   const root = document.getElementById('ng-prazos-preview'),
-    legacy = document.getElementById('lhub-native-prazos'),
-    switcher = document.getElementById('lhub-prazos-switcher'),
     publicacoes = document.getElementById('lhub-publicacoes-prazos');
   window.NGPrazos = {
     active: false,
@@ -24,15 +24,13 @@
       };
     },
     open(id) {
-      if (!dashboardData || !consultaTasks(dashboardData).some((t) => t.id === id)) return false;
-      legacy.hidden = true;
+      if (!dashboardData || !consultaTasks(dashboardData, true).some(t => t.id === id)) return false;
       root.hidden = false;
       openTask?.(id);
       return true;
     },
     showToday(todos = false) {
-      if (!this.active || !showToday) return false;
-      legacy.hidden = true;
+      if (!showToday) return false;
       root.hidden = false;
       showToday(todos);
       return true;
@@ -40,14 +38,12 @@
     refreshNative() { refreshNative?.(); },
     mount(office) {
       this.unmount();
-      if (office !== OFFICE) return;
-      this.active = true;
-      switcher.hidden = false;
-      publicacoes.hidden = false;
-      legacy.hidden = true;
+      if (!office) return;
+      this.active = office === OFFICE;
+      publicacoes.hidden = !this.active;
       root.hidden = false;
       root.innerHTML = templatePrazosEscritorio();
-      cleanup = initialize(root);
+      cleanup = initialize(root, this.active);
     },
     unmount() {
       if (cleanup) cleanup();
@@ -60,31 +56,19 @@
       showToday = null;
       refreshNative = null;
       root.hidden = true;
-      legacy.hidden = false;
-      switcher.hidden = true;
+      root.replaceChildren();
       publicacoes.hidden = true;
     },
   };
-  document
-    .getElementById('lhub-integrated-prazos')
-    .addEventListener('click', () => {
-      legacy.hidden = true;
-      root.hidden = false;
-      showToday?.(false);
-    });
-  document
-    .getElementById('lhub-legacy-prazos')
-    .addEventListener('click', () => {
-      legacy.hidden = false;
-      root.hidden = true;
-    });
-
-  function consultaTasks(data) {
-    const native = typeof state !== 'undefined' ? prazosNativosParaConsulta(state.prazos, state.usuarios, data.tasks) : [];
+  function consultaTasks(data, incluirCancelados = false) {
+    const native = typeof state !== 'undefined' ? prazosNativosParaConsulta(state.prazos, state.usuarios, data.tasks, incluirCancelados) : [];
+    if (data.local) {
+      for (const r of native) r.responsibleIds = (r.responsibleLabel || '').split(/[;,]/).map(n => n.trim()).filter(Boolean);
+    }
     return prazosComPastaParaConsulta([...data.tasks, ...native], typeof state === 'undefined' ? [] : state.pastas);
   }
 
-  function initialize(root) {
+  function initialize(root, integrado) {
     let disposed = false;
     const listeners = new AbortController();
     const $ = (s) => root.querySelector(s),
@@ -138,6 +122,7 @@
       $('#feedback').textContent = text;
     }
     async function api(path, body) {
+      if (!integrado) throw Error('Integração indisponível para este escritório.');
       const {
         data: { session },
       } = await db.auth.getSession();
@@ -182,7 +167,7 @@
     function renderTarefasDasIntimacoes() {
       const painel = $('#ngp-tarefas-intimacoes');
       painel.hidden = true;
-      if (view !== 'prazos' || typeof state === 'undefined') return;
+      if (!integrado || view !== 'prazos' || typeof state === 'undefined') return;
       const idsDe = indiceResponsaveisPainel(state.usuarios);
       const tarefas = (state.tarefas || []).filter(t => {
         if (!t.intimacaoId || t.status === 'Concluída') return false;
@@ -237,13 +222,14 @@
           b.setAttribute('aria-pressed', b.dataset.view === view),
         );
       renderTarefasDasIntimacoes();
-      const tasks = consultaTasks(data).filter((r) => inPeriod(r) && matchesLaw(r) && matchesSearch(r));
+      const tasks = consultaTasks(data, true).filter((r) => inPeriod(r) && matchesLaw(r) && matchesSearch(r));
       $('#ngp-open').textContent = tasks.filter(
-        (r) => r.phase !== 'Concluído',
+        (r) => r.phase !== 'Concluído' && r.phase !== 'Cancelado',
       ).length;
       $('#ngp-done').textContent = tasks.filter(
         (r) => r.phase === 'Concluído',
       ).length;
+      root.querySelector('[data-view=cancelados]').hidden = view !== 'cancelados' && !tasks.some(r => r.phase === 'Cancelado');
       $('#ngp-distributed').textContent = data.distributions.filter((r) =>
         inPeriod(r, 'filed_on') && matchesLaw(r) && matchesSearch(r),
       ).length;
@@ -283,24 +269,24 @@
       $('#ngp-title').textContent = {
         prazos: 'Prazos do escritório',
         concluidos: 'Trabalho concluído',
+        cancelados: 'Prazos cancelados',
         intimacoes: 'Intimações',
         iniciais: 'Iniciais distribuídas',
       }[view];
       $('#ngp-list-title').textContent = {
         prazos: 'Prazos em aberto',
         concluidos: 'Baixas registradas',
+        cancelados: 'Cancelamentos registrados',
         intimacoes: 'Publicações recebidas',
         iniciais: 'Distribuições confirmadas',
       }[view];
       let rows = [];
-      if (view === 'prazos' || view === 'concluidos')
-        rows = tasks
-          .filter((r) =>
-            view === 'concluidos'
-              ? r.phase === 'Concluído'
-              : r.phase !== 'Concluído',
-          )
-          .sort((a, b) => a.due.localeCompare(b.due));
+      const listaPrazos = ['prazos','concluidos','cancelados'].includes(view);
+      if (listaPrazos) {
+        const fase = {concluidos:'Concluído', cancelados:'Cancelado'}[view];
+        rows = tasks.filter(r => fase ? r.phase === fase : !['Concluído','Cancelado'].includes(r.phase))
+          .sort((a,b) => (a.due || '').localeCompare(b.due || ''));
+      }
       if (view === 'intimacoes')
         rows = data.publications.filter(
           (r) =>
@@ -311,6 +297,8 @@
         rows = data.distributions.filter((r) => inPeriod(r, 'filed_on'));
       rows = rows.filter((r) => matchesSearch(r) && matchesLaw(r, view === 'intimacoes'));
       population = rows;
+      $('#export-tasks').hidden = !listaPrazos;
+      $('#export-tasks').disabled = !rows.length;
       const pages = Math.max(1, Math.ceil(rows.length / size));
       page = Math.min(page, pages - 1);
       $('#ngp-count').textContent =
@@ -322,7 +310,7 @@
       const pagina = rows.slice(page * size, (page + 1) * size);
       if (!pagina.length) {
         $('#ngp-rows').innerHTML = '<p class="empty">Nenhum registro neste filtro.</p>';
-      } else if (view === 'prazos' || view === 'concluidos') {
+      } else if (listaPrazos) {
         $('#ngp-rows').innerHTML = tabelaDePrazos(pagina);
       } else {
         $('#ngp-rows').innerHTML = pagina
@@ -340,18 +328,11 @@
             })
             .join('');
       }
-      $('#ngp-note').textContent =
-        view === 'iniciais'
-          ? 'Somente distribuições confirmadas com processo, data e comprovante. Tarefas concluídas não entram automaticamente.'
-          : view === 'intimacoes'
-            ? 'Conteúdos coincidentes são agrupados para conferência, com todos os identificadores originais preservados. Últimos recibos: ' +
-              Object.entries(data.lawyers)
-                .map(
-                  ([id, name]) =>
-                    name + ' ' + stamp(data.meta['djen_report_' + id]),
-                )
-                .join(' · ')
-            : 'Lucca e Jerônimo: controle e baixa no Legal Hub. Lourenço: sincronização com o Claudinho pessoal.';
+      const recibos = Object.entries(data.lawyers).filter(([id]) => data.meta['djen_report_' + id]);
+      $('#ngp-note').hidden = view !== 'intimacoes' || !recibos.length;
+      $('#ngp-note').textContent = view === 'intimacoes' && recibos.length
+        ? 'Últimos recibos: ' + recibos.map(([id, nome]) => nome + ' ' + stamp(data.meta['djen_report_' + id])).join(' · ')
+        : '';
       if (!editing) detail();
     }
     async function detail() {
@@ -361,14 +342,14 @@
           ? data.publications
           : view === 'iniciais'
             ? data.distributions
-            : consultaTasks(data)
+            : consultaTasks(data, true)
       ).find((x) => x.id === selected);
       area.hidden = !r;
       $('#ngp-workspace').classList.toggle('has-detail', !!r);
       if (!r) return;
       const header = `<div class="detail-top"><h2>${view === 'intimacoes' ? 'Conferir intimação' : view === 'iniciais' ? 'Distribuição' : 'Detalhes do prazo'}</h2><button data-close aria-label="Fechar detalhes">✕</button></div>`;
       if (r.native) {
-        area.innerHTML = header + `<p class="small muted">Solicitação cadastrada no Legal Hub. O registro original e seu histórico são preservados.</p><h3>${esc(r.client || r.title)}</h3><p>${esc(r.title)} · ${day(r.due)}</p><p>${esc(r.responsibleLabel)}</p><h3>Observações</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.text || 'Sem observações.')}</p><button class="secondary" data-edit-native="${esc(r.nativeId)}">Abrir cadastro original</button>`;
+        area.innerHTML = header + `<h3>${esc(r.client || r.title)}</h3><p>${esc(r.title)} · ${day(r.due)}</p><p>${esc(r.responsibleLabel)}</p><h3>Observações</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.text || 'Sem observações.')}</p><button class="secondary" data-edit-native="${esc(r.nativeId)}">Editar prazo</button>`;
         return;
       }
       if (view === 'intimacoes') {
@@ -403,7 +384,7 @@
       }
       area.innerHTML =
         header +
-        `<p class="small muted">${r.sync_target === 'legalhub' ? 'Controle e baixa no Legal Hub, sem depender do Claudinho.' : 'Sincronizado com o Claudinho pessoal de Lourenço.'}</p><p class="process">${esc(r.cnj || r.source_id || 'Prazo')}</p>${r.phase === 'Concluído' ? `<form id="responsibility-form"><label>Advogado responsável<select name="lawyer">${options(r.lawyer)}</select></label><button class="secondary" ${r.sync !== 'synced' ? 'disabled' : ''}>Salvar responsável</button></form>` : ''}<form id="task-form"><label>Cliente<input name="client" value="${esc(r.client)}"></label><label>Providência<textarea name="title" required>${esc(r.title)}</textarea></label><label>Advogado responsável<select name="lawyer">${options(r.lawyer)}</select></label><label>Data interna<input type="date" name="due" value="${r.due}" required></label><label>Prazo final<input type="date" name="final_due" value="${r.final_due}"></label><label>Situação<select name="phase" ${r.phase === 'Concluído' ? 'disabled' : ''}>${['Pendente', 'Em elaboração', 'Aguardando protocolo', ...(r.phase === 'Concluído' ? ['Concluído'] : [])].map((x) => `<option ${r.phase === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Motivo da alteração<input name="reason" required minlength="3"></label><div class="actions"><button class="action" ${r.phase === 'Concluído' || r.sync !== 'synced' ? 'disabled' : ''}>Salvar alteração</button><button class="secondary" type="button" data-complete ${r.sync !== 'synced' ? 'disabled' : ''}>${r.phase === 'Concluído' ? 'Reabrir prazo' : 'Dar baixa'}</button></div></form><div id="completion"></div>${filingDetail(r)}${r.sync === 'conflict' ? '<div class="actions"><button class="secondary" type="button" data-resolve>Usar registro atual do Claudinho</button></div>' : ''}<div class="history"><h3>Histórico</h3><div id="history">Carregando…</div></div>`;
+        `<p class="process">${esc(r.cnj || r.source_id || 'Prazo')}</p>${r.phase === 'Concluído' ? `<form id="responsibility-form"><label>Advogado responsável<select name="lawyer">${options(r.lawyer)}</select></label><button class="secondary" ${r.sync !== 'synced' ? 'disabled' : ''}>Salvar responsável</button></form>` : ''}<form id="task-form"><label>Cliente<input name="client" value="${esc(r.client)}"></label><label>Providência<textarea name="title" required>${esc(r.title)}</textarea></label><label>Advogado responsável<select name="lawyer">${options(r.lawyer)}</select></label><label>Data interna<input type="date" name="due" value="${r.due}" required></label><label>Prazo final<input type="date" name="final_due" value="${r.final_due}"></label><label>Situação<select name="phase" ${r.phase === 'Concluído' ? 'disabled' : ''}>${['Pendente', 'Em elaboração', 'Aguardando protocolo', ...(r.phase === 'Concluído' ? ['Concluído'] : [])].map((x) => `<option ${r.phase === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Motivo da alteração<input name="reason" required minlength="3"></label><div class="actions"><button class="action" ${r.phase === 'Concluído' || r.sync !== 'synced' ? 'disabled' : ''}>Salvar alteração</button><button class="secondary" type="button" data-complete ${r.sync !== 'synced' ? 'disabled' : ''}>${r.phase === 'Concluído' ? 'Reabrir prazo' : 'Dar baixa'}</button></div></form><div id="completion"></div>${filingDetail(r)}${r.sync === 'conflict' ? '<div class="actions"><button class="secondary" type="button" data-resolve>Usar registro atual do Claudinho</button></div>' : ''}<div class="history"><h3>Histórico</h3><div id="history">Carregando…</div></div>`;
       if (r.folder_id || r.observations) {
         const pasta = state.pastas.find(p=>p.id===r.folder_id);
         area.querySelector('.process').insertAdjacentHTML('afterend',
@@ -483,7 +464,7 @@
       $('#ngp-detail').hidden = false;
       $('#ngp-workspace').classList.add('has-detail');
       $('#ngp-detail').innerHTML =
-        `<div class="detail-top"><h2>Novo prazo</h2><button data-close aria-label="Fechar detalhes">✕</button></div><form id="manual-task-form"><label>Cliente<input name="client" list="ngp-clientes" autocomplete="off"></label><datalist id="ngp-clientes">${[...new Set(state.pastas.filter(p=>p.cliente).map(p=>p.cliente))].map(nome=>`<option value="${esc(nome)}"></option>`).join('')}</datalist><label hidden>Pasta do cliente (opcional)<select name="folder_id"><option value="">Sem vínculo</option></select></label><label>Processo (opcional)<input name="cnj" placeholder="0000000-00.0000.0.00.0000"></label><label>Providência<input name="title" placeholder="Ex.: Apresentar manifestação urgente" required maxlength="400"></label><label>Advogado responsável<select name="lawyer" required>${options(data.user.id, false)}</select></label><label>Data interna<input name="due" type="date" value="${actualToday()}" required></label><label>Prazo final (se houver)<input name="final_due" type="date"></label><label>Observações (opcional)<textarea name="reason" maxlength="1000"></textarea></label><p class="small muted">Prazos de Lucca e Jerônimo ficam no Legal Hub. Os de Lourenço também sincronizam com o Claudinho.</p><button class="action">Salvar novo prazo</button></form>`;
+        `<div class="detail-top"><h2>Novo prazo</h2><button data-close aria-label="Fechar detalhes">✕</button></div><form id="manual-task-form"><label>Cliente<input name="client" list="ngp-clientes" autocomplete="off"></label><datalist id="ngp-clientes">${[...new Set(state.pastas.filter(p=>p.cliente).map(p=>p.cliente))].map(nome=>`<option value="${esc(nome)}"></option>`).join('')}</datalist><label hidden>Pasta do cliente (opcional)<select name="folder_id"><option value="">Sem vínculo</option></select></label><label>Processo (opcional)<input name="cnj" placeholder="0000000-00.0000.0.00.0000"></label><label>Providência<input name="title" placeholder="Ex.: Apresentar manifestação urgente" required maxlength="400"></label><label>Advogado responsável<select name="lawyer" required>${options(data.user.id, false)}</select></label><label>Data interna<input name="due" type="date" value="${actualToday()}" required></label><label>Prazo final (se houver)<input name="final_due" type="date"></label><label>Observações (opcional)<textarea name="reason" maxlength="1000"></textarea></label><button class="action">Salvar novo prazo</button></form>`;
     }
 
     function distributionForm() {
@@ -547,6 +528,17 @@
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('button, tr[data-open]');
       if (!b || b.disabled) return;
+      if (b.id === 'export-tasks') {
+        const campos = ['Pasta','Processo','Cliente','Parte contrária','Providência','Data interna','Prazo final','Responsável','Situação'];
+        const registros = population.map(r => {
+          const interna = r.native ? r.internalDate : r.due;
+          const valores = [r.folderNumber, r.cnj || r.folderProcess, r.client, r.opposingParty, r.title,
+            interna && day(interna), r.final_due && day(r.final_due), r.responsibleLabel || data.lawyers[r.lawyer], r.phase];
+          return Object.fromEntries(campos.map((campo,i) => [campo, valores[i]]));
+        });
+        exportarCSV(registros, campos.map(key => ({key, label:key})), 'prazos_' + actualToday() + '.csv');
+        return;
+      }
       if (b.dataset.tarefaIntimacao) { abrirModalNovaTarefa(b.dataset.tarefaIntimacao); return; }
       if (b.hasAttribute('data-review-only')) {
         view = 'intimacoes';
@@ -558,7 +550,11 @@
         render();
       } else if (b.dataset.agendaReview)
         agendaReviewForm(b.dataset.agendaReview);
-      else if (b.id === 'add-task') manualTaskForm();
+      else if (b.id === 'add-task') {
+        if (!integrado) abrirModalNovoPrazo(null);
+        else if (data) manualTaskForm();
+        else say('Aguarde a conexão com o controle de prazos.', true);
+      }
       else if (b.dataset.view) {
         abrirLista(b.dataset.view);
       } else if (b.dataset.folder) {
@@ -773,14 +769,36 @@
       selected = id;
       page = 0;
       editing = false;
-      const r = data && consultaTasks(data).find(t => t.id === id);
+      const r = data && consultaTasks(data, true).find(t => t.id === id);
       $('#ngp-week').value = !r?.due ? 'all' : r.due === actualToday() ? 'hoje' : 'dia';
       if (r?.due) $('#ngp-day').value = r.due;
       $('#ngp-lawyer').value = correspondeResponsavelPrazo(r || {}, 'meu', data.user.id) ? 'meu' : (r?.lawyer || 'nao-informado');
       $('#ngp-search').value = '';
       if (r?.phase === 'Concluído') view = 'concluidos';
+      if (r?.phase === 'Cancelado') view = 'cancelados';
       render();
     };
+    if (!integrado) {
+      data = {local:true, tasks:[], publications:[], distributions:[], meta:{}, lawyers:{},
+        user:{id:state.meuPerfil?.nome || ''}};
+      dashboardData = data;
+      const select = $('#ngp-lawyer');
+      function atualizarLocal() {
+        const filtro = select.value;
+        const nomes = [...new Set([...(state.usuarios || []).map(u=>u.nome),
+          ...(state.prazos || []).flatMap(p=>(p.responsavel || '').split(/[;,]/))].map(n=>(n || '').trim()).filter(Boolean))].sort();
+        select.innerHTML = '<option value="meu">Meus prazos</option><option value="">Todos os responsáveis</option>' +
+          nomes.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+        select.value = nomes.includes(filtro) || filtro === '' ? filtro : 'meu';
+        data.user.id = state.meuPerfil?.nome || '';
+        render();
+      }
+      for (const selector of ['#sync-status','#backup-health','#sync-now','#add-distribution','[data-view=iniciais]','#ngp-note','#ngp-distributed'])
+        $(selector).hidden = true;
+      refreshNative = () => { if (!disposed && !editing) atualizarLocal(); };
+      atualizarLocal();
+      return () => { disposed = true; listeners.abort(); };
+    }
     refresh();
     const timer = setInterval(() => {
       if (

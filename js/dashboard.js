@@ -79,24 +79,10 @@ function renderNavBadges() {
 // NAVEGAR PARA PRAZO ESPECÍFICO
 // ──────────────────────────────────────────────────────────────────────
 function navegarParaPrazo(prazoId) {
-  if(window.NGPrazos?.active && window.NGPrazos.getDashboard().tasks.some(t=>t.id===prazoId)){
-    navegarPara('atividades');document.querySelector('.subtab[data-subtab="prazos"]')?.click();window.NGPrazos.open(prazoId);return;
-  }
-  // Navega para atividades > aba prazos
   navegarPara('atividades');
-  setTimeout(() => {
-    const btnPrazos = document.querySelector('.subtab[data-subtab="prazos"]');
-    if (btnPrazos) btnPrazos.click();
-    // Destaca o prazo na lista após render
-    setTimeout(() => {
-      const row = document.querySelector(`[data-prazo-id="${prazoId}"]`);
-      if (row) {
-        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        row.classList.add('highlight-row');
-        setTimeout(() => row.classList.remove('highlight-row'), 2000);
-      }
-    }, 200);
-  }, 100);
+  document.querySelector('.subtab[data-subtab="prazos"]')?.click();
+  const painel = window.NGPrazos;
+  if (!painel?.open(prazoId)) painel?.open('native:' + prazoId);
 }
 
 function navegarParaTarefa(tarefaId) {

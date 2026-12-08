@@ -52,7 +52,7 @@ function prazosNativosParaConsulta(prazos = [], usuarios = [], integrados = []) 
     return {id:'native:' + p.id, nativeId:p.id, native:true, client:p.cliente,
       cnj:p.processo || '', title:p.tipoPrazo || 'Prazo', text:p.descricao || '',
       completed_by:p.concluidoPor || '', completed_name:p.concluidoNome || '', completed_at:p.concluidoEm || '',
-      due:p.prazoFatal || '', phase:['Concluído','Concluída'].includes(p.status) ? 'Concluído' : p.status,
+      due:p.dataInterna || p.prazoFatal || '', final_due:p.prazoFatal || '', phase:['Concluído','Concluída'].includes(p.status) ? 'Concluído' : p.status,
       lawyer:responsibleIds[0] || '', responsibleIds, responsibleLabel:p.responsavel || 'Responsável não informado'};
   });
 }

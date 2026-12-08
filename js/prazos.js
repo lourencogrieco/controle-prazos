@@ -62,7 +62,11 @@ function abrirModalNovoPrazo(id) {
   const p = id ? state.prazos.find(x => x.id === id) : null;
   document.querySelector('#modalNovoPrazo .modal-head h3').textContent = p ? 'Editar Prazo' : 'Novo Prazo';
   popularSelectsPastas({ prazoPastaSelect: p?.pastaId || '' });
-  document.getElementById('prazoId').value           = p?.id || '';
+  const campoId = document.getElementById('prazoId');
+  campoId.value = p?.id || '';
+  campoId.dataset.dataInterna = p?.dataInterna || '';
+  campoId.dataset.prazoFatal = p?.prazoFatal || '';
+  campoId.dataset.responsavel = p?.responsavel || '';
   document.getElementById('prazoIntimacaoId').value  = p?.intimacaoId || '';
   document.getElementById('prazoPastaSelect').value  = p?.pastaId || '';
   document.getElementById('prazoCliente').value      = p?.cliente || '';
@@ -93,10 +97,14 @@ function abrirModalNovoPrazo(id) {
   // Controle de permissão para data fatal
   const podData = podeAlterarDataPrazo();
   const podeAlterarCamposPrazo = podData || !p;
-  document.getElementById('prazoFatal').disabled = !podeAlterarCamposPrazo;
+  const podeEditarDatas = !p || podeEditarDatasDoPrazo(p);
+  document.getElementById('prazoInternaWrap').hidden = !p;
+  document.getElementById('prazoInterna').value = p?.dataInterna || '';
+  document.getElementById('prazoInterna').disabled = !p || !podeEditarDatas;
+  document.getElementById('prazoFatal').disabled = !podeEditarDatas;
   document.getElementById('prazoTipo').disabled  = !podeAlterarCamposPrazo;
   document.getElementById('prazoDiasUteis').disabled = !podeAlterarCamposPrazo;
-  document.getElementById('prazoAvisoPermissao').style.display = (!podeAlterarCamposPrazo && p) ? '' : 'none';
+  document.getElementById('prazoAvisoPermissao').style.display = (!podeEditarDatas && p) ? '' : 'none';
 
   document.getElementById('modalNovoPrazo').classList.add('open');
 }
@@ -252,15 +260,17 @@ document.getElementById('novoPrazoForm').addEventListener('submit', async e => {
   btn.disabled = true; btn.textContent = 'Salvando…';
   try {
     if (!state.empresaId) { toast('Sessão não iniciada. Recarregue a página.', 'error'); return; }
-    const prazoId = document.getElementById('prazoId').value;
+    const campoId = document.getElementById('prazoId');
+    const prazoId = campoId.value;
     const podData = podeAlterarDataPrazo();
 
     // Se está editando e não tem permissão, usa os valores originais do state
     const prazoOriginal = prazoId ? state.prazos.find(x => x.id === prazoId) : null;
+    if (prazoId && !prazoOriginal) { toast('Reabra o prazo antes de salvar.', 'error'); return; }
     const tipo = podData
       ? document.getElementById('prazoTipo').value
       : (prazoOriginal?.tipoPrazo || document.getElementById('prazoTipo').value);
-    const prazo = podData
+    const prazo = !prazoOriginal || podeEditarDatasDoPrazo(prazoOriginal)
       ? document.getElementById('prazoFatal').value
       : (prazoOriginal?.prazoFatal || document.getElementById('prazoFatal').value);
 
@@ -289,7 +299,7 @@ document.getElementById('novoPrazoForm').addEventListener('submit', async e => {
         : {},
     };
 
-    const saveReq = db.rpc('salvar_prazo_lhub', {
+    const parametros = {
       p_id: obj.id,
       p_empresa_id: obj.empresa_id,
       p_pasta_id: obj.pasta_id,
@@ -305,7 +315,14 @@ document.getElementById('novoPrazoForm').addEventListener('submit', async e => {
       p_prazo_regra: obj.prazo_regra,
       p_prazo_calculado: obj.prazo_calculado,
       p_prazo_metadados: obj.prazo_metadados,
-    });
+    };
+    const saveReq = prazoOriginal ? db.rpc('editar_prazo_com_datas', {
+      ...parametros,
+      p_data_interna: document.getElementById('prazoInterna').value || null,
+      p_interna_anterior: campoId.dataset.dataInterna || null,
+      p_fatal_anterior: campoId.dataset.prazoFatal,
+      p_responsavel_anterior: campoId.dataset.responsavel || null,
+    }) : db.rpc('salvar_prazo_lhub', parametros);
     const tOut = new Promise((_, r) => setTimeout(() => r(new Error('Sem resposta do banco em 12s. Verifique as políticas RLS.')), 12000));
     const { data, error } = await Promise.race([saveReq, tOut]);
     if (error) { toast('Erro: ' + error.message, 'error'); return; }

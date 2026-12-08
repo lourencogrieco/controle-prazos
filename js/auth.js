@@ -120,6 +120,14 @@ function podeAcessar(view) {
 function podeAlterarDataPrazo() {
   return ['socio','socio_fundador','controller','coordenador'].includes(state.meuPerfil?.perfil || '');
 }
+function podeEditarDatasDoPrazo(prazo) {
+  if (podeAlterarDataPrazo()) return true;
+  if (state.meuPerfil?.perfil !== 'advogado' || state.user?.email?.toLowerCase() !== 'lucca@ngadvogados.com.br'
+    || state.empresaId !== '12311f74-21af-4a72-9b60-6a06399e7f87') return false;
+  const nomes = [state.meuPerfil.nome, 'Lucca Blois', 'Lucca Blois Rodrigues Ventura']
+    .filter(Boolean).map(nome => nome.trim().toLowerCase());
+  return String(prazo?.responsavel || '').split(/[;,]/).some(nome => nomes.includes(nome.trim().toLowerCase()));
+}
 function podeEditarRegistro() {
   return ['socio','socio_fundador','admin','adm','controller','coordenador','advogado'].includes(state.meuPerfil?.perfil || '');
 }

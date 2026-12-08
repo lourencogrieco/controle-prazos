@@ -1,0 +1,59 @@
+--- a/legalhub.py
++++ b/legalhub.py
+@@ -47,7 +47,16 @@
+  def may_write(self,user,data,store):
+   if not user.get('legalhub'):return True
+   if user.get('perfil') not in WRITERS:return False
+-  if data.get('action')=='edit' and user.get('perfil') not in MANAGERS:
+-   with store.db() as c:old=c.execute('SELECT due,final_due FROM tasks WHERE id=?',(str(data.get('id','')),)).fetchone()
+-   if old and any(k in data and data[k]!=old[k] for k in ['due','final_due']):return False
++  if data.get('id') and user.get('perfil') not in MANAGERS:
++   with store.db() as c:
++    old=c.execute('SELECT due,final_due,lawyer FROM tasks WHERE id=?',(str(data['id']),)).fetchone()
++   if old:return self.may_edit_task(user,data,old)
+   return True
++ @staticmethod
++ def may_edit_task(user,data,old):
++  if user.get('perfil') in MANAGERS:return True
++  action=data.get('action','edit')
++  is_lucca=user.get('perfil')=='advogado' and user.get('id')=='lucca'
++  if is_lucca and action in ('edit','metadata') and old['lawyer']!='lucca' and data.get('lawyer')=='lucca':return False
++  if action!='edit' or not any(k in data and data[k]!=old[k] for k in ('due','final_due')):return True
++  return is_lucca and old['lawyer']=='lucca' and data.get('lawyer','lucca')=='lucca'
+--- a/store.py
++++ b/store.py
+@@ -244,11 +244,12 @@
+     if prior['actor']!=actor or prior['fingerprint']!=fp:raise Conflict('Operação já utilizada com outros dados.')
+     return json.loads(prior['response_json'])
+    result=operation(c);c.execute('INSERT INTO requests VALUES(?,?,?,?)',(request_id,actor,fp,json.dumps(result)));return result
+- def update(self,id,data,actor):
++ def update(self,id,data,actor,authorize=None):
+   def operation(c):
+    row=c.execute('SELECT * FROM tasks WHERE id=?',(id,)).fetchone()
+    if not row:raise ValueError('Prazo não encontrado.')
+    old=dict(row)
++   if authorize and not authorize(old):raise PermissionError('Seu perfil não permite esta alteração.')
+    if data.get('version')!=old['version']:raise Conflict('Este prazo foi alterado. Atualize antes de salvar.')
+    if old['sync']!='synced':raise Conflict('Aguarde a sincronização ou resolva o conflito antes de alterar.')
+    reason=str(data.get('reason','')).strip()
+--- a/server.py
++++ b/server.py
+@@ -126,7 +126,9 @@
+     if route=='/api/tasks/manual' and data.get('folder_id'):
+      if not from_legalhub:raise ValueError('Vincule a pasta pelo Legal Hub.')
+      lhub.check_folder(data,self.headers['Authorization'][7:].strip())
+-    if route=='/api/tasks/update':result=store.update(str(data.get('id','')),data,user['id']);sync.wake.set()
++    if route=='/api/tasks/update':
++     authorize=(lambda old:lhub.may_edit_task(user,data,old)) if from_legalhub else None
++     result=store.update(str(data.get('id','')),data,user['id'],authorize);sync.wake.set()
+     elif route=='/api/agenda/review':result=store.resolve_agenda_review(data,user['id'])
+     elif route=='/api/tasks/create':result=store.create_task(data,user['id']);sync.wake.set()
+     elif route=='/api/tasks/manual':result=store.manual_task(data,user['id']);sync.wake.set()
+@@ -140,6 +142,7 @@
+     elif route=='/api/sync':sync.wake.set();result={'ok':True,'queued':True}
+     else:return self.output(404,{'error':'Não encontrado.'})
+     return self.output(200,result)
++   except PermissionError as e:self.output(403,{'error':str(e)})
+    except Conflict as e:self.output(409,{'error':str(e)})
+    except ValueError as e:self.output(400,{'error':str(e)})
+    except Exception:

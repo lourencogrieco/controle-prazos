@@ -85,6 +85,7 @@ function dbParaPrazo(row) {
     comarca:     '',
     tipoPrazo:   row.tipo || '',
     prazoFatal:  row.prazo,
+    dataInterna: row.data_interna || null,
     descricao:   row.descricao || '',
     intimacaoId: row.intimacao_id || null,
     prazoDataBase: row.prazo_data_base || null,

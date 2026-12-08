@@ -371,14 +371,14 @@
           (pasta ? `<button class="secondary" data-folder="${esc(pasta.numero)}">Abrir pasta ${esc(pasta.numero)}</button>` : '') +
           (r.observations ? `<p class="data"><strong>Observações</strong><br>${esc(r.observations)}</p>` : ''));
       }
-      if (data.user.perfil === 'advogado')
+      if (data.user.perfil === 'advogado' && !(data.user.id === 'lucca' && r.lawyer === 'lucca'))
         area
           .querySelectorAll(
             '#task-form input[name=due],#task-form input[name=final_due]',
           )
           .forEach((el) => {
             el.readOnly = true;
-            el.title = 'Alteração de datas permitida aos perfis de gestão.';
+            el.title = 'Seu perfil não permite alterar as datas deste prazo.';
           });
       area.dataset.version = r.version;
       try {

@@ -3008,7 +3008,7 @@
         <input type="hidden" id="prazoId">
         <input type="hidden" id="prazoIntimacaoId">
         <div id="prazoAvisoPermissao" class="field-note field-note--warn" style="display:none">
-          ⚠ Apenas sócios, sócio fundador e controller podem alterar a data fatal e o tipo de prazo. Você pode atualizar o status e a descrição.
+          Você pode atualizar o status e a descrição. As datas deste prazo estão bloqueadas para o seu perfil.
         </div>
         <div class="field">
           <span class="field-label">Pasta vinculada</span>
@@ -3048,6 +3048,10 @@
             <input type="date" id="prazoFatal" required>
           </div>
         </div>
+        <label class="field" id="prazoInternaWrap" hidden>
+          <span class="field-label">Data interna</span>
+          <input type="date" id="prazoInterna">
+        </label>
         <div class="field" id="prazoDiasUteisWrap">
           <span class="field-label">Contagem automática</span>
           <select id="prazoDiasUteis">
@@ -3425,8 +3429,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/core.js?v=68"></script>
-<script src="js/auth.js?v=64"></script>
-<script src="js/mappers.js?v=71"></script>
+<script src="js/auth.js?v=65"></script>
+<script src="js/mappers.js?v=72"></script>
 <script src="js/produtividade.js?v=1"></script>
 <script src="js/dashboard.js?v=67"></script>
 <script src="js/nav.js?v=61"></script>
@@ -3442,7 +3446,7 @@
 <script src="js/prazo-calculo.js?v=2"></script>
 <script src="js/grau-processual.js?v=1"></script>
 <script src="js/intimacoes.js?v=77"></script>
-<script src="js/prazos.js?v=68"></script>
+<script src="js/prazos.js?v=69"></script>
 <script src="js/tarefas.js?v=66"></script>
 <script src="js/pastas/lista.js?v=1"></script>
 <script src="js/pastas.js?v=72"></script>
@@ -3458,8 +3462,8 @@
 <script src="js/financeiro.js?v=73"></script>
 <script src="js/realtime.js?v=70"></script>
 <script src="js/ng-prazos/template.js?v=3"></script>
-<script src="js/ng-prazos/filtros.js?v=3"></script>
-<script src="js/ng-prazos.js?v=13"></script>
+<script src="js/ng-prazos/filtros.js?v=4"></script>
+<script src="js/ng-prazos.js?v=14"></script>
 <script src="js/bootstrap.js?v=1"></script>
 </body>
 </html>

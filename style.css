@@ -4419,3 +4419,14 @@ tbody td {
   .rel-controls { flex-wrap: wrap; gap: 8px; }
   .rel-controls > * { flex: 1 1 45%; }
 }
+
+.sol-historico-paginacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  color: var(--mu);
+  font-size: .75rem;
+}
+.sol-historico-paginacao button:disabled { opacity: .45; }

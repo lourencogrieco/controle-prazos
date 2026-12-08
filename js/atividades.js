@@ -12,7 +12,7 @@ const andamentosBase = [];
 // ──────────────────────────────────────────────────────────────────────
 function atividadeCard(item) {
   const diff    = item.dataFatal ? daysUntil(item.dataFatal) : 99;
-  const urgent  = item.prioridade === 'Urgente' || diff <= 1;
+  const urgent  = ['Pendente','Atrasado','Em andamento'].includes(item.status) && (item.prioridade === 'Urgente' || diff <= 1);
   const done    = item.status === 'Concluído' || item.status === 'Concluída';
   const classes = ['req-card', urgent ? 'req-card--urgent' : '', done ? 'req-card--done' : ''].filter(Boolean).join(' ');
   const daysCls = diff < 0 ? 'req-days--vencido' : diff <= 3 ? 'req-days--urgente' : diff <= 10 ? 'req-days--aviso' : 'req-days--ok';
@@ -72,14 +72,67 @@ function oportunidadeCard(item) {
 // ──────────────────────────────────────────────────────────────────────
 // RENDER ATIVIDADES (painel Minhas Atividades — usa state.prazos como fonte viva)
 // ──────────────────────────────────────────────────────────────────────
+const TAMANHO_HISTORICO_SOLICITACOES = 10;
+const paginasEncerradas = {colunaConcluidos: 0, colunaCancelados: 0};
+let sessaoSolicitacoes = null;
+
+function recolherHistoricoSolicitacoes() {
+  paginasEncerradas.colunaConcluidos = 0;
+  paginasEncerradas.colunaCancelados = 0;
+}
+
+function prepararFiltroSolicitacoes() {
+  const select = document.getElementById('filtroResponsavel');
+  const sessao = JSON.stringify([state.empresaId, state.user?.id, state.meuPerfil?.nome]);
+  const mesmaSessao = sessao === sessaoSolicitacoes;
+  const anterior = mesmaSessao ? select.value : 'meu';
+  if (!mesmaSessao) {
+    recolherHistoricoSolicitacoes();
+    document.getElementById('buscaPainel').value = '';
+  }
+  sessaoSolicitacoes = sessao;
+  const nomes = new Map();
+  for (const nome of [...state.usuarios.map(u => u.nome), ...state.prazos.flatMap(responsaveisDaTarefa)]) {
+    const chave = normalizarResponsavelTarefa(nome);
+    if (chave && !nomes.has(chave)) nomes.set(chave, nome.trim());
+  }
+  select.innerHTML = '<option value="meu">Minhas solicitações</option><option value="">Todos os usuários</option>' +
+    [...nomes.entries()].sort((a,b) => a[1].localeCompare(b[1], 'pt-BR')).map(([chave,nome]) =>
+      `<option value="pessoa:${escAttr(chave)}">${escHtml(nome)}</option>`).join('');
+  select.value = anterior === '' || anterior === 'meu' || nomes.has(anterior.slice(7)) ? anterior : 'meu';
+}
+
+function renderHistoricoSolicitacoes(coluna, itens, vazio) {
+  const corpo = document.getElementById(coluna);
+  const total = Math.ceil(itens.length / TAMANHO_HISTORICO_SOLICITACOES);
+  const pagina = paginasEncerradas[coluna] = Math.min(paginasEncerradas[coluna], total);
+  if (!total) {
+    corpo.innerHTML = `<div class="empty-state">${vazio}</div>`;
+    return;
+  }
+  const controle = `<button type="button" class="btn-link-sm" data-historico-pagina="${pagina ? 0 : 1}" aria-expanded="${!!pagina}">${pagina ? 'Recolher histórico' : 'Ver histórico'}</button>`;
+  if (!pagina) { corpo.innerHTML = controle; return; }
+  const inicio = (pagina - 1) * TAMANHO_HISTORICO_SOLICITACOES;
+  const ordenados = itens.sort((a,b) => (b.concluidoEm || b.dataFatal || '').localeCompare(a.concluidoEm || a.dataFatal || '') || String(a.id).localeCompare(String(b.id)));
+  corpo.innerHTML = controle + ordenados.slice(inicio, inicio + TAMANHO_HISTORICO_SOLICITACOES).map(atividadeCard).join('') +
+    (total <= 1 ? '' : `<div class="sol-historico-paginacao">
+      <button type="button" class="btn-link-sm" data-historico-pagina="${pagina - 1}" ${pagina === 1 ? 'disabled' : ''}>Anterior</button>
+      <span>Página ${pagina} de ${total}</span>
+      <button type="button" class="btn-link-sm" data-historico-pagina="${pagina + 1}" ${pagina === total ? 'disabled' : ''}>Próxima</button>
+    </div>`);
+}
+
 function filteredAtividades() {
-  const busca = (document.getElementById('buscaPainel')?.value ?? '').toLowerCase();
-  const resp  = document.getElementById('filtroResponsavel')?.value ?? '';
+  const busca = normalizarResponsavelTarefa(document.getElementById('buscaPainel').value);
+  const filtro = document.getElementById('filtroResponsavel').value;
+  const alvo = filtro === 'meu' ? normalizarResponsavelTarefa(state.meuPerfil?.nome) : filtro.slice(7);
   // Converte prazos do DB para formato de atividade para o kanban
   const lista = state.prazos.map(p => ({
     id:          p.id,
     cliente:     p.cliente,
     processo:    p.pastaNr,
+    numeroCNJ:   p.processo,
+    concluidoEm: p.concluidoEm,
     tipo:        p.tipoPrazo,
     area:        'Prazo',
     dataFatal:   p.prazoFatal,
@@ -90,16 +143,16 @@ function filteredAtividades() {
     prioridade:  daysUntil(p.prazoFatal) <= 3 ? 'Urgente' : 'Normal',
   }));
   return lista.filter(item => {
-    const match = !busca ||
-      (item.cliente || '').toLowerCase().includes(busca) ||
-      (item.processo || '').toLowerCase().includes(busca) ||
-      (item.tipo || '').toLowerCase().includes(busca);
-    const respMatch = !resp || (item.responsavel || '').split(';').map(n => n.trim()).includes(resp);
+    const match = !busca || [item.cliente, item.processo, item.numeroCNJ, item.tipo, item.descricao]
+      .some(campo => normalizarResponsavelTarefa(campo).includes(busca));
+    const respMatch = filtro === '' || (!!alvo && responsaveisDaTarefa(item).some(n => normalizarResponsavelTarefa(n) === alvo));
     return match && respMatch;
   });
 }
 
-function renderAtividades() {
+function renderAtividades(reabrir = false) {
+  if (reabrir === true) sessaoSolicitacoes = null;
+  prepararFiltroSolicitacoes();
   const lista      = filteredAtividades();
   const pendentes  = lista.filter(i => i.status === 'Pendente' || i.status === 'Atrasado');
   const andamento  = lista.filter(i => i.status === 'Em andamento');
@@ -109,8 +162,8 @@ function renderAtividades() {
 
   document.getElementById('colunaPendentes').innerHTML  = pendentes.length  ? pendentes.map(atividadeCard).join('')  : empty('Nenhuma nova solicitação.');
   document.getElementById('colunaAndamento').innerHTML  = andamento.length  ? andamento.map(atividadeCard).join('')  : empty('Nenhuma atividade em andamento.');
-  document.getElementById('colunaConcluidos').innerHTML = concluidos.length ? concluidos.map(atividadeCard).join('') : empty('Nenhuma atividade concluída.');
-  document.getElementById('colunaCancelados').innerHTML = cancelados.length ? cancelados.map(atividadeCard).join('') : empty('Nenhuma solicitação cancelada.');
+  renderHistoricoSolicitacoes('colunaConcluidos', concluidos, 'Nenhuma solicitação concluída.');
+  renderHistoricoSolicitacoes('colunaCancelados', cancelados, 'Nenhuma solicitação cancelada.');
 
   document.getElementById('countNovas').textContent      = pendentes.length;
   document.getElementById('countAndamento').textContent  = andamento.length;
@@ -135,18 +188,18 @@ function renderAtividades() {
   });
 
   const total    = lista.length || 1;
-  const urgentes = lista.filter(i => i.status !== 'Concluído' && i.status !== 'Concluída' &&
-    (i.prioridade === 'Urgente' || daysUntil(i.dataFatal) <= 1)).length;
+  const abertas = [...pendentes, ...andamento];
+  const urgentes = abertas.filter(i => i.prioridade === 'Urgente' || daysUntil(i.dataFatal) <= 1).length;
   const pct      = Math.round((concluidos.length / total) * 100);
 
-  document.getElementById('metricPendentes').textContent  = String(lista.filter(i => i.status !== 'Concluído' && i.status !== 'Concluída').length).padStart(2, '0');
+  document.getElementById('metricPendentes').textContent  = String(abertas.length).padStart(2, '0');
   document.getElementById('metricUrgentes').textContent   = String(urgentes).padStart(2, '0');
   document.getElementById('metricConcluidos').textContent = String(concluidos.length).padStart(2, '0');
   document.getElementById('progressBar').style.width      = `${pct}%`;
   document.getElementById('progressLabel').textContent    = `${pct}% completo`;
 
   if (typeof updateMobileKanbanCounts === 'function') updateMobileKanbanCounts();
-  renderTabela(lista);
+  renderTabela(abertas);
 }
 
 function renderTabela(lista) {
@@ -199,15 +252,15 @@ function initKanbanDrag() {
   };
 
   document.querySelectorAll('#subtab-todas .board-col-body').forEach(col => {
-    col.addEventListener('dragover', e => {
+    col.ondragover = e => {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
       col.classList.add('drag-over');
-    });
-    col.addEventListener('dragleave', e => {
+    };
+    col.ondragleave = e => {
       if (!col.contains(e.relatedTarget)) col.classList.remove('drag-over');
-    });
-    col.addEventListener('drop', async e => {
+    };
+    col.ondrop = async e => {
       e.preventDefault();
       col.classList.remove('drag-over');
       const novoStatus = statusMap[col.id];
@@ -220,13 +273,26 @@ function initKanbanDrag() {
         .eq('empresa_id', state.empresaId);
       if (error) { toast('Erro ao mover: ' + error.message, 'error'); return; }
       await carregarDados();
-    });
+    };
   });
 }
 
 // ──────────────────────────────────────────────────────────────────────
 // SEARCH & FILTER LISTENERS
 // ──────────────────────────────────────────────────────────────────────
-document.getElementById('buscaPainel')?.addEventListener('input', renderAtividades);
-document.getElementById('filtroResponsavel')?.addEventListener('change', renderAtividades);
+function refiltrarSolicitacoes() {
+  recolherHistoricoSolicitacoes();
+  renderAtividades();
+}
+document.getElementById('buscaPainel')?.addEventListener('input', refiltrarSolicitacoes);
+document.getElementById('filtroResponsavel')?.addEventListener('change', refiltrarSolicitacoes);
+document.getElementById('subtab-todas')?.addEventListener('click', e => {
+  const btn = e.target.closest('button[data-historico-pagina]');
+  if (!btn || btn.disabled) return;
+  const coluna = btn.closest('.board-col-body');
+  if (!coluna || !Object.hasOwn(paginasEncerradas, coluna.id)) return;
+  paginasEncerradas[coluna.id] = Number(btn.dataset.historicoPagina);
+  renderAtividades();
+  coluna.querySelector('button[data-historico-pagina]')?.focus();
+});
 // buscaPipeline listener moved to prospeccao.js

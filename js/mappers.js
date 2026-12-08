@@ -278,6 +278,23 @@ function dbParaModeloDocumento(row) {
 // ──────────────────────────────────────────────────────────────────────
 let _carregarDadosSeq = 0;
 
+async function carregarSolicitacoesDoEscritorio(empresaId) {
+  const linhas = [];
+  const tamanho = 500;
+  let ultimoId = null;
+  for (;;) {
+    let consulta = db.from('prazos_lhub').select('*').eq('empresa_id', empresaId).order('id').limit(tamanho);
+    if (ultimoId !== null) consulta = consulta.gt('id', ultimoId);
+    const {data, error} = await consulta;
+    if (error) return {data:null, error};
+    linhas.push(...data);
+    if (data.length < tamanho) break;
+    ultimoId = data[data.length - 1].id;
+  }
+  linhas.sort((a,b) => a.prazo.localeCompare(b.prazo));
+  return {data:linhas, error:null};
+}
+
 async function carregarEventosAgenda(empresaId) {
   const eventos = [];
   const tamanho = 500;
@@ -312,7 +329,7 @@ async function carregarDados() {
 
   const queries = [
     db.from('pastas').select('*').eq('empresa_id', eid).order('created_at', { ascending: false }),
-    db.from('prazos_lhub').select('*').eq('empresa_id', eid).order('prazo'),
+    carregarSolicitacoesDoEscritorio(eid),
     db.from('tarefas_lhub').select('*').eq('empresa_id', eid).order('created_at', { ascending: false }),
     cachedTipos ? Promise.resolve({ data: null }) : db.from('tipos_pasta').select('*').eq('empresa_id', eid).order('codigo'),
     db.from('clientes_lhub').select('*').eq('empresa_id', eid).order('nome'),
@@ -334,7 +351,8 @@ async function carregarDados() {
 
   // Mapa de pastas por ID para enriquecer prazos (O(1) em vez de find)
   const _pastasPorId = new Map(state.pastas.map(p => [p.id, p]));
-  state.prazos     = (pz.data || []).map(dbParaPrazo);
+  if (pz.error) toast('Não foi possível atualizar as solicitações. Tente recarregar.', 'error');
+  else state.prazos = pz.data.map(dbParaPrazo);
   state.prazos.forEach(p => {
     const pa = _pastasPorId.get(p.pastaId);
     if (pa) { p.pastaNr = pa.numero; p.processo = pa.processo; p.comarca = pa.comarca; }

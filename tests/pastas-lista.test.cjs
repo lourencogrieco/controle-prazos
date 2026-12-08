@@ -14,7 +14,7 @@ function setup(reply=()=>({data:[row('one')],count:1,error:null})) {
   const state={empresaId:'office',pastas:[],prazos:[{id:'deadline',status:'Pendente'}],tarefas:[{id:'task'}]};
   const ctx={state,document:{getElementById:el,querySelectorAll:()=>[]},db:{from(table){
     const call={table};calls.push(call);
-    const q={select(...v){call.select=v;return q;},eq(...v){call.eq=v;return q;},order(...v){call.order=v;return q;},or(v){call.or=v;return q;},range(...v){call.range=v;return reply(call,calls.length);}};
+    const q={select(...v){call.select=v;return q;},eq(...v){call.eq=v;return q;},order(...v){(call.orders??=[]).push(v);return q;},or(v){call.or=v;(call.filters??=[]).push(v);return q;},range(...v){call.range=v;return reply(call,calls.length);}};
     return q;
   }},dbParaPasta:r=>({...r}),_stateUpsert(array,r){const i=array.findIndex(x=>x.id===r.id);if(i<0)array.push(r);else array[i]=r;},_reconstruirIndicePastas(){rebuilds.push(true);},abrirPasta:n=>opened.push(n),escAttr:escapeHtml,escHtml:escapeHtml};
   vm.createContext(ctx);
@@ -32,7 +32,7 @@ test('consulta é restrita à empresa, busca inclui processo e mantém faixa e o
   const s=setup();s.el('buscaPasta').value='  exemplo,%  ';s.set('pastaPagAtual=2;pastaLinhas=25');
   await s.ctx.carregarPastasPagina();
   assert.equal(s.calls[0].table,'pastas');assert.deepEqual(s.calls[0].eq,['empresa_id','office']);
-  assert.deepEqual(s.calls[0].range,[25,49]);assert.equal(s.calls[0].order[0],'created_at');assert.equal(s.calls[0].order[1].ascending,false);
+  assert.deepEqual(s.calls[0].range,[25,49]);assert.deepEqual(s.calls[0].orders.map(([key,options])=>[key,options.ascending]),[['created_at',false],['id',true]]);
   assert.match(s.calls[0].or,/numero_processo.ilike.%exemplo  %/);
   assert.equal(s.calls[0].or.split(',').length,5);
   assert.equal(s.state.prazos[0].status,'Pendente');assert.equal(s.state.tarefas.length,1);
@@ -104,4 +104,34 @@ test('classificação identifica o código pelo cadastro da área e aceita numer
   assert.match(s.el('tabelaPastasBody').innerHTML, /13 · Individual APADEP/);
   assert.equal(s.ctx.classificacaoDaPasta({ ...pasta, areaId: null }), 'Código 13');
   assert.equal(s.ctx.classificacaoDaPasta({ numero: 'Legado' }), '');
+});
+
+test('classificação por nome, código e prefixo legado combina com a busca antes de paginar', async () => {
+  const s = setup();
+  s.state.tiposPasta = [
+    {codigo:13, nome:'Individual APADEP', areaId:'publico'},
+    {codigo:14, nome:'APADEP - COLETIVA', areaId:'publico'}
+  ];
+  const campo = s.el('filtroClassificacaoPasta');
+  campo.value = 'Individuais APADEP';
+  s.el('buscaPasta').value = 'cliente';
+  s.set('pastaPagAtual=2');
+  await s.ctx.carregarPastasPagina();
+  const busca = s.calls.at(-1);
+  assert.deepEqual(busca.range,[10,19]);
+  assert.match(busca.filters[0], /codigo_tipo.eq.13/);
+  assert.match(busca.filters[0], /codigo_tipo.is.null,numero.match/);
+  assert.doesNotMatch(busca.filters[0], /codigo_tipo.eq.14/);
+  assert.match(busca.filters[1], /cliente.ilike/);
+  campo.value = '14';
+  campo.events.input();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(s.calls.at(-1).range,[0,9]);
+  assert.match(s.calls.at(-1).filters[0],/codigo_tipo.eq.14/);
+  campo.value = 'inexistente';
+  await s.ctx.renderPastaList();
+  assert.match(s.el('pastasPaginacaoInfo').textContent,/de 0/);
+  campo.value = '';
+  await s.ctx.carregarPastasPagina();
+  assert.equal(s.calls.at(-1).filters.length,1);
 });

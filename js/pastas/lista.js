@@ -15,6 +15,35 @@ function classificacaoDaPasta(pasta) {
   return tipos.length === 1 ? `${codigo} · ${tipos[0].nome}` : `Código ${codigo}`;
 }
 
+function termosClassificacaoPasta(texto) {
+  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/oes\b/g, 'ao').replace(/ais\b/g, 'al').replace(/([ao])s\b/g, '$1').match(/[a-z0-9]+/g) || [];
+}
+
+function condicaoCodigoPasta(codigo) {
+  // Cadastros anteriores podem ter somente o número no formato código/ano-ordem.
+  return `or(codigo_tipo.eq.${codigo},and(codigo_tipo.is.null,numero.match."^${codigo}/[0-9]{4}-[0-9]+$"))`;
+}
+
+function filtroClassificacaoPastas(valor, tipos) {
+  if (/^\d+$/.test(valor)) return [condicaoCodigoPasta(valor)];
+  const termos = termosClassificacaoPasta(valor);
+  if (!termos.length) return [];
+  const encontrados = tipos.filter(t => {
+    const palavras = termosClassificacaoPasta(`${t.codigo} ${t.nome}`);
+    return termos.every(termo => palavras.some(palavra => palavra.startsWith(termo)));
+  });
+  return encontrados.map(t => {
+    const codigo = condicaoCodigoPasta(t.codigo);
+    const area = String(t.areaId || '').replace(/["\\]/g, '\\$&');
+    const areas = tipos.filter(outro => String(outro.codigo) === String(t.codigo));
+    const aceitaSemArea = areas.length === 1;
+    if (!area) return aceitaSemArea ? codigo : `and(${codigo},area_id.is.null)`;
+    const areaIgual = `area_id.eq."${area}"`;
+    return `and(${codigo},${aceitaSemArea ? `or(${areaIgual},area_id.is.null)` : areaIgual})`;
+  });
+}
+
 function pastasVisiveis() {
   const busca = (document.getElementById('buscaPasta')?.value ?? '').trim().toLowerCase();
   if (!busca) return state.pastas;
@@ -28,11 +57,19 @@ function pastasVisiveis() {
 
 async function carregarPastasPagina() {
   const busca = postgrestIlikeTerm(document.getElementById('buscaPasta')?.value ?? '');
+  const classificacao = document.getElementById('filtroClassificacaoPasta').value.trim();
   const inicio = (pastaPagAtual - 1) * pastaLinhas;
   let query = db.from('pastas')
     .select('*', { count: 'exact' })
     .eq('empresa_id', state.empresaId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: true });
+
+  if (classificacao) {
+    const condicoes = filtroClassificacaoPastas(classificacao, state.tiposPasta || []);
+    if (!condicoes.length) return { lista: [], total: 0 };
+    query = query.or(condicoes.join(','));
+  }
 
   if (busca) {
     const like = `%${busca}%`;
@@ -56,6 +93,8 @@ async function renderPastaList() {
   const empresaId = state.empresaId;
   const body = document.getElementById('tabelaPastasBody');
   if (!body) return;
+  document.getElementById('classificacoesPasta').innerHTML = (state.tiposPasta || [])
+    .map(t => `<option value="${escAttr(`${t.codigo} · ${t.nome}`)}"></option>`).join('');
   body.innerHTML = `<tr><td colspan="7" class="tbl-empty">Carregando pastas…</td></tr>`;
 
   let lista = [];
@@ -126,3 +165,7 @@ document.getElementById('buscaPasta').addEventListener('input', () => {
   pastaPagAtual = 1; renderPastaList();
 });
 
+
+document.getElementById('filtroClassificacaoPasta').addEventListener('input', () => {
+  pastaPagAtual = 1; renderPastaList();
+});

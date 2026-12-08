@@ -497,6 +497,8 @@ h2 {
   transition: border-color .15s, box-shadow .15s;
 }
 
+.search-field input.filtro-classificacao { padding-left: 12px; }
+
 .search-field input:focus {
   outline: none;
   border-color: var(--ac);

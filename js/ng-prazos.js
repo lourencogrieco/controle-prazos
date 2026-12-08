@@ -228,6 +228,13 @@
       $('#sync-status').textContent = data.meta.agenda_error
         ? 'Claudinho: requer conferência'
         : `Claudinho · ${stamp(data.meta.agenda_last_success)}`;
+      const backup = data.meta.backup_last_success;
+      const backupAge = backup ? Date.now() - Date.parse(backup) : NaN;
+      const backupOk = data.meta.backup_status === 'ok' && Number.isFinite(backupAge) && backupAge >= -300000 && backupAge <= 36 * 3600000;
+      $('#backup-health').textContent = backupOk
+        ? `Backup externo confirmado no OneDrive · ${stamp(backup)}. Cópia diária às 03h55.`
+        : `Backup externo requer conferência.${backup ? ' Última cópia confirmada: ' + stamp(backup) + '.' : ' Ainda não há confirmação de cópia externa.'}`;
+      $('#backup-health').classList.toggle('error', !backupOk);
       $('#ngp-title').textContent = {
         prazos: 'Prazos do escritório',
         concluidos: 'Trabalho concluído',

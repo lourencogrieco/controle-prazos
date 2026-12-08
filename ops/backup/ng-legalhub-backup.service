@@ -1,0 +1,22 @@
+[Unit]
+Description=Legal Hub - backup criptografado no OneDrive
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /opt/ng-legalhub-backup/daily.py
+RuntimeDirectory=ng-legalhub-backup
+RuntimeDirectoryMode=0700
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+CPUQuota=25%
+MemoryMax=768M
+TimeoutStartSec=900
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ng-legalhub-backup /var/lib/ng-prazos /run/ng-legalhub-backup
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

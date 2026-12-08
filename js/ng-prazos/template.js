@@ -56,6 +56,7 @@ function templatePrazosEscritorio() {
     '</span>',
     '</div>',
     '\n',
+    '<div class="notice" id="backup-health" role="status"></div>',
     '<div class="summary">',
     '<button data-view="prazos">',
     '<span>Em aberto no período</span>',

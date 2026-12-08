@@ -1,0 +1,26 @@
+--- a/store.py
++++ b/store.py
+@@ -3,6 +3,7 @@
+ from pathlib import Path
+ from zoneinfo import ZoneInfo
+ TZ=ZoneInfo('America/Sao_Paulo')
++BACKUP_HEALTH=Path('/var/lib/ng-prazos/backup-health.json')
+ LAWYERS={'lourenco':'Lourenço','lucca':'Lucca','jeronimo':'Jerônimo'}
+ CNJ=re.compile(r'\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}')
+ def cnj_in_text(text):
+@@ -87,7 +88,14 @@
+    reviews=[]
+    for rr in c.execute("SELECT * FROM agenda_reviews WHERE state='pending' ORDER BY updated,source_id"):
+     rr=dict(rr);raw=json.loads(rr.pop('source_json'));rr['title']=raw['titulo'];rr['due']=raw['data'];rr['candidates']=json.loads(rr['candidates']);reviews.append(rr)
+-   return {'agenda_reviews':reviews,'tasks':tasks,'publications':pubs,'distributions':[dict(r) for r in c.execute('SELECT * FROM distributions ORDER BY filed_on DESC')], 'filings':[dict(r) for r in c.execute('SELECT * FROM filings ORDER BY filed_on DESC')], 'deadline_decisions':[dict(r) for r in c.execute('SELECT * FROM deadline_decisions')], 'lawyers':LAWYERS,'meta':dict(c.execute('SELECT key,value FROM meta'))}
++   meta=dict(c.execute('SELECT key,value FROM meta'))
++   try:
++    health=json.loads(BACKUP_HEALTH.read_text())
++    if health.get('status') in ('ok','error'):
++     meta['backup_status']=health['status']
++     meta['backup_last_success']=str(health.get('last_success_utc',''))[:50]
++   except (OSError,ValueError,AttributeError):pass
++   return {'agenda_reviews':reviews,'tasks':tasks,'publications':pubs,'distributions':[dict(r) for r in c.execute('SELECT * FROM distributions ORDER BY filed_on DESC')], 'filings':[dict(r) for r in c.execute('SELECT * FROM filings ORDER BY filed_on DESC')], 'deadline_decisions':[dict(r) for r in c.execute('SELECT * FROM deadline_decisions')], 'lawyers':LAWYERS,'meta':meta}
+  def assign_existing(self,who,actor):
+   lawyer(who)
+   if not who:raise ValueError('Informe o responsável.')

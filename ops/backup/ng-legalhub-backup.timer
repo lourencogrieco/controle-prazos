@@ -1,0 +1,7 @@
+[Unit]
+Description=Legal Hub - backup externo diario as 03h55 de Brasilia
+[Timer]
+OnCalendar=*-*-* 03:55:00 America/Sao_Paulo
+Persistent=true
+[Install]
+WantedBy=timers.target

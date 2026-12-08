@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const filters=fs.readFileSync('js/ng-prazos/filtros.js','utf8');
 async function setup(user='lourenco', {allowUpdates=false, onWrite, taskOverrides={}} = {}) {
   const elements=new Map(),requests=[],timers=[];let now='2026-12-07T15:00:00Z';
-  class Clock extends Date {constructor(...args){super(...(args.length?args:[now]));}}
+  class Clock extends Date {constructor(...args){super(...(args.length?args:[now]));}static now(){return Date.parse(now);}}
   function el(id){if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',hidden:false,disabled:false,dataset:{},events:{},style:{},classList:{add(){},remove(){},toggle(){},contains(){return true;}},setAttribute(){},querySelectorAll(){return [];},addEventListener(k,f){this.events[k]=f;},replaceChildren(){},getClientRects(){return [{}];}});return elements.get(id);}
   const root=el('ng-prazos-preview');root.querySelector=s=>el(s);root.querySelectorAll=()=>[];
   const data={user:{id:user,name:'Usuário de exemplo',perfil:'socio_fundador'},lawyers:{lourenco:'Lourenço',lucca:'Lucca',jeronimo:'Jerônimo'},tasks:[

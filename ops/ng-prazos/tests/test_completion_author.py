@@ -56,3 +56,15 @@ class CompletionAuthorTests(unittest.TestCase):
   self.assertEqual(self.task()['lawyer'],'lucca')
   with self.s.db() as c:c.execute("update tasks set source_id=NULL,sync_target='legalhub',lawyer='' where id=?",(self.id,))
   self.assertEqual(self.task()['lawyer'],'')
+ def test_personal_import_sync_reopen_and_replay(self):
+  remote={'id':'personal-test','tipo':'Prazo','titulo':'Outra providência','data':'2026-12-09','hora':'','status':'Concluído'}
+  def item():
+   return next(t for t in self.s.snapshot()['tasks'] if t['source_id']==remote['id'])
+  self.s.import_agenda([remote])
+  self.assertEqual(item()['completed_by'],'lourenco')
+  self.s.import_agenda([dict(remote,status='Pendente')])
+  self.assertNotIn('completed_by',item())
+  self.s.import_agenda([remote]);self.s.import_agenda([remote])
+  self.assertEqual(item()['completed_by'],'lourenco')
+  with self.s.db() as c:c.execute("update tasks set sync_target='legalhub' where id=?",(item()['id'],))
+  self.assertEqual(item()['completed_by'],'')

@@ -61,7 +61,7 @@ document.getElementById('novaTarefaForm').addEventListener('submit', async e => 
       status:      document.getElementById('tStatus').value || 'pendente',
     };
 
-    if (obj.intimacao_id && !obj.responsavel) { toast('Selecione o responsável pela tarefa.', 'error'); return; }
+    if (!obj.responsavel) { toast('Selecione o responsável pela tarefa.', 'error'); return; }
     const saveReq = tarefaId
       ? db.from('tarefas_lhub').update(obj).eq('id', tarefaId).eq('empresa_id', state.empresaId)
       : db.from('tarefas_lhub').insert(obj);

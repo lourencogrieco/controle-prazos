@@ -151,3 +151,18 @@ test('atalho do radar mostra só datas anteriores a hoje e preserva o responsáv
   assert.equal(s.el('#ngp-open').textContent,2);
   assert.equal(JSON.stringify(s.data),s.before);
 });
+
+test('pasta exibe espelho uma vez e preserva outro ato do mesmo processo e cancelados',()=>{
+  const c=helpers(), body={}, count={};
+  const rows=['vinculado','distinto','cancelado'].map(id=>({id,pastaId:'teste',tipoPrazo:id,status:id==='cancelado'?'Cancelado':'Pendente'}));
+  Object.assign(c,{state:{currentPastaId:'teste',prazos:rows},atividadePertenceAPasta:(p,id)=>p.pastaId===id,
+    window:{NGPrazos:{getDashboard:()=>({lawyers:{},tasks:[{id:'integrado',source_id:'native:vinculado',folder_id:'teste',title:'Espelho'}]})}},
+    document:{getElementById:id=>id==='ptabPrazosCount'?count:body},escHtml:String,escAttr:String,formatDate:String,
+    diasRestantesHtml:String,rowClassPrazo:String,avatarGroup:String,statusClass:String,podeEditarRegistro:()=>false});
+  const source=fs.readFileSync('js/pastas.js','utf8');
+  vm.runInContext(source.slice(source.indexOf('function renderPrazosNaPasta()'),source.indexOf('function renderSolicitacoesNaPasta()')),c);
+  c.renderPrazosNaPasta();
+  assert.equal(count.textContent,'3 prazo(s)');
+  assert.match(body.innerHTML,/Espelho/);assert.match(body.innerHTML,/distinto/);
+  assert.match(body.innerHTML,/cancelado/);assert.doesNotMatch(body.innerHTML,/vinculado/);
+});

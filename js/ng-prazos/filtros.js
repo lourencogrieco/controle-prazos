@@ -81,10 +81,14 @@ function prazosComPastaParaConsulta(prazos, pastas = []) {
   });
 }
 
+function prazosSemEspelhoIntegrado(prazos, integrados) {
+  const linked = new Set(integrados.flatMap(t => [t.id, t.source_id, t.native_id].filter(Boolean)));
+  return prazos.filter(p => !linked.has(p.id) && !linked.has('native:' + p.id));
+}
+
 function prazosNativosParaConsulta(prazos = [], usuarios = [], integrados = [], incluirCancelados = false) {
   const idsDe = indiceResponsaveisPainel(usuarios);
-  const linked = new Set(integrados.flatMap(t => [t.id, t.source_id, t.native_id].filter(Boolean)));
-  return prazos.filter(p => (incluirCancelados || p.status !== 'Cancelado') && !linked.has(p.id) && !linked.has('native:' + p.id)).map(p => {
+  return prazosSemEspelhoIntegrado(prazos, integrados).filter(p => incluirCancelados || p.status !== 'Cancelado').map(p => {
     const responsibleIds = idsDe(p.responsavel);
     return {id:'native:' + p.id, nativeId:p.id, native:true, client:p.cliente, folder_id:p.pastaId, internalDate:p.dataInterna,
       cnj:p.processo || '', title:p.tipoPrazo || 'Prazo', text:p.descricao || '',

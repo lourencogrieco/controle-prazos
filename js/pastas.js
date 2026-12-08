@@ -505,13 +505,12 @@ function abrirPasta(numero) {
 function renderPrazosNaPasta() {
   const id = state.currentPastaId;
   if (!id) return;
-  const lista = state.prazos.filter(p => atividadePertenceAPasta(p, id));
   const tbody = document.getElementById('ptabPrazosBody');
   const count = document.getElementById('ptabPrazosCount');
   if (!tbody) return;
-  if (count) count.textContent = `${lista.length} prazo${lista.length !== 1 ? 's' : ''}`;
   const painelPrazos = window.NGPrazos?.getDashboard();
   const integrados = (painelPrazos?.tasks || []).filter(t=>!t.native && t.folder_id===id);
+  const lista = prazosSemEspelhoIntegrado(state.prazos.filter(p => atividadePertenceAPasta(p, id)), integrados);
   if (count) count.textContent = `${lista.length+integrados.length} prazo(s)`;
   const linhasIntegradas = integrados.map(t => `<tr>
     <td>${escHtml(t.title)}</td><td>${formatDate(t.due)}</td><td>${diasRestantesHtml(t.due)}</td>

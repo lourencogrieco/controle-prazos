@@ -9,6 +9,7 @@ let calAno = new Date().getFullYear();
 let calMes = new Date().getMonth();
 let calDataSelecionada = null;
 let periodoSemanaAgenda = null;
+let diaExpandidoAgenda = null;
 let agendaFiltro = 'minha'; // 'todos' | 'minha'
 
 const MESES_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -125,27 +126,36 @@ function renderCalendario() {
     const classes  = ['cal-day', c.other ? 'cal-day--other' : '', isHoje ? 'cal-day--today' : '',
       isSel ? 'cal-day--selected' : '', isUrgente && !c.other ? 'cal-day--has-urgent' : ''].filter(Boolean).join(' ');
     const maxEv  = 1;
-    const visible = evs.slice(0, maxEv);
-    const extra   = evs.length - maxEv;
-    const evHtml  = visible.map(e =>
-      `<span class="cal-ev cal-ev--${escAttr(TIPO_COR[e.tipo] || 'lembrete')}" title="${escAttr(e.titulo || '')}">${escHtml(e.titulo || '—')}</span>`
-    ).join('') + (extra > 0 ? `<span class="cal-ev cal-ev--more">+${extra} mais</span>` : '');
-    return `<div class="${classes}" data-date="${iso}" role="button" tabindex="0">
-      <span class="cal-day-num">${c.dia}</span>
-      <div class="cal-events">${evHtml}</div>
+    const expandido = diaExpandidoAgenda === iso;
+    const visible = expandido ? evs : evs.slice(0, maxEv);
+    const extra = evs.length - maxEv;
+    const evHtml = visible.map(e =>
+      `<span class="cal-ev cal-ev--${escAttr(TIPO_COR[e.tipo] || 'lembrete')}" draggable="true" data-evento-id="${escAttr(e.id)}" title="${escAttr(e.titulo || '')}">${escHtml(e.titulo || '—')}</span>`
+    ).join('');
+    const mais = extra > 0 ? `<button type="button" class="cal-mais" aria-expanded="${expandido}" aria-label="${expandido ? 'Recolher compromissos' : 'Mostrar os ' + evs.length + ' compromissos'} de ${formatDate(iso)}">${expandido ? 'Recolher' : '+' + extra + ' mais'}</button>` : '';
+    return `<div class="${classes}${expandido && extra > 0 ? ' cal-dia-expandido' : ''}" data-date="${iso}">
+      <button type="button" class="cal-day-num" aria-label="${formatDate(iso)}">${c.dia}</button>
+      <div class="cal-events">${evHtml}</div>${mais}
     </div>`;
   }).join('');
-
-  grid.querySelectorAll('.cal-day:not(.cal-day--other)').forEach(el => {
-    el.addEventListener('click', () => selecionarDia(el.dataset.date));
-    el.addEventListener('keydown', e => { if (e.key === 'Enter') selecionarDia(el.dataset.date); });
-  });
 
   renderResumoMes();
   renderProximos();
   renderBuscaAgenda();
   if (calDataSelecionada) renderDiaAgenda(calDataSelecionada);
 }
+
+document.getElementById('calGrid').addEventListener('click', e => {
+  const dia = e.target.closest('.cal-day');
+  if (!dia) return;
+  const alternar = e.target.closest('.cal-mais');
+  diaExpandidoAgenda = alternar && diaExpandidoAgenda !== dia.dataset.date ? dia.dataset.date : null;
+  const [ano, mes] = dia.dataset.date.split('-').map(Number);
+  calAno = ano;
+  calMes = mes - 1;
+  selecionarDia(dia.dataset.date);
+  if (alternar) document.querySelector(`.cal-day[data-date="${dia.dataset.date}"] .cal-mais`)?.focus({preventScroll:true});
+});
 
 function selecionarDia(iso) {
   calDataSelecionada = iso;
@@ -167,7 +177,7 @@ function renderDiaAgenda(iso) {
     const partHtml = parts.length
       ? `<p class="ev-meta ev-participantes">${avatarGroup(e.participantes, 5)} ${escHtml(parts.join(', '))}</p>`
       : '';
-    return `<div class="ev-item" data-evento-id="${id}" role="button" tabindex="0" onclick="abrirModalEvento('${id}')" onkeydown="if(event.key==='Enter')abrirModalEvento('${id}')">
+    return `<div class="ev-item" draggable="true" data-evento-id="${id}" role="button" tabindex="0" onclick="abrirModalEvento('${id}')" onkeydown="if(event.key==='Enter')abrirModalEvento('${id}')">
       <span class="ev-dot" style="background:${corDot(e.tipo)}"></span>
       <div class="ev-info">
         <p class="ev-titulo">${escHtml(e.titulo || '—')}</p>
@@ -196,7 +206,7 @@ function renderProximos() {
     const parts = (e.participantes || '').split(';').map(n => n.trim()).filter(Boolean);
     const partMeta = parts.length ? ` · ${parts.length} participante${parts.length > 1 ? 's' : ''}` : '';
     const id = escAttr(e.id);
-    return `<div class="ev-item" data-evento-id="${id}" role="button" tabindex="0" onclick="abrirModalEvento('${id}')" onkeydown="if(event.key==='Enter')abrirModalEvento('${id}')">
+    return `<div class="ev-item" draggable="true" data-evento-id="${id}" role="button" tabindex="0" onclick="abrirModalEvento('${id}')" onkeydown="if(event.key==='Enter')abrirModalEvento('${id}')">
       <span class="ev-dot" style="background:${corDot(e.tipo)}"></span>
       <div class="ev-info">
         <p class="ev-titulo">${escHtml(e.titulo || '—')}</p>

@@ -95,6 +95,7 @@ serve(async (req) => {
       );
     }
 
+    let empresasComFalha = 0;
     let total_inseridas = 0;
     let total_atualizadas = 0;
     let total_ignoradas_arquivadas = 0;
@@ -110,7 +111,6 @@ serve(async (req) => {
       let empresaInseridas = 0;
       let empresaAtualizadas = 0;
       let empresaIgnoradasArquivadas = 0;
-      let empresaComErro = false;
       const empresaErros: string[] = [];
 
       for (const termo of termos) {
@@ -140,7 +140,6 @@ serve(async (req) => {
             console.error(`[sync-intimacoes] ${termo} p${pagina}: ${detail}`);
             termoErros.push(detail);
             empresaErros.push(`${termo}: ${detail}`);
-            empresaComErro = true;
             break;
           }
 
@@ -149,7 +148,6 @@ serve(async (req) => {
             console.error(`[sync-intimacoes] ${termo}: ${detail}`);
             termoErros.push(detail);
             empresaErros.push(`${termo}: ${detail}`);
-            empresaComErro = true;
             // 429 = rate limit — para o loop completamente para este termo
             if (res.status === 429) break;
             // Outros erros: tenta próxima página até 3 falhas seguidas
@@ -169,12 +167,24 @@ serve(async (req) => {
             break;
           }
 
-          totalApi = json.count ?? 0;
-          const items = json.items ?? [];
+          if (!Array.isArray(json?.items) || !Number.isInteger(json.count) || Number(json.count) < 0) {
+            const detail = `Resposta sem lista ou contagem válida — página ${pagina}`;
+            termoErros.push(detail);
+            empresaErros.push(`${termo}: ${detail}`);
+            break;
+          }
+          totalApi = Number(json.count);
+          const items = json.items;
+          if (items.length < 50 && (pagina - 1) * 50 + items.length < totalApi) {
+            const detail = `Página incompleta — página ${pagina}`;
+            termoErros.push(detail);
+            empresaErros.push(`${termo}: ${detail}`);
+          }
+          const idsDaPagina = new Set<string>();
           const novosItems = items.filter((i) => {
             const id = String(i.id || "");
-            if (!id || idsImportados.has(id)) return false;
-            idsImportados.add(id);
+            if (!id || idsImportados.has(id) || idsDaPagina.has(id)) return false;
+            idsDaPagina.add(id);
             return true;
           });
 
@@ -207,8 +217,8 @@ serve(async (req) => {
               console.error(`[sync-intimacoes] ${termo} p${pagina}: ${detail}`);
               termoErros.push(detail);
               empresaErros.push(`${termo}: ${detail}`);
-              empresaComErro = true;
             } else {
+              for (const item of novosItems) idsImportados.add(String(item.id));
               const stats = Array.isArray(importResult) ? importResult[0] : importResult;
               termoInseridas += Number(stats?.inseridas ?? 0);
               termoAtualizadas += Number(stats?.atualizadas ?? 0);
@@ -234,12 +244,12 @@ serve(async (req) => {
         };
       }
 
-      // Só atualiza ultima_sync se ao menos um termo sincronizou sem erros críticos
-      if (!empresaComErro || empresaInseridas > 0) {
-        await db
+      if (!empresaErros.length) {
+        const { error } = await db
           .from("pje_config")
           .update({ ultima_sync: new Date().toISOString() })
           .eq("id", cfg.id);
+        if (error) empresaErros.push("Falha ao registrar última sincronização.");
       }
 
       await db.from("pje_sync_logs").insert({
@@ -254,9 +264,10 @@ serve(async (req) => {
         erros: empresaErros,
         ok: empresaErros.length === 0,
       }).then(({ error }) => {
-        if (error) console.warn(`[sync-intimacoes] falha ao registrar log ${cfg.empresa_id}: ${error.message}`);
+        if (error) empresaErros.push('Falha ao registrar histórico da sincronização.');
       });
 
+      if (empresaErros.length) empresasComFalha++;
       resultados.push({
         ...empresaResult,
         total_inseridas: empresaInseridas,
@@ -270,13 +281,14 @@ serve(async (req) => {
     );
     return new Response(
       JSON.stringify({
-        ok: true,
+        ok: empresasComFalha === 0,
+        empresasComFalha,
         total_inseridas,
         total_atualizadas,
         total_ignoradas_arquivadas,
         resultados,
       }),
-      { headers: { ...CORS, "Content-Type": "application/json" } },
+      { status: empresasComFalha ? 502 : 200, headers: { ...CORS, "Content-Type": "application/json" } },
     );
 
   } catch (err) {

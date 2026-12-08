@@ -50,17 +50,16 @@ function formatDate(iso: string): string {
 }
 
 // ── Email via Resend ─────────────────────────────────────────────────────
-async function sendEmail(to: string, subject: string, html: string): Promise<void> {
-  if (!RESEND_KEY) { console.warn("[notificar-prazos] RESEND_API_KEY não configurado"); return; }
+async function sendEmail(to: string, subject: string, html: string, key: string): Promise<void> {
+  if (!RESEND_KEY) throw new Error("Provedor de e-mail não configurado");
   const res = await fetch("https://api.resend.com/emails", {
     method:  "POST",
-    headers: { "Authorization": `Bearer ${RESEND_KEY}`, "Content-Type": "application/json" },
+    headers: { "Authorization": `Bearer ${RESEND_KEY}`, "Content-Type": "application/json", "Idempotency-Key": key },
     body: JSON.stringify({ from: FROM_EMAIL, to, subject, html }),
   });
-  if (!res.ok) {
-    const body = await res.text();
-    console.error("[notificar-prazos] Resend erro:", res.status, body);
-  }
+  if (!res.ok) throw new Error(`Provedor de e-mail retornou HTTP ${res.status}`);
+  const receipt = await res.json();
+  if (!receipt?.id) throw new Error("Provedor sem confirmação de aceite");
 }
 
 // ── Template HTML ────────────────────────────────────────────────────────
@@ -81,6 +80,11 @@ function urgencyInfo(dias: number): { label: string; cor: string; bg: string } {
   return              { label: `${dias}d`,   cor: "#1e3a5f", bg: "#eff6ff" };
 }
 
+function textoHtml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
 function buildEmailHtml(prazos: PrazoRow[], nomeUsuario: string, hoje: string): string {
   const rows = prazos
     .sort((a, b) => a.prazo.localeCompare(b.prazo))
@@ -89,15 +93,15 @@ function buildEmailHtml(prazos: PrazoRow[], nomeUsuario: string, hoje: string): 
       const { label, cor, bg } = urgencyInfo(dias);
       return `
         <tr style="border-bottom:1px solid #e5e7eb">
-          <td style="padding:10px 12px;font-size:13px;color:#374151;font-weight:600">${p.cliente || "—"}</td>
-          <td style="padding:10px 12px;font-size:13px;color:#6b7280">${p.tipo || "—"}</td>
+          <td style="padding:10px 12px;font-size:13px;color:#374151;font-weight:600">${textoHtml(p.cliente || "—")}</td>
+          <td style="padding:10px 12px;font-size:13px;color:#6b7280">${textoHtml(p.tipo || "—")}</td>
           <td style="padding:10px 12px;font-size:13px;color:#374151">${formatDate(p.prazo)}</td>
           <td style="padding:10px 12px">
             <span style="display:inline-block;padding:2px 8px;border-radius:9999px;font-size:12px;font-weight:700;color:${cor};background:${bg}">
               ${label}
             </span>
           </td>
-          <td style="padding:10px 12px;font-size:12px;color:#9ca3af">${p.responsavel || "—"}</td>
+          <td style="padding:10px 12px;font-size:12px;color:#9ca3af">${textoHtml(p.responsavel || "—")}</td>
         </tr>`;
     })
     .join("");
@@ -132,7 +136,7 @@ function buildEmailHtml(prazos: PrazoRow[], nomeUsuario: string, hoje: string): 
         <tr>
           <td style="padding:28px 32px 16px">
             <p style="margin:0;font-size:16px;color:#111827">
-              Olá, <strong>${nomeUsuario}</strong>
+              Olá, <strong>${textoHtml(nomeUsuario)}</strong>
             </p>
             <p style="margin:8px 0 0;font-size:14px;color:#6b7280">
               Resumo de prazos do dia <strong>${formatDate(hoje)}</strong>:
@@ -162,7 +166,7 @@ function buildEmailHtml(prazos: PrazoRow[], nomeUsuario: string, hoje: string): 
         <!-- CTA -->
         <tr>
           <td style="padding:0 32px 32px;text-align:center">
-            <a href="${APP_URL}" style="display:inline-block;padding:12px 28px;background:#08505D;color:#fff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">
+            <a href="${textoHtml(APP_URL)}" style="display:inline-block;padding:12px 28px;background:#08505D;color:#fff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">
               Abrir Legal Hub →
             </a>
           </td>
@@ -231,14 +235,16 @@ serve(async (req) => {
     }
 
     let emailsEnviados = 0;
+    let falhas = 0;
 
     for (const [empresaId, prazosDaEmpresa] of porEmpresa) {
       // Busca usuários da empresa
-      const { data: usuarios } = await db
+      const { data: usuarios, error: usuariosErro } = await db
         .from("usuarios_empresa")
         .select("id,nome,perfil,email,user_id")
         .eq("empresa_id", empresaId);
 
+      if (usuariosErro) { falhas++; continue; }
       if (!usuarios?.length) continue;
 
       for (const usuario of usuarios) {
@@ -256,7 +262,8 @@ serve(async (req) => {
         const meusPrazos = isAdmin
           ? prazosDaEmpresa
           : prazosDaEmpresa.filter(p =>
-              (p.responsavel ?? "").toLowerCase().includes((usuario.nome ?? "").toLowerCase()),
+              !!usuario.nome?.trim() && (p.responsavel ?? "").split(/[;,]/).some(
+                nome => nome.trim().localeCompare(usuario.nome.trim(), "pt-BR", { sensitivity: "base" }) === 0),
             );
 
         if (!meusPrazos.length) continue;
@@ -271,16 +278,18 @@ serve(async (req) => {
         else                    subject = `📅 ${meusPrazos.length} prazo(s) vencendo em breve — Legal Hub`;
 
         const html = buildEmailHtml(meusPrazos, usuario.nome ?? email, hoje);
-        await sendEmail(email, subject, html);
-        emailsEnviados++;
-
-        console.log(`[notificar-prazos] Enviado para ${email} — ${meusPrazos.length} prazo(s)`);
+        try {
+          await sendEmail(email, subject, html, `prazos/${empresaId}/${usuario.id}/${hoje}`);
+          emailsEnviados++;
+        } catch {
+          falhas++;
+        }
       }
     }
 
     return new Response(
-      JSON.stringify({ ok: true, emailsEnviados, prazosTotais: prazos.length }),
-      { headers: { "Content-Type": "application/json" } },
+      JSON.stringify({ ok: falhas === 0, emailsEnviados, falhas, prazosTotais: prazos.length }),
+      { status: falhas ? 502 : 200, headers: { "Content-Type": "application/json" } },
     );
   } catch (err) {
     console.error("[notificar-prazos] Erro:", err);

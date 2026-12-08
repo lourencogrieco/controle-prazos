@@ -75,15 +75,18 @@ def _run(config,force=False,limit=None,check=False,numero=None):
  now=dt.datetime.now(ZoneInfo('America/Sao_Paulo'));report_path=root/'last-run.json'
  if numero:
   digits,_=tribunal(numero);(root/'case-runs').mkdir(mode=0o700,exist_ok=True);report_path=root/'case-runs'/(digits+'-run.json')
- if not force and report_path.exists():
+ if limit and not numero:
+  report_path=root/'limited-run.json'
+ if not check and not force and report_path.exists():
   old=json.loads(report_path.read_text())
   if old.get('date')==now.date().isoformat() and old.get('complete'):print(json.dumps({'skipped':'already_completed_today'}));return old
  def rpc(name,body):return request(config['supabase_url']+'/rest/v1/rpc/'+name,dict(body,p_token=config['job_token']),{'apikey':config['publishable_key']})
  pastas=rpc('datajud_job_pastas',{})
  if check:
-  print(json.dumps({'ok':True,'mode':'check','pastas':len(pastas),'writes':0}));return {}
+  result={'ok':True,'mode':'check','pastas':len(pastas),'writes':0}
+  print(json.dumps(result));return result
  if numero:
-  pastas=[p for p in pastas if tribunal(p['numero'])[0]==digits]
+  pastas=[p for p in pastas if ''.join(c for c in str(p['numero']) if c.isdigit())==digits]
   if not pastas:raise ValueError('Processo não cadastrado nas pastas desta integração.')
  pastas=sorted(pastas,key=lambda p:p.get('checked_at') or '')
  if limit:pastas=pastas[:limit]
@@ -93,7 +96,8 @@ def _run(config,force=False,limit=None,check=False,numero=None):
   try:
    d,index=tribunal(p['numero'])
    if p['id'] not in cached:
-    if partial_batch:break
+    # A previously fetched peer can occur after a different tribunal. Drain the cache.
+    if partial_batch:continue
     peers=[]
     for q in pastas[position:]:
      try:

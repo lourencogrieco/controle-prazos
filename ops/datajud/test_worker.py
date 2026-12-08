@@ -43,7 +43,7 @@ class Tests(unittest.TestCase):
  def test_partial_response_saves_only_confirmed_hits_without_false_absence(self):
   other='11322495920258260053';saved={}
   def fake(url,body,headers):
-   if url.endswith('datajud_job_pastas'):return [{'id':'one','numero':N},{'id':'two','numero':other}]
+   if url.endswith('datajud_job_pastas'):return [{'id':'one','numero':N},{'id':'federal','numero':'00000000120264030001'},{'id':'two','numero':other}]
    if url.endswith('datajud_sync_pasta'):
     saved[body['p_pasta_id']]=body['p_payload'];return {'ok':True,'inserted':len(body['p_payload']['movimentos'])}
    return {'timed_out':False,'_shards':{'failed':1},'hits':{'hits':[{'_source':{'numeroProcesso':N,'movimentos':[{'dataHora':'2026-12-01T13:00:00Z','codigo':1,'nome':'Distribuição'}]}}]}}
@@ -51,6 +51,7 @@ class Tests(unittest.TestCase):
    r=worker.run({'state_dir':tmp,'supabase_url':'https://example.test','job_token':'test','publishable_key':'test','api_key':'test'})
    self.assertFalse(r['complete']);self.assertEqual(r['inserted'],1);self.assertEqual(r['not_found'],0)
    self.assertEqual(saved['one']['status'],'partial');self.assertEqual(saved['two']['status'],'error')
+   self.assertNotIn('federal',saved);self.assertEqual(r['checked'],2)
  def test_rejected_execution_is_overload_not_identity_or_quota_failure(self):
   self.assertTrue(worker.upstream_overloaded({'error':{'caused_by':{'type':'es_rejected_execution_exception'}}}))
   self.assertFalse(worker.upstream_overloaded({'error':{'type':'security_exception'}}))
@@ -64,4 +65,12 @@ class Tests(unittest.TestCase):
    r=worker.run(cfg,numero=N)
    self.assertEqual(r['scope'],'case');self.assertEqual(r['total'],1);self.assertFalse((Path(tmp)/'last-run.json').exists())
    r=worker.run(cfg);self.assertEqual(r['total'],2)
+ def test_check_always_reads_even_after_daily_success(self):
+  with tempfile.TemporaryDirectory() as tmp,patch.object(worker,'request',return_value=[]) as api:
+   cfg={'state_dir':tmp,'supabase_url':'https://example.test','job_token':'test','publishable_key':'test'}
+   worker.run(cfg)
+   api.reset_mock()
+   result=worker.run(cfg,check=True)
+   self.assertEqual(result['writes'],0)
+   self.assertTrue(api.call_args.args[0].endswith('datajud_job_pastas'))
 if __name__=='__main__':unittest.main()

@@ -13,23 +13,8 @@ let agendaFiltro = 'minha'; // 'todos' | 'minha'
 const MESES_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const DIAS_PT  = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
 
-// Retorna true se o usuário atual está envolvido no evento
-function _euEnvolvidoEm(e) {
-  const meuNome = (state.meuPerfil?.nome || '').toLowerCase();
-  if (!meuNome) return true;
-  if ((e.responsavel || '').toLowerCase().includes(meuNome)) return true;
-  const parts = (e.participantes || '').split(';').map(n => n.trim().toLowerCase()).filter(Boolean);
-  if (parts.includes(meuNome)) return true;
-
-  // Os eventos antigos guardam o nome abreviado como texto.
-  if (state.user?.email?.toLowerCase() !== 'lourenco@ngadvogados.com.br') return false;
-  return [e.responsavel, e.participantes].some(campo =>
-    (campo || '').split(';').some(nome => textoBuscaAgenda(nome) === 'lourenco grieco')
-  );
-}
-
 function _eventosFiltrados() {
-  if (agendaFiltro === 'minha') return agendaEventos.filter(_euEnvolvidoEm);
+  if (agendaFiltro === 'minha') return agendaEventos.filter(eventoDaMinhaAgenda);
   return agendaEventos;
 }
 

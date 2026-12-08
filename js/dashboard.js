@@ -53,12 +53,6 @@ function _dashboardResponsavelEhUsuario(responsaveis, todos = _dashboardMostrarT
     .includes(meuNome);
 }
 
-function _dashboardEventoDoUsuario(evento) {
-  if (_dashboardMostrarTodos()) return true;
-  return _dashboardResponsavelEhUsuario(evento?.responsavel, false)
-    || _dashboardResponsavelEhUsuario(evento?.participantes, false);
-}
-
 function _dashboardIntimacaoDoUsuario(intimacao) {
   if (_dashboardVisaoEmpresa()) return true;
   const pasta = state.pastas.find(p => p.id === intimacao?.pastaId);
@@ -210,7 +204,7 @@ function renderDashboard() {
   if (dataEl) dataEl.textContent = `Hoje · ${hojePainel.split('-').reverse().join('/')}`;
   const tarefasPainel = state.tarefas.filter(t => _dashboardResponsavelEhUsuario(t.responsavel));
   const prazosPainel = _dashboardPrazos();
-  const eventosPainel = agendaEventos.filter(_dashboardEventoDoUsuario);
+  const eventosPainel = _dashboardMostrarTodos() ? agendaEventos : agendaEventos.filter(eventoDaMinhaAgenda);
 
   const tarefasPendentes = tarefasPainel.filter(t => t.status !== 'Concluída').length;
   const prazosSemana     = prazosPainel.filter(p => {

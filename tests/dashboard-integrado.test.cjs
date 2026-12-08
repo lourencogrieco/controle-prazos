@@ -6,7 +6,7 @@ let data={loaded:true,error:'',updatedAt:'2026-12-07T14:00:00Z',user:{id:'louren
  {id:'b',title:'Recurso vencido',due:'2026-12-04',phase:'Pendente',lawyer:'lucca'},
  {id:'c',title:'Concluído',due:'2026-12-09',phase:'Concluído',lawyer:'jeronimo'}]};
 const state={meuPerfil:{perfil:'socio_fundador',nome:'Lourenço'},prazos:[{id:'legacy',status:'Pendente',prazoFatal:'2026-12-07',responsavel:'Lucca Blois'}],tarefas:[],pastas:[],intimacoes:[],cobrancas:[]};
-const ctx={state,agendaEventos:[],window:{NGPrazos:{active:true,getDashboard:()=>data}},document:{getElementById:el},daysUntil:d=>Math.round((Date.parse(d)-Date.parse('2026-12-07'))/86400000),escHtml:String,escAttr:String,formatDate:String,initials:()=>'',Date:Clock,Intl,console};vm.createContext(ctx);vm.runInContext(fs.readFileSync('js/produtividade.js','utf8'),ctx);vm.runInContext(fs.readFileSync('js/dashboard.js','utf8'),ctx);
+const ctx={state,agendaEventos:[],window:{NGPrazos:{active:true,getDashboard:()=>data}},document:{getElementById:el},daysUntil:d=>Math.round((Date.parse(d)-Date.parse('2026-12-07'))/86400000),escHtml:String,escAttr:String,formatDate:String,initials:()=>'',Date:Clock,Intl,console};vm.createContext(ctx);vm.runInContext(fs.readFileSync('js/agenda/filtro.js','utf8'),ctx);vm.runInContext(fs.readFileSync('js/produtividade.js','utf8'),ctx);vm.runInContext(fs.readFileSync('js/dashboard.js','utf8'),ctx);
 ctx.renderDashboard();assert.equal(el('dashPrazosSemana').textContent,1);assert.equal(el('dashPrazosVencidos').textContent,0);assert.match(el('dashProximosPrazos').innerHTML,/Manifestação/);assert.doesNotMatch(el('dashProximosPrazos').innerHTML,/legacy|Concluído/);
 ctx.agendaEventos.push({id:'a',titulo:'Meu evento',responsavel:'Lourenço',data:'2026-12-07'}, {id:'b',titulo:'Evento alheio',responsavel:'Lucca Blois',data:'2026-12-07'});
 ctx.renderDashboard(); assert.match(el('dashAgendaSemana').innerHTML,/Meu evento/); assert.doesNotMatch(el('dashAgendaSemana').innerHTML,/Evento alheio/);
@@ -24,4 +24,24 @@ state.meuPerfil={perfil:'advogado',nome:'Lucca Blois'};data.user.id='lucca';asse
 // No silent fallback to old rows or a false zero while connecting.
 data.loaded=false;data.tasks=[];ctx.renderDashboard();assert.equal(el('dashPrazosSemana').textContent,'—');assert.match(el('dashProximosPrazos').innerHTML,/Aguardando/);
 ctx.window.NGPrazos.active=false;state.meuPerfil.perfil='socio_fundador';assert.equal(ctx._dashboardPrazos()[0].id,'legacy');
+// O nome abreviado pertence à conta autenticada e vale tanto para responsável quanto participante.
+state.meuPerfil.nome = 'Lourenço Grieco Neto';
+state.user = { email: 'lourenco@ngadvogados.com.br' };
+ctx.agendaEventos = [
+  { id: 'legado', titulo: 'Evento abreviado', data: '2026-12-07', responsavel: 'Lourenço Grieco', participantes: 'Lourenço Grieco Neto' },
+  { id: 'convite', titulo: 'Convite abreviado', data: '2026-12-08', participantes: 'Exemplo; Lourenco Grieco' },
+  { id: 'outro', titulo: 'Outro sobrenome', data: '2026-12-08', responsavel: 'Lourenço Grieco Filho' }
+];
+ctx.renderDashboard();
+const semana = () => el('dashAgendaSemana').innerHTML;
+assert.equal(semana().split('Evento abreviado').length - 1, 1);
+assert.match(semana(), /Convite abreviado/);
+assert.doesNotMatch(semana(), /Outro sobrenome/);
+state.meuPerfil.nome = 'Lucca Blois';
+state.user = { email: 'lucca@ngadvogados.com.br' };
+ctx.renderDashboard();
+assert.match(semana(), /Nenhum evento/);
+el('dashboardEscopo').value = 'todos';
+ctx.renderDashboard();
+assert.match(semana(), /Evento abreviado/);
 console.log('Dashboard integrado: fonte única, baixas, próximos prazos, identidade e indisponibilidade: OK');

@@ -98,6 +98,9 @@ function dbParaPrazo(row) {
                : row.status === 'em_andamento'? 'Em andamento'
                : row.status === 'cancelado'   ? 'Cancelado'
                : 'Pendente',
+    concluidoPor: row.concluido_por || '',
+    concluidoNome: row.concluido_nome || '',
+    concluidoEm: row.concluido_em || '',
     codigoSIA:   '-',
   };
 }
@@ -151,6 +154,9 @@ function dbParaCliente(row) {
 
 function dbParaTarefa(row) {
   return {
+    concluidoPor: row.concluido_por || '',
+    concluidoNome: row.concluido_nome || '',
+    concluidoEm: row.concluido_em || '',
     id:          row.id,
     pastaId:     row.pasta_id || null,
     titulo:      row.titulo,
@@ -300,7 +306,7 @@ async function carregarDados() {
     db.from('intimacoes_pje').select('*').eq('empresa_id', eid).order('data_disponibilizacao', { ascending: false }).limit(200),
     db.from('pje_config').select('*').eq('empresa_id', eid).maybeSingle(),
     db.from('agenda_eventos').select('*').eq('empresa_id', eid).order('data'),
-    db.from('usuarios_empresa').select('id,nome,perfil,area_id').eq('empresa_id', eid).order('nome'),
+    db.from('usuarios_empresa').select('id,user_id,nome,email,perfil,area_id').eq('empresa_id', eid).order('nome'),
     db.from('pje_sync_logs').select('*').eq('empresa_id', eid).order('created_at', { ascending: false }).limit(20),
     db.from('andamentos_processo').select('numero_processo,pasta_id').eq('empresa_id', eid),
   ];

@@ -5,7 +5,7 @@ function _dashboardPrazos(todos = _dashboardMostrarTodos()) {
   const d=ng.getDashboard();
   return d.tasks.filter(t=>todos || (!!d.user?.id && (t.responsibleIds || [t.lawyer]).includes(d.user.id))).map(t=>({
     id:t.id,integrated:true,cliente:t.client||t.cnj||t.title,pastaNr:t.cnj,
-    tipoPrazo:t.title,prazoFatal:t.due,status:t.phase,responsavel:t.responsibleLabel||d.lawyers[t.lawyer]||'Não informado'
+    tipoPrazo:t.title,prazoFatal:t.due,status:t.phase,completed_by:t.completed_by,completed_name:t.completed_name,completed_at:t.completed_at,responsavel:t.responsibleLabel||d.lawyers[t.lawyer]||'Não informado'
   }));
 }
 
@@ -421,37 +421,42 @@ function renderDashProdutividade() {
   }
   secEl.style.display = '';
 
-  // Período exibido
-  const agora  = new Date();
-  const meses  = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-  const mesStr = `${meses[agora.getMonth()]}/${agora.getFullYear()}`;
+  // O quadro mantém o alcance histórico existente, agora com rótulo explícito.
   const periEl = document.getElementById('dashProdPeriodo');
-  if (periEl) periEl.textContent = mesStr;
+  if (periEl) periEl.textContent = 'Todo o histórico';
 
   // ── Acumula métricas por responsável ────────────────────────────────
   const stats = new Map(); // nome → { prazPend, prazVenc, prazConcl, tarPend, tarConcl }
   const _s = nome => {
+    nome = nomeResponsavelProdutividade(nome, state.usuarios || []);
     if (!stats.has(nome)) stats.set(nome, { prazPend:0, prazVenc:0, prazConcl:0, tarPend:0, tarConcl:0 });
     return stats.get(nome);
   };
 
+  const seenPrazos = new Set(), seenTarefas = new Set();
   for (const p of _dashboardPrazos(true)) {
-    const resps = (p.responsavel || '').split(';').map(n => n.trim()).filter(Boolean);
+    if (seenPrazos.has(p.id)) continue;
+    seenPrazos.add(p.id);
+    if (p.status === 'Concluído') {
+      _s(autoriaConclusao(p, state.usuarios || []).nome).prazConcl++;
+      continue;
+    }
+    const resps = new Set((p.responsavel || '').split(/[;,]/).map(n => n.trim()).filter(Boolean));
     for (const nome of resps) {
       const s = _s(nome);
-      if (p.status === 'Concluído')          s.prazConcl++;
-      else if (daysUntil(p.prazoFatal) < 0)  s.prazVenc++;
-      else                                   s.prazPend++;
+      if (daysUntil(p.prazoFatal) < 0) s.prazVenc++;
+      else s.prazPend++;
     }
   }
-
   for (const t of state.tarefas) {
-    const resps = (t.responsavel || '').split(';').map(n => n.trim()).filter(Boolean);
-    for (const nome of resps) {
-      const s = _s(nome);
-      if (t.status === 'Concluída') s.tarConcl++;
-      else                          s.tarPend++;
+    if (seenTarefas.has(t.id)) continue;
+    seenTarefas.add(t.id);
+    if (t.status === 'Concluída') {
+      _s(autoriaConclusao(t, state.usuarios || []).nome).tarConcl++;
+      continue;
     }
+    const resps = new Set((t.responsavel || '').split(/[;,]/).map(n => n.trim()).filter(Boolean));
+    for (const nome of resps) _s(nome).tarPend++;
   }
 
   const tableEl = document.getElementById('dashProdTable');

@@ -14,3 +14,12 @@ Fonte local: `/Users/lourencogrieco/Documents/Codex/2026-12-04/prazos-ng`. A apl
 Verificações: 54 testes do backend passaram, incluindo os sete casos novos desta pasta. Em cópia isolada do banco real, a reimportação repetida das linhas do Claudinho manteve os mesmos 331 prazos. Não foram criados registros fictícios no banco de produção, protocolos ou baixas para testar. Os testes do frontend conferem a comparação, as datas brasileiras e o escape de texto recebido.
 
 A comparação também normaliza números CNJ escritos só com os 20 dígitos, sem depender da máscara.
+
+## Autoria da conclusão (08/12/2026)
+
+`completion-author.patch` acrescenta à resposta de consulta `completed_by` e `completed_at`, derivados das transições do histórico imutável. Não escreve na SQLite, não muda responsáveis, fila, sincronização, versões ou recibos. Uma baixa pendente de confirmação continua sem contar como concluída. Reabertura encerra o crédito atual; a próxima baixa usa o novo autor. Edições de metadados e confirmações remotas não substituem a autoria. Importações/baixas remotas sem autor humano comprovado ficam sem autoria; não inferir pelo responsável atual.
+
+Teste isolado contra uma cópia do código do serviço (sem banco ou configuração de produção):
+`PYTHONPATH=/caminho/do/codigo python3 -m unittest discover -s ops/ng-prazos/tests -p test_completion_author.py`.
+
+As solicitações nativas usam os campos de autoria preenchidos pelo banco no momento da transição, conforme `supabase/migrations/20261208120000_autoria_conclusao.sql`. Essa alteração é aditiva, sem preencher registros antigos nem alterar lançamentos. O histórico existente recebe eventos de conclusão/reabertura na mesma transação.

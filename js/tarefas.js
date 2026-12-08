@@ -62,9 +62,9 @@ document.getElementById('novaTarefaForm').addEventListener('submit', async e => 
       ? db.from('tarefas_lhub').update(obj).eq('id', tarefaId).eq('empresa_id', state.empresaId)
       : db.from('tarefas_lhub').insert(obj);
     const tOut    = new Promise((_, r) => setTimeout(() => r(new Error('Sem resposta do banco em 12s. Verifique as políticas RLS.')), 12000));
-    const { error } = await Promise.race([saveReq, tOut]);
+    const { data: salva, error } = await Promise.race([saveReq.select('*').single(), tOut]);
     if (error) { toast('Erro: ' + error.message, 'error'); return; }
-    const nova = dbParaTarefa(obj);
+    const nova = dbParaTarefa(salva || obj);
     _stateUpsert(state.tarefas, nova);
     logAuditoria(tarefaId ? 'editar' : 'criar', 'tarefas_lhub', obj.id, `Tarefa ${tarefaId ? 'editada' : 'criada'}: ${obj.titulo}`);
     fecharModalNovaTarefa();
@@ -91,13 +91,14 @@ async function excluirTarefa(id) {
 }
 
 async function alterarStatusTarefa(id, novoStatus) {
-  const { error } = await db.from('tarefas_lhub')
+  const { data: salva, error } = await db.from('tarefas_lhub')
     .update({ status: novoStatus })
     .eq('id', id)
-    .eq('empresa_id', state.empresaId);
+    .eq('empresa_id', state.empresaId).select('*').single();
   if (error) { toast('Erro: ' + error.message, 'error'); return; }
   const t = state.tarefas.find(x => x.id === id);
-  if (t) {
+  if (salva) _stateUpsert(state.tarefas, dbParaTarefa(salva));
+  else if (t) {
     t.status = novoStatus === 'concluida' ? 'Concluída'
              : novoStatus === 'em_andamento' ? 'Em andamento' : 'Pendente';
   }

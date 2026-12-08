@@ -1,0 +1,23 @@
+--- a/store.py
++++ b/store.py
+@@ -59,7 +59,20 @@
+   c.execute('INSERT INTO audit(entity,entity_id,actor,action,before_json,after_json,reason,created) VALUES(?,?,?,?,?,?,?,?)',(entity,id,actor,action,json.dumps(before,ensure_ascii=False) if before is not None else None,json.dumps(after,ensure_ascii=False),reason,now()))
+  def snapshot(self):
+   with self.db() as c:
++   # Read-only projection of the existing immutable lifecycle history.
++   completion={}
++   for event in c.execute("SELECT entity_id,actor,action,before_json,after_json,created FROM audit WHERE entity='task' ORDER BY seq"):
++    before=json.loads(event['before_json'] or '{}');after=json.loads(event['after_json'] or '{}')
++    phase=after.get('phase')
++    if phase is None:continue
++    if phase!='Concluído':completion.pop(event['entity_id'],None)
++    elif before.get('phase')!='Concluído':
++     actor=event['actor'] if event['action']=='complete' else ''
++     # Remote synchronizations/imports do not prove the human completer.
++     completion[event['entity_id']]={'completed_by':actor,'completed_at':event['created'] if actor else ''}
+    tasks=[dict(r) for r in c.execute('SELECT * FROM tasks ORDER BY due,id')]
++   for task in tasks:
++    if task['phase']=='Concluído':task.update(completion.get(task['id'],{'completed_by':'','completed_at':''}))
+    for r in tasks:
+     r.pop('source_json',None)
+     if r['phase']=='Concluído' and r['sync']!='synced':r['phase']='Baixa em conferência'

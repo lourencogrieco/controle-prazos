@@ -16,7 +16,7 @@ test('todos os scripts locais existem, carregam uma vez e compartilham um contex
 });
 
 test('dependências dos módulos separados vêm antes dos consumidores e da inicialização',()=>{
-  const pairs=[['js/core.js','js/auth.js'],['js/core.js','js/mappers.js'],['js/grau-processual.js','js/intimacoes.js'],['js/grau-processual.js','js/andamentos.js'],['js/andamentos.js','js/andamentos/datajud.js'],['js/andamentos/datajud.js','js/bootstrap.js'],['js/ng-prazos/template.js','js/ng-prazos.js'],['js/ng-prazos.js','js/bootstrap.js']];
+  const pairs=[['js/produtividade.js','js/dashboard.js'],['js/produtividade.js','js/ng-prazos.js'],['js/core.js','js/auth.js'],['js/core.js','js/mappers.js'],['js/grau-processual.js','js/intimacoes.js'],['js/grau-processual.js','js/andamentos.js'],['js/andamentos.js','js/andamentos/datajud.js'],['js/andamentos/datajud.js','js/bootstrap.js'],['js/ng-prazos/template.js','js/ng-prazos.js'],['js/ng-prazos.js','js/bootstrap.js']];
   for(const [provider,consumer] of pairs) {
     assert.ok(local.includes(provider),provider+' não incluído no HTML');
     assert.ok(local.indexOf(provider)<local.indexOf(consumer),provider+' precisa carregar antes de '+consumer);

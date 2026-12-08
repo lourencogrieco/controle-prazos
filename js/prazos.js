@@ -17,9 +17,9 @@ document.getElementById('prazoForm').addEventListener('submit', async e => {
     descricao:   document.getElementById('descricao').value.trim() || null,
     status:      document.getElementById('status').value === 'Concluído' ? 'concluido' : 'pendente',
   };
-  const { error } = await db.from('prazos_lhub').insert(obj);
+  const { data: salva, error } = await db.from('prazos_lhub').insert(obj).select('*').single();
   if (error) { toast('Erro: ' + error.message, 'error'); return; }
-  const novo = dbParaPrazo(obj); _enrichPrazo(novo);
+  const novo = dbParaPrazo(salva || obj); _enrichPrazo(novo);
   _stateUpsert(state.prazos, novo);
   logAuditoria('criar', 'prazos_lhub', obj.id, `Prazo criado: ${obj.tipo} — ${obj.cliente || '—'}`);
   e.target.reset();

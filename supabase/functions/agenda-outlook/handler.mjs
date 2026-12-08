@@ -41,6 +41,19 @@ return async (req) => {
     const eid = b.empresa_id;
     const member = checked(await admin.from('usuarios_empresa').select('id').eq('empresa_id',eid).eq('user_id',user.id).maybeSingle());
     if (!member) throw new PublicError('Sem acesso à empresa.',403);
+    if (b.action === 'confirm_move') {
+      if (!uuid(b.agenda_id) || !uuid(b.pedido)) throw new PublicError('Reagendamento inválido.');
+      // Only an RLS-authorized date move can produce a queued key. The private
+      // worker derives calendars, original IDs and dates exclusively from the DB.
+      const result = await transport(env('SUPABASE_URL')+'/functions/v1/agenda-outlook-pull',{
+        method:'POST',headers:{'Content-Type':'application/json','x-legalhub-outlook-key':env('OUTLOOK_PULL_KEY')},
+        body:JSON.stringify({mode:'move',empresa_id:eid,agenda_id:b.agenda_id,pedido:b.pedido}),
+        signal:AbortSignal.timeout(30000),
+      });
+      const receipt = await result.json();
+      if (!result.ok || receipt.mode!=='move') throw new PublicError('O Outlook ainda não confirmou o reagendamento.',503);
+      return respond(200,{confirmed:receipt.updated+receipt.unchanged});
+    }
     if (!allowed.includes(String(user.email || '').toLowerCase())) throw new PublicError('A conexão está sendo habilitada primeiro para Lourenço.',403);
     if (!KEY || !CLIENT || !TENANT) throw new PublicError('A conexão com o Outlook ainda está em preparação.',503);
     const aad = `${eid}:${user.id}`;

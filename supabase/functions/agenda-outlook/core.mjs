@@ -1,4 +1,4 @@
-// Shared pure/transport logic. All Graph writes require an explicit call to sendManual.
+// Calendar exports and linked date moves share this transport and identity checks.
 import { remoteProjection } from './projection.mjs';
 export const PROPERTY = 'String {f0676d5e-8eb6-4f2b-b49b-b8a7375e6040} Name LegalHubExport';
 export class PublicError extends Error {
@@ -44,10 +44,10 @@ export function graphEvent(event, minutes) {
 export async function hashPayload(payload) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload))))].map(n=>n.toString(16).padStart(2,'0')).join('');
 }
-export async function graphCall(token, path, method = 'GET', body, transport = fetch) {
+export async function graphCall(token, path, method = 'GET', body, transport = fetch, etag) {
   if (!/^\/me(?:\/|\?)/.test(path)) throw new Error('Graph path rejected');
   const r = await transport('https://graph.microsoft.com/v1.0' + path, {
-    method, headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'IdType="ImmutableId", outlook.timezone="E. South America Standard Time"'},
+    method, headers:{...(etag ? {'If-Match':etag} : {}), Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'IdType="ImmutableId", outlook.timezone="E. South America Standard Time"'},
     ...(body ? {body:JSON.stringify(body)} : {}), signal:AbortSignal.timeout(20000),
   });
   if (!r.ok) {

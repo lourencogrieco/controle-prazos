@@ -50,9 +50,9 @@ test('worker is private, bounded and cannot be called by browsers or unauthentic
   const browser=await handler(new Request('https://test.invalid',{method:'POST',headers:{origin:'https://legal-hub-seven.vercel.app','x-legalhub-outlook-key':'synthetic'},body:'{"mode":"run"}'}));assert.equal(browser.status,401);
   assert.equal(databaseCalls,0);
 });
-test('worker uses only Graph GET and soft exclusions are filtered on load/realtime',()=>{
+test('ordinary pull is read-only and soft exclusions are filtered on load/realtime',()=>{
   const worker=fs.readFileSync('supabase/functions/agenda-outlook-pull/handler.mjs','utf8');
-  assert.match(worker,/graphCall\(tokens.access_token,path,'GET'/);assert.doesNotMatch(worker,/calendarView|\/me\/events\?/);
+  assert.match(worker,/reconcileOne\(\{link,event,call:path=>call\(path\)/);assert.doesNotMatch(worker,/calendarView|\/me\/events\?/);
   assert.match(fs.readFileSync('js/mappers.js','utf8'),/filter\(e => !e.outlook_deleted_at\)/);
   assert.match(fs.readFileSync('js/realtime.js','utf8'),/novo.outlook_deleted_at/);
   const migration=fs.readFileSync('supabase/migrations/20261208143359_agenda_outlook_retorno_automatico.sql','utf8');

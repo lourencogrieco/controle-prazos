@@ -56,3 +56,17 @@ test('trocar de escritório durante a consulta de cliente impede o cadastro no n
   vm.runInContext("state.empresaId='b'",ctx);finish({data:[]});
   assert.equal(await result,null);assert.equal(inserts,0);
 });
+
+test('paginar pastas preserva o índice recursal e a mudança de empresa o descarta',()=>{
+  const ctx={supabase:{createClient:()=>({})}};
+  vm.createContext(ctx);
+  const source=fs.readFileSync('js/core.js','utf8');
+  vm.runInContext(source.slice(0,source.indexOf('function formatDate(')),ctx);
+  vm.runInContext("state.empresaId='A';state.pastas=[{id:'p'}]",ctx);
+  ctx._reconstruirIndicePastas([{pasta_id:'p',numero_processo:'12345'}]);
+  ctx._reconstruirIndicePastas();
+  assert.equal(ctx._pastaPorProcesso('12345').id,'p');
+  vm.runInContext("state.empresaId='B'",ctx);
+  ctx._reconstruirIndicePastas();
+  assert.equal(ctx._pastaPorProcesso('12345'),null);
+});

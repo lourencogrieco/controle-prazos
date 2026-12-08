@@ -368,7 +368,7 @@
           `${decision ? `<div class="notice">${esc(decision.reason)}${decision.status === 'created' ? ` Meta interna: ${day(JSON.parse(decision.plan_json).due)}. Prazo final: ${JSON.parse(decision.plan_json).final_due ? day(JSON.parse(decision.plan_json).final_due) : 'não inferido; conferir'}. Comarca: ${esc(JSON.parse(decision.plan_json).city)}.` : ''}</div>` : ''}<p class="process">${esc(r.cnj)}</p><p class="small muted">Disponibilização DJEN: ${day(r.published)}</p><p class="pubtext">${esc(r.text)}</p><details><summary>Comunicações originais (${r.communication_count})</summary><div id="originals">Carregando…</div></details>${linked ? `<p class="data">Prazo vinculado: ${esc(linked.title)} · ${day(linked.due)}</p>` : `<form id="link-form"><label class="field">Vincular a prazo existente<select name="task_id" required><option value="">Selecione um prazo do processo</option>${matches.map((t) => `<option value="${t.id}">${esc(t.title)} · ${day(t.due)}</option>`).join('')}</select></label>${r.communication_count > 1 ? '<label class="check"><input name="confirmed_group" type="checkbox" required>Conferi que as comunicações agrupadas correspondem ao mesmo ato.</label>' : ''}<div class="actions"><button class="action" ${matches.length ? '' : 'disabled'}>Confirmar vínculo</button><button class="secondary" type="button" data-create-task>Cadastrar novo prazo</button></div></form><div id="new-task"></div>`}`;
         try {
           const source = await api('/api/originals/' + r.id);
-          if (selected === r.id && $('#originals'))
+          if (!disposed && selected === r.id && $('#originals'))
             $('#originals').innerHTML = source.originals
               .map(
                 (x) =>
@@ -376,7 +376,7 @@
               )
               .join('');
         } catch (e) {
-          say(e.message, true);
+          if (!disposed && selected === r.id) say(e.message, true);
         }
         return;
       }
@@ -407,7 +407,7 @@
       area.dataset.version = r.version;
       try {
         const h = await api('/api/history/' + r.id);
-        if (selected === r.id && $('#history'))
+        if (!disposed && selected === r.id && $('#history'))
           $('#history').innerHTML = h.history
             .map(
               (x) =>
@@ -415,12 +415,12 @@
             )
             .join('');
       } catch (e) {
-        say(e.message, true);
+        if (!disposed && selected === r.id) say(e.message, true);
       }
     }
 
     function filingFields(r) {
-      return `<fieldset class="filing-fields"><legend>Registrar protocolo no tribunal (separado da baixa)</legend><label>Quem protocolou<select name="filed_by">${options(r.lawyer || data.user.id, false)}</select></label><label>Data do protocolo<input name="filed_on" type="date" max="${today}" value="${today}"></label><label>Número ou referência do comprovante<textarea name="filing_evidence"></textarea></label><label class="check"><input type="checkbox" name="filing_confirmed">Confirmei o protocolo no tribunal.</label></fieldset>`;
+      return `<fieldset class="filing-fields"><legend>Registrar protocolo no tribunal (separado da baixa)</legend><label>Quem protocolou<select name="filed_by">${options(r.lawyer || data.user.id, false)}</select></label><label>Data do protocolo<input name="filed_on" type="date" max="${actualToday()}" value="${actualToday()}"></label><label>Número ou referência do comprovante<textarea name="filing_evidence"></textarea></label><label class="check"><input type="checkbox" name="filing_confirmed">Confirmei o protocolo no tribunal.</label></fieldset>`;
     }
     function filingDetail(r) {
       const f = (data.filings || []).find((x) => x.task_id === r.id);
@@ -477,12 +477,14 @@
       editing = true;
       selected = null;
       $('#ngp-detail').innerHTML =
-        `<div class="detail-top"><h2>Registrar distribuição</h2><button data-close aria-label="Fechar detalhes">✕</button></div><form id="distribution-form"><label>Cliente<input name="client" required></label><label>Quem protocolou a inicial<select name="lawyer" required>${options(data.user.id, false)}</select></label><label>Número do processo<input name="cnj" placeholder="0000000-00.0000.0.00.0000" required></label><label>Data da distribuição<input name="filed_on" type="date" max="${today}" value="${today}" required></label><label>Protocolo ou referência do comprovante<textarea name="evidence" required></textarea></label><label>Observação<textarea name="note"></textarea></label><label class="check"><input name="confirmed" type="checkbox" required>Confirmei a distribuição no tribunal.</label><button class="action">Registrar distribuição</button></form>`;
+        `<div class="detail-top"><h2>Registrar distribuição</h2><button data-close aria-label="Fechar detalhes">✕</button></div><form id="distribution-form"><label>Cliente<input name="client" required></label><label>Quem protocolou a inicial<select name="lawyer" required>${options(data.user.id, false)}</select></label><label>Número do processo<input name="cnj" placeholder="0000000-00.0000.0.00.0000" required></label><label>Data da distribuição<input name="filed_on" type="date" max="${actualToday()}" value="${actualToday()}" required></label><label>Protocolo ou referência do comprovante<textarea name="evidence" required></textarea></label><label>Observação<textarea name="note"></textarea></label><label class="check"><input name="confirmed" type="checkbox" required>Confirmei a distribuição no tribunal.</label><button class="action">Registrar distribuição</button></form>`;
     }
+    let refreshSequence = 0;
     async function refresh() {
+      const seq = ++refreshSequence;
       try {
         const next = await api('/api/state');
-        if (disposed) return;
+        if (disposed || seq !== refreshSequence) return;
         data = next;
         dashboardData = next;
         dashboardError = '';
@@ -495,7 +497,7 @@
         if (typeof state !== 'undefined' && state.currentPastaId) window.renderPrazosNaPasta?.();
         window.renderNavBadges?.();
       } catch (e) {
-        if (!disposed) {
+        if (!disposed && seq === refreshSequence) {
           refreshError = e.message;
           dashboardError = e.message;
           say(e.message, true);

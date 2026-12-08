@@ -62,8 +62,12 @@ async function proxyFetch(url, options = {}) {
 // Reconstruído sempre que state.pastas é recarregado.
 // ──────────────────────────────────────────────────────────────────────
 const _pastasPorProcesso = new Map();
+let _indiceRecursal = { empresaId:null, linhas:[] };
 
 function _reconstruirIndicePastas(andamentosProcessos) {
+  if (_indiceRecursal.empresaId !== state.empresaId || Array.isArray(andamentosProcessos)) {
+    _indiceRecursal = { empresaId:state.empresaId, linhas:andamentosProcessos || [] };
+  }
   _pastasPorProcesso.clear();
   // Indexar pelo processo principal da pasta
   for (const p of state.pastas) {
@@ -73,9 +77,9 @@ function _reconstruirIndicePastas(andamentosProcessos) {
   }
   // Indexar também pelos processos recursais dos andamentos (CNJ)
   // para que intimações de processos recursais encontrem a pasta correta
-  if (andamentosProcessos) {
+  {
     const pastaPorId = new Map(state.pastas.map(p => [p.id, p]));
-    for (const row of andamentosProcessos) {
+    for (const row of _indiceRecursal.linhas) {
       if (row.numero_processo && row.pasta_id) {
         const chave = row.numero_processo.replace(/\D/g, '');
         if (chave && !_pastasPorProcesso.has(chave)) {

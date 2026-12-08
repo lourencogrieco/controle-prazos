@@ -166,3 +166,15 @@ test('pasta exibe espelho uma vez e preserva outro ato do mesmo processo e cance
   assert.match(body.innerHTML,/Espelho/);assert.match(body.innerHTML,/distinto/);
   assert.match(body.innerHTML,/cancelado/);assert.doesNotMatch(body.innerHTML,/vinculado/);
 });
+
+test('consulta lenta anterior não reabre no painel uma baixa mais recente',async()=>{
+  const s=await setup();
+  const resolvers=[];
+  s.ctx.fetch=()=>new Promise(resolve=>resolvers.push(resolve));
+  s.timers[0]();s.timers[0]();await s.settle();
+  const novo=structuredClone(s.data);novo.tasks[0].phase='Concluído';
+  resolvers[1]({ok:true,json:async()=>novo});await s.settle();
+  resolvers[0]({ok:true,json:async()=>s.data});await s.settle();
+  assert.equal(s.el('#ngp-open').textContent,0);
+  assert.equal(s.el('#ngp-done').textContent,2);
+});

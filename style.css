@@ -4395,3 +4395,8 @@ tbody td {
   font-size: .75rem;
 }
 .sol-historico-paginacao button:disabled { opacity: .45; }
+
+#lhub-native-prazos .cadastro-anterior { margin-top: 16px; }
+.cadastro-anterior > summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
+.cadastro-anterior .pane-toolbar { margin: 8px 0 16px; }
+.cadastro-anterior form { max-width: 60rem; }

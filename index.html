@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=71">
-<link rel="stylesheet" href="ng-prazos.css?v=5">
+  <link rel="stylesheet" href="style.css?v=72">
+<link rel="stylesheet" href="ng-prazos.css?v=6">
 </head>
 <body>
 <div class="app">
@@ -209,23 +209,9 @@
     <section id="view-atividades" class="view">
       <div class="page-bar">
         <div class="page-bar-left">
-          <span class="kicker">Minhas atividades</span>
-          <h1>Solicitações jurídicas</h1>
+          <h1>Minhas atividades</h1>
         </div>
         <div class="page-bar-right">
-          <label class="search-field">
-            <svg class="search-ico" width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.5"/>
-              <path d="M9.5 9.5l2.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-            <input type="text" id="buscaPainel" placeholder="Pesquisar por cliente, processo ou tipo">
-          </label>
-          <label class="select-field">
-            <select id="filtroResponsavel" aria-label="Responsável pelas solicitações">
-              <option value="meu">Minhas solicitações</option>
-              <option value="">Todos os usuários</option>
-            </select>
-          </label>
           <button class="btn-primary" onclick="abrirMenuSolicitacao()">+ Adicionar solicitação</button>
         </div>
       </div>
@@ -233,146 +219,14 @@
       <!-- SUBTABS -->
       <div class="view-subbar">
         <div class="subtabs">
-          <button class="subtab is-active" data-subtab="todas">Todas as solicitações</button>
-          <button class="subtab" data-subtab="prazos">Prazos</button>
+          <button class="subtab is-active" data-subtab="prazos">Prazos</button>
           <button class="subtab" data-subtab="tarefas">Tarefas</button>
           <button class="subtab" data-subtab="intimacoes">Intimações</button>
         </div>
       </div>
 
-      <!-- ── ABA: TODAS AS SOLICITAÇÕES ── -->
-      <div id="subtab-todas" class="subtab-panel">
-        <div class="progress-group">
-          <span>Progresso das solicitações</span>
-          <div class="progress-track"><span id="progressBar"></span></div>
-          <small id="progressLabel">0% completo</small>
-        </div>
-        <div class="board">
-          <article class="board-col">
-            <header class="board-col-head">
-              <span>Novas solicitações</span>
-              <span class="col-count" id="countNovas">0</span>
-            </header>
-            <div class="board-col-body" id="colunaPendentes"></div>
-          </article>
-          <article class="board-col">
-            <header class="board-col-head">
-              <span>Em andamento</span>
-              <span class="col-count" id="countAndamento">0</span>
-            </header>
-            <div class="board-col-body" id="colunaAndamento"></div>
-          </article>
-          <article class="board-col">
-            <header class="board-col-head">
-              <span>Concluído</span>
-              <span class="col-count" id="countConcluidos">0</span>
-            </header>
-            <div class="board-col-body" id="colunaConcluidos"></div>
-          </article>
-          <article class="board-col">
-            <header class="board-col-head">
-              <span>Cancelado</span>
-              <span class="col-count" id="countCancelados">0</span>
-            </header>
-            <div class="board-col-body" id="colunaCancelados">
-              <div class="empty-state">Nenhuma solicitação cancelada.</div>
-            </div>
-          </article>
-        </div>
-
-        <div class="bottom-grid">
-          <section class="panel">
-            <div class="panel-head">
-              <div>
-                <span class="kicker">Prazos</span>
-                <h2>Solicitações em aberto</h2>
-              </div>
-            </div>
-            <div class="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Processo</th>
-                    <th>Cliente</th>
-                    <th>Tipo</th>
-                    <th>Prazo fatal</th>
-                    <th>Responsável</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody id="tabelaPrazos"></tbody>
-              </table>
-            </div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-head">
-              <div>
-                <span class="kicker">Cadastro rápido</span>
-                <h2>Nova atividade jurídica</h2>
-              </div>
-              <span class="badge">Registro operacional</span>
-            </div>
-            <form id="prazoForm">
-              <div class="form-grid">
-                <label class="field">
-                  <span>Cliente</span>
-                  <input type="text" id="cliente" placeholder="Ex.: Construtora Horizonte Ltda." required>
-                </label>
-                <label class="field">
-                  <span>Processo / Pasta</span>
-                  <input type="text" id="processo" placeholder="0001234-56.2026.8.26.0100" required>
-                </label>
-                <label class="field">
-                  <span>Tipo de atividade</span>
-                  <select id="tipo" required>
-                    <option value="">Selecione</option>
-                    <option>Prazo processual</option>
-                    <option>Audiência</option>
-                    <option>Diligência</option>
-                    <option>Agendamento</option>
-                    <option>Lembrete interno</option>
-                    <option>Encerramento de pasta</option>
-                  </select>
-                </label>
-                <label class="field">
-                  <span>Prazo fatal</span>
-                  <input type="date" id="dataFatal" required>
-                </label>
-                <label class="field">
-                  <span>Responsável</span>
-                  <select id="responsavel" required>
-                    <option value="">Selecione</option>
-                    <option>Sócio</option>
-                    <option>Controller</option>
-                    <option>Advogado</option>
-                    <option>Estagiário</option>
-                  </select>
-                </label>
-                <label class="field">
-                  <span>Status</span>
-                  <select id="status">
-                    <option>Pendente</option>
-                    <option>Em andamento</option>
-                    <option>Concluído</option>
-                  </select>
-                </label>
-              </div>
-              <label class="field" style="margin-top:14px">
-                <span>Descrição e diretrizes</span>
-                <textarea id="descricao" placeholder="Inclua orientações jurídicas, observações do processo e próximo passo da equipe." style="min-height:80px;resize:vertical"></textarea>
-              </label>
-              <div class="form-foot">
-                <p>O prazo interno é calculado automaticamente para apoiar o acompanhamento da equipe jurídica.</p>
-                <button type="submit" class="btn-primary">Salvar atividade</button>
-              </div>
-            </form>
-          </section>
-        </div>
-      </div>
-
       <!-- ── ABA: PRAZOS ── -->
-      <div id="subtab-prazos" class="subtab-panel hidden">
+      <div id="subtab-prazos" class="subtab-panel">
 <div id="lhub-prazos-switcher" hidden><button class="btn-primary" id="lhub-integrated-prazos">Controle sincronizado</button><button class="btn-secondary" id="lhub-legacy-prazos">Cadastros anteriores do Legal Hub</button></div><div id="ng-prazos-preview" hidden></div><div id="lhub-native-prazos">
         <div class="pane-toolbar" style="margin-bottom:18px">
           <label class="search-field">
@@ -448,6 +302,113 @@
             </div>
           </div>
         </div>
+        <details id="historicoSolicitacoes" class="cadastro-anterior">
+          <summary>Quadro e histórico de solicitações</summary>
+          <div class="pane-toolbar">
+          <label class="search-field">
+            <svg class="search-ico" width="14" height="14" viewBox="0 0 14 14" fill="none">
+              <circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M9.5 9.5l2.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <input type="text" id="buscaPainel" placeholder="Pesquisar por cliente, processo ou tipo">
+          </label>
+          <label class="select-field">
+            <select id="filtroResponsavel" aria-label="Responsável pelas solicitações">
+              <option value="meu">Minhas solicitações</option>
+              <option value="">Todos os usuários</option>
+            </select>
+          </label>
+          </div>
+        <div class="board">
+          <article class="board-col">
+            <header class="board-col-head">
+              <span>Novas solicitações</span>
+              <span class="col-count" id="countNovas">0</span>
+            </header>
+            <div class="board-col-body" id="colunaPendentes"></div>
+          </article>
+          <article class="board-col">
+            <header class="board-col-head">
+              <span>Em andamento</span>
+              <span class="col-count" id="countAndamento">0</span>
+            </header>
+            <div class="board-col-body" id="colunaAndamento"></div>
+          </article>
+          <article class="board-col">
+            <header class="board-col-head">
+              <span>Concluído</span>
+              <span class="col-count" id="countConcluidos">0</span>
+            </header>
+            <div class="board-col-body" id="colunaConcluidos"></div>
+          </article>
+          <article class="board-col">
+            <header class="board-col-head">
+              <span>Cancelado</span>
+              <span class="col-count" id="countCancelados">0</span>
+            </header>
+            <div class="board-col-body" id="colunaCancelados">
+              <div class="empty-state">Nenhuma solicitação cancelada.</div>
+            </div>
+          </article>
+        </div>
+        </details>
+        <details class="cadastro-anterior">
+          <summary>Cadastro rápido de atividade</summary>
+            <form id="prazoForm">
+              <div class="form-grid">
+                <label class="field">
+                  <span>Cliente</span>
+                  <input type="text" id="cliente" placeholder="Ex.: Construtora Horizonte Ltda." required>
+                </label>
+                <label class="field">
+                  <span>Processo / Pasta</span>
+                  <input type="text" id="processo" placeholder="0001234-56.2026.8.26.0100" required>
+                </label>
+                <label class="field">
+                  <span>Tipo de atividade</span>
+                  <select id="tipo" required>
+                    <option value="">Selecione</option>
+                    <option>Prazo processual</option>
+                    <option>Audiência</option>
+                    <option>Diligência</option>
+                    <option>Agendamento</option>
+                    <option>Lembrete interno</option>
+                    <option>Encerramento de pasta</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Prazo fatal</span>
+                  <input type="date" id="dataFatal" required>
+                </label>
+                <label class="field">
+                  <span>Responsável</span>
+                  <select id="responsavel" required>
+                    <option value="">Selecione</option>
+                    <option>Sócio</option>
+                    <option>Controller</option>
+                    <option>Advogado</option>
+                    <option>Estagiário</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Status</span>
+                  <select id="status">
+                    <option>Pendente</option>
+                    <option>Em andamento</option>
+                    <option>Concluído</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field" style="margin-top:14px">
+                <span>Descrição e diretrizes</span>
+                <textarea id="descricao" placeholder="Inclua orientações jurídicas, observações do processo e próximo passo da equipe." style="min-height:80px;resize:vertical"></textarea>
+              </label>
+              <div class="form-foot">
+                <p>O prazo interno é calculado automaticamente para apoiar o acompanhamento da equipe jurídica.</p>
+                <button type="submit" class="btn-primary">Salvar atividade</button>
+              </div>
+            </form>
+        </details>
       </div></div>
 
       <!-- ── ABA: TAREFAS ── -->
@@ -3436,8 +3397,8 @@
 <script src="js/produtividade.js?v=1"></script>
 <script src="js/agenda/filtro.js?v=2"></script>
 <script src="js/dashboard.js?v=70"></script>
-<script src="js/nav.js?v=63"></script>
-<script src="js/atividades.js?v=54"></script>
+<script src="js/nav.js?v=64"></script>
+<script src="js/atividades.js?v=55"></script>
 <script src="js/prospeccao.js?v=57"></script>
 <script src="js/configuracoes/cadastros.js?v=1"></script>
 <script src="js/configuracoes/clientes.js?v=1"></script>

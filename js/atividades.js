@@ -173,7 +173,7 @@ function renderAtividades(reabrir = false) {
   initKanbanDrag();
 
   // Touch drag — registrado uma vez, guard interno evita duplicata
-  registerTouchKanban('#subtab-todas', {
+  registerTouchKanban('#historicoSolicitacoes', {
     colunaPendentes:  'pendente',
     colunaAndamento:  'em_andamento',
     colunaConcluidos: 'concluido',
@@ -187,27 +187,7 @@ function renderAtividades(reabrir = false) {
     await carregarDados();
   });
 
-  const total    = lista.length || 1;
-  const abertas = [...pendentes, ...andamento];
-  const pct      = Math.round((concluidos.length / total) * 100);
-
-  document.getElementById('progressBar').style.width      = `${pct}%`;
-  document.getElementById('progressLabel').textContent    = `${pct}% completo`;
-
   if (typeof updateMobileKanbanCounts === 'function') updateMobileKanbanCounts();
-  renderTabela(abertas);
-}
-
-function renderTabela(lista) {
-  document.getElementById('tabelaPrazos').innerHTML = lista.map(item => `
-    <tr>
-      <td><a href="#" class="table-link">${escHtml(item.processo || '—')}</a></td>
-      <td>${escHtml(item.cliente)}</td>
-      <td>${escHtml(item.tipo)}</td>
-      <td>${item.dataFatal ? formatDate(item.dataFatal) : '—'}</td>
-      <td>${escHtml(item.responsavel)}</td>
-      <td><span class="status-pill ${statusClass(item.status)}">${escHtml(item.status)}</span></td>
-    </tr>`).join('');
 }
 
 // ──────────────────────────────────────────────────────────────────────
@@ -231,7 +211,7 @@ function filteredOportunidades() {
 function initKanbanDrag() {
   let dragId = null;
 
-  document.querySelectorAll('#subtab-todas .req-card[data-id]').forEach(card => {
+  document.querySelectorAll('#historicoSolicitacoes .req-card[data-id]').forEach(card => {
     card.addEventListener('dragstart', e => {
       dragId = card.dataset.id;
       setTimeout(() => card.classList.add('is-dragging'), 0);
@@ -247,7 +227,7 @@ function initKanbanDrag() {
     colunaCancelados: 'cancelado',
   };
 
-  document.querySelectorAll('#subtab-todas .board-col-body').forEach(col => {
+  document.querySelectorAll('#historicoSolicitacoes .board-col-body').forEach(col => {
     col.ondragover = e => {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
@@ -282,7 +262,7 @@ function refiltrarSolicitacoes() {
 }
 document.getElementById('buscaPainel')?.addEventListener('input', refiltrarSolicitacoes);
 document.getElementById('filtroResponsavel')?.addEventListener('change', refiltrarSolicitacoes);
-document.getElementById('subtab-todas')?.addEventListener('click', e => {
+document.getElementById('historicoSolicitacoes')?.addEventListener('click', e => {
   const btn = e.target.closest('button[data-historico-pagina]');
   if (!btn || btn.disabled) return;
   const coluna = btn.closest('.board-col-body');

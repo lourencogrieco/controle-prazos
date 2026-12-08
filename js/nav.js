@@ -7,7 +7,6 @@ document.querySelectorAll('.subtab[data-subtab]').forEach(btn => {
     document.querySelectorAll('.subtab-panel').forEach(p => p.classList.add('hidden'));
     btn.classList.add('is-active');
     document.getElementById(`subtab-${btn.dataset.subtab}`)?.classList.remove('hidden');
-    if (btn.dataset.subtab === 'todas') renderAtividades(true);
     if (btn.dataset.subtab === 'prazos') { window.NGPrazos?.showToday(); renderPrazosAba(); }
     if (btn.dataset.subtab === 'tarefas')    { renderTarefasAba(); initMobileKanbanNav(); }
     if (btn.dataset.subtab === 'intimacoes') {
@@ -46,6 +45,10 @@ function navegarPara(view, semana = null) {
 // ──────────────────────────────────────────────────────────────────────
 document.querySelectorAll('.nav-tab[data-view]').forEach(btn => {
   btn.addEventListener('click', () => {
+    if (btn.dataset.view === 'atividades') {
+      const prazos = document.querySelector('.subtab[data-subtab="prazos"]');
+      if (prazos && !prazos.classList.contains('is-active')) prazos.click();
+    }
     navegarPara(btn.dataset.view);
   });
 });

@@ -59,7 +59,7 @@ test('quadro pessoal inclui corresponsáveis e mantém os encerrados fora da lis
   assert.match(el('colunaPendentes').innerHTML,/compartilhado/);
   assert.doesNotMatch(el('colunaPendentes').innerHTML,/da-bia/);
   assert.match(el('colunaConcluidos').innerHTML,/Ver histórico/);
-  assert.doesNotMatch(el('colunaConcluidos').innerHTML+el('tabelaPrazos').innerHTML,/encerrado/);
+  assert.doesNotMatch(el('colunaConcluidos').innerHTML,/encerrado/);
   vm.runInContext('paginasEncerradas.colunaConcluidos = 1; renderAtividades()',ctx);
   assert.equal((el('colunaConcluidos').innerHTML.match(/<article /g)||[]).length,10);
   vm.runInContext('paginasEncerradas.colunaConcluidos = 2; renderAtividades()',ctx);

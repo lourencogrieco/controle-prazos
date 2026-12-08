@@ -16,4 +16,3 @@
 
 #ng-prazos-preview .summary button:hover{border-color:var(--p-brand);background:var(--p-soft)}
 #lhub-publicacoes-prazos[hidden]{display:none}
-#subtab-todas > .progress-group{justify-content:flex-end;margin-bottom:12px}

@@ -59,7 +59,8 @@ return async (req) => {
       const old = checked(await scoped('agenda_outlook_flows').maybeSingle());
       if (old && new Date(old.expires_at).getTime()>Date.now()) throw new PublicError('Existe uma autorização em andamento. Conclua-a ou aguarde sua expiração.',409);
       const {ok,data} = await oauth('devicecode',{scope:SCOPE});
-      if (!ok || !data.device_code || data.verification_uri !== 'https://microsoft.com/devicelogin') throw new PublicError('A Microsoft não iniciou a autorização. Tente novamente.',502);
+      const loginUrls = ['https://microsoft.com/devicelogin','https://login.microsoft.com/device'];
+      if (!ok || !data.device_code || !loginUrls.includes(data.verification_uri)) throw new PublicError('A Microsoft não iniciou a autorização. Tente novamente.',502);
       const id = crypto.randomUUID();
       const interval = Math.max(5,Number(data.interval)||5);
       checked(await admin.from('agenda_outlook_flows').upsert({id,empresa_id:eid,user_id:user.id,

@@ -44,7 +44,7 @@ test('explicit confirmation and canonical native event are mandatory before writ
   assert.equal(f.rpcCount(),0);assert.equal(f.calls.length,0);
 });
 test('authorization start persists encrypted, scoped device code and returns only short user code',async()=>{
-  const f=setup({transport:async()=>Response.json({device_code:'synthetic-device-secret',user_code:'TEST-CODE',verification_uri:'https://microsoft.com/devicelogin',expires_in:900,interval:5})});
+  const f=setup({transport:async()=>Response.json({device_code:'synthetic-device-secret',user_code:'TEST-CODE',verification_uri:'https://login.microsoft.com/device',expires_in:900,interval:5})});
   const r=await f.request({action:'connect'});assert.equal(r.status,200);
   const data=await r.json();assert.equal(data.user_code,'TEST-CODE');assert.equal(data.device_code,undefined);
   const row=f.tables.agenda_outlook_flows[0];assert.equal(row.user_id,user);assert.equal(row.empresa_id,company);

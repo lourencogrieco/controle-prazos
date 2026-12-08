@@ -5,6 +5,16 @@ let pastaPagAtual = 1;
 let pastaLinhas   = 10;
 let _pastaListSeq = 0;
 
+// Pastas antigas podem ter o código apenas no prefixo do número.
+function classificacaoDaPasta(pasta) {
+  const codigo = pasta.codigoTipo ?? /^(\d+)\/\d{4}-\d+$/.exec(pasta.numero || '')?.[1];
+  if (codigo == null) return '';
+  const tipos = (state.tiposPasta || []).filter(tipo =>
+    String(tipo.codigo) === String(codigo) && (!pasta.areaId || tipo.areaId === pasta.areaId)
+  );
+  return tipos.length === 1 ? `${codigo} · ${tipos[0].nome}` : `Código ${codigo}`;
+}
+
 function pastasVisiveis() {
   const busca = (document.getElementById('buscaPasta')?.value ?? '').trim().toLowerCase();
   if (!busca) return state.pastas;
@@ -74,7 +84,7 @@ async function renderPastaList() {
   body.innerHTML = lista.map(p => `
     <tr data-pasta="${escAttr(p.numero)}">
       <td><input type="checkbox" onclick="event.stopPropagation()"></td>
-      <td><span class="pasta-link">${escHtml(p.numero)}</span></td>
+      <td><span class="pasta-link">${escHtml(p.numero)}</span><small class="pasta-classificacao">${escHtml(classificacaoDaPasta(p))}</small></td>
       <td class="pasta-client">${escHtml(p.cliente)}</td>
       <td>${escHtml(p.parteContraria)}</td>
       <td style="font-family:'IBM Plex Mono',monospace;font-size:.72rem">${escHtml(p.processo || '—')}</td>

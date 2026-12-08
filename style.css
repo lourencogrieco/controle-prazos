@@ -1598,6 +1598,14 @@ tbody td {
   letter-spacing: .01em;
 }
 
+.pasta-table .pasta-classificacao {
+  display: block;
+  color: var(--mu);
+  font-size: .75rem;
+  line-height: 1.35;
+  margin-top: .2rem;
+}
+.pasta-table .pasta-classificacao:empty { display: none; }
 .pasta-table .pasta-link:hover { text-decoration: underline; }
 
 .pasta-table .pasta-client { color: var(--tx-strong); font-weight: 600; }

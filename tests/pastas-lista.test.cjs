@@ -92,3 +92,16 @@ test('consulta iniciada em outra empresa não adiciona dados ao estado atual',as
   assert.equal(s.state.pastas.length,0);assert.equal(s.rebuilds.length,0);
   assert.doesNotMatch(s.el('tabelaPastasBody').innerHTML,/10\/2026-old-office/);
 });
+
+test('classificação identifica o código pelo cadastro da área e aceita numeração antiga', async () => {
+  const pasta = { ...row('exemplo'), numero: '13/2026-1', areaId: 'publico' };
+  const s = setup(() => ({ data: [pasta], count: 1 }));
+  s.state.tiposPasta = [
+    { codigo: 13, nome: 'Individual APADEP', areaId: 'publico' },
+    { codigo: 13, nome: 'Outra classificação', areaId: 'civel' }
+  ];
+  await s.ctx.renderPastaList();
+  assert.match(s.el('tabelaPastasBody').innerHTML, /13 · Individual APADEP/);
+  assert.equal(s.ctx.classificacaoDaPasta({ ...pasta, areaId: null }), 'Código 13');
+  assert.equal(s.ctx.classificacaoDaPasta({ numero: 'Legado' }), '');
+});

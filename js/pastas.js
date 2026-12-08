@@ -467,6 +467,7 @@ function abrirPasta(numero) {
   document.getElementById('pastaNumeroDetalhe').textContent = p.numero;
 
   const d = id => document.getElementById(id);
+  d('dtlClassificacaoPasta').textContent = classificacaoDaPasta(p) || '—';
   d('pastaAreaBadge').textContent      = p.area || p.tipoServico || '—';
   d('dtlCliente').textContent          = p.cliente ? p.cliente.replace(/;/g, ' · ') : '—';
   d('dtlTipoServico').textContent      = p.tipoServico || '—';

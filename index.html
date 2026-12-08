@@ -1922,7 +1922,10 @@
               <div class="field modal-full" id="evOutlookPanel">
                 <span class="field-label">Meu Outlook · envio manual</span>
                 <p id="evOutlookStatus" role="status" aria-live="polite">Conferindo conexão…</p>
-                <button type="button" class="btn-outline" id="evOutlookConnect">Conectar meu Outlook</button>
+                <details id="evOutlookManage" hidden>
+                  <summary>Configuração da conexão</summary>
+                  <button type="button" class="btn-outline" id="evOutlookConnect">Conectar meu Outlook</button>
+                </details>
                 <div id="evOutlookAuth" hidden>
                   <p>Na aba da Microsoft, informe: <strong id="evOutlookCode"></strong>. Se ela não abriu, <a href="https://microsoft.com/devicelogin" target="_blank" rel="noopener noreferrer">abrir login da Microsoft</a>.</p>
                   <p>Use o mesmo e-mail com que entrou no Legal Hub. A conexão pede somente perfil e calendário.</p>
@@ -1932,7 +1935,7 @@
                 <label class="field"><span>Duração no Outlook (se houver horário)</span>
                   <select id="evOutlookMinutes"><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60" selected>1 hora</option><option value="90">1h30</option><option value="120">2 horas</option></select>
                 </label>
-                <small>Desmarcado: salva somente no Legal Hub. Não envia convites nem importa sua agenda pessoal. Alterar ou excluir aqui não altera o Outlook por conta própria.</small>
+                <small>Desmarcado: salva somente no Legal Hub. Alterações e exclusões feitas no Outlook nos compromissos vinculados são conferidas automaticamente. Sua agenda pessoal restante não é importada e nenhum convite é enviado.</small>
               </div>
             </div>
             <div class="form-foot">
@@ -3423,7 +3426,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/core.js?v=68"></script>
 <script src="js/auth.js?v=63"></script>
-<script src="js/mappers.js?v=63"></script>
+<script src="js/mappers.js?v=70"></script>
 <script src="js/produtividade.js?v=1"></script>
 <script src="js/dashboard.js?v=66"></script>
 <script src="js/nav.js?v=60"></script>
@@ -3434,8 +3437,8 @@
 <script src="js/configuracoes/tema.js?v=1"></script>
 <script src="js/configuracoes.js?v=69"></script>
 <script src="js/configuracoes/modelos.js?v=1"></script>
-<script src="js/agenda/outlook.js?v=2"></script>
-<script src="js/agenda.js?v=69"></script>
+<script src="js/agenda/outlook.js?v=3"></script>
+<script src="js/agenda.js?v=70"></script>
 <script src="js/prazo-calculo.js?v=2"></script>
 <script src="js/grau-processual.js?v=1"></script>
 <script src="js/intimacoes.js?v=77"></script>
@@ -3453,7 +3456,7 @@
 <script src="js/financeiro/despesas-baixas.js?v=1"></script>
 <script src="js/financeiro/relatorios.js?v=1"></script>
 <script src="js/financeiro.js?v=72"></script>
-<script src="js/realtime.js?v=61"></script>
+<script src="js/realtime.js?v=70"></script>
 <script src="js/ng-prazos/template.js?v=3"></script>
 <script src="js/ng-prazos/filtros.js?v=3"></script>
 <script src="js/ng-prazos.js?v=12"></script>

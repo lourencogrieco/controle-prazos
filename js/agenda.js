@@ -300,6 +300,15 @@ document.getElementById('eventoForm').addEventListener('submit', async e => {
       toast('Erro: ' + error.message, 'error');
       return;
     }
+    if (saved.outlook_deleted_at) {
+      const existing = agendaEventos.findIndex(evento => evento.id === saved.id);
+      if (existing >= 0) agendaEventos.splice(existing, 1);
+      document.getElementById('modalEvento').classList.remove('open');
+      renderCalendario();
+      if (calDataSelecionada) selecionarDia(calDataSelecionada);
+      toast('Este compromisso foi excluído no Outlook. A alteração foi preservada no histórico; nenhum evento foi recriado.', 'error');
+      return;
+    }
     const atualizado = { ...saved, hora: saved.hora || '', local: saved.local || '', participantes: saved.participantes || '' };
     // Persist the ID before any Outlook request: retry must update the same native event.
     document.getElementById('evId').value = atualizado.id;

@@ -175,7 +175,9 @@ function _iniciarRealtime() {
       event: '*', schema: 'public', table: 'agenda_eventos',
       filter: `empresa_id=eq.${eid}`,
     }, ({ eventType, new: novo, old: antigo }) => {
-      if (eventType === 'INSERT' || eventType === 'UPDATE') {
+      if ((eventType === 'INSERT' || eventType === 'UPDATE') && novo.outlook_deleted_at) {
+        _stateRemove(agendaEventos, novo.id);
+      } else if (eventType === 'INSERT' || eventType === 'UPDATE') {
         _stateUpsert(agendaEventos, {
           id: novo.id,
           data: novo.data,
@@ -189,7 +191,7 @@ function _iniciarRealtime() {
       } else if (eventType === 'DELETE') {
         _stateRemove(agendaEventos, antigo.id);
       }
-      _rtRender('agenda', () => { renderCalendario(); renderDashboard(); });
+      _rtRender('agenda', () => { renderCalendario(); if (calDataSelecionada) selecionarDia(calDataSelecionada); renderDashboard(); });
     })
     .on('postgres_changes', {
       event: '*', schema: 'public', table: 'usuarios_empresa',

@@ -94,9 +94,10 @@ test('manual UI starts unchecked; opening modal only reads status and resets old
   vm.runInContext(fs.readFileSync('js/agenda/outlook.js','utf8'),ctx);
   await vm.runInContext("prepararOutlookEvento('id')",ctx);
   assert.deepEqual(actions,['status']);assert.equal(node('evOutlookSend').checked,false);assert.equal(node('evOutlookMinutes').value,'30');
+  assert.equal(node('evOutlookManage').hidden,false);assert.equal(node('evOutlookManage').open,false);
   node('evOutlookSend').checked=true;await vm.runInContext("prepararOutlookEvento('id')",ctx);assert.equal(node('evOutlookSend').checked,false);
 });
-test('frontend order/default, explicit send, deletion and no background job contract',()=>{
+test('frontend order/default, explicit outbound send and no agenda-triggered Graph writes',()=>{
   const html=fs.readFileSync('index.html','utf8'),agenda=fs.readFileSync('js/agenda.js','utf8');
   assert.ok(html.indexOf('data-filtro="minha"')<html.indexOf('data-filtro="todos"'));
   assert.match(agenda,/let agendaFiltro = 'minha'/);

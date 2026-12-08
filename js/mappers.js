@@ -351,7 +351,7 @@ async function carregarDados() {
   state.usuarios   = (us.data || []);
   // Carrega eventos da agenda no array local
   agendaEventos.length = 0;
-  (ev.data || []).forEach(e => agendaEventos.push({
+  (ev.data || []).filter(e => !e.outlook_deleted_at).forEach(e => agendaEventos.push({
     id:            e.id,
     data:          e.data,
     titulo:        e.titulo,

@@ -1,14 +1,24 @@
 # Agenda → Outlook: envio manual
 
-Implementação de 08/12/2026, habilitada inicialmente para a conta de Lourenço. Não há importação da agenda pessoal, timer, webhook, cron nem alteração no Claudinho ou nos agentes.
+Implementação de 08/12/2026, habilitada inicialmente para a conta de Lourenço. O envio ao Outlook é manual. O retorno de alterações/exclusões de compromissos vinculados é automático, uma vez por hora, de 7h a 20h inclusive (America/Sao_Paulo). Não há importação da agenda pessoal restante nem alteração no Claudinho ou nos agentes.
 
 ## Uso
 
-Na agenda, “Minha agenda” aparece primeiro e é o filtro inicial. Abra/crie um compromisso e conecte **seu próprio Outlook** pelo painel do formulário. Autorize na Microsoft o mesmo e-mail da sessão do Legal Hub e clique em “Já autorizei · conferir conexão”. A autorização não cria eventos.
+Na agenda, “Minha agenda” aparece primeiro e é o filtro inicial. Abra/crie um compromisso e conecte **seu próprio Outlook** pelo painel do formulário. Autorize na Microsoft o mesmo e-mail da sessão do Legal Hub e clique em “Já autorizei · conferir conexão”. A autorização não cria eventos. Com a conta conectada, o botão “Reconectar” fica dentro de “Configuração da conexão”, recolhido por padrão. Clicar em conectar/reconectar abre a Microsoft em outra aba e mantém o formulário preenchido.
 
 “Enviar ao meu Outlook ao salvar” começa **desmarcado em toda abertura**. Sem marcar, a gravação é somente no Legal Hub. Marcado, o evento é primeiro salvo localmente e depois enviado para o calendário principal da conta autenticada. A duração é selecionável; eventos sem horário ocupam o dia inteiro. Datas usam o horário de São Paulo.
 
 O vínculo permite atualizar o mesmo evento no Outlook em uma ação posterior explícita. Participantes do Legal Hub não são convertidos em convidados; nenhum convite é enviado. Excluir no Legal Hub mantém o evento do Outlook; a confirmação avisa isso. Eventos que passaram a ter convidados ou outro organizador no Outlook não são atualizados pela integração.
+
+## Retorno automático autorizado
+
+`agenda-outlook-pull` consulta somente os IDs exportados, sem criar, alterar ou excluir eventos na Microsoft. Título, data, horário, local e duração suportada são refletidos no mesmo registro nativo. Responsáveis, participantes e tipo local são preservados. Durações ainda não representadas pelo seletor e edições conflitantes ficam para conferência, com aviso no formulário, sem sobrescrever dados.
+
+Exclusão só é aceita após duas respostas reais 404 do evento, com acesso ao calendário próprio confirmado no mesmo ciclo, ou cancelamento explícito do evento. Falhas de rede, token, permissão e limites da Microsoft preservam o registro. A exclusão é reversível: `outlook_deleted_at` retira o evento da agenda ativa; o registro e o histórico antes/depois permanecem no banco e no backup. Restaurar o mesmo ID no Outlook pode reativar o mesmo registro, sem duplicar. Um evento já removido nativamente não é recriado.
+
+O mesmo bloqueio atômico do envio protege o retorno; a aplicação compara o registro completo antes de gravar, preservando edições concorrentes. Outro usuário vinculado impede exclusão global automática. As mudanças em `agenda_eventos` são entregues ao navegador autenticado pelo canal existente, com RLS da empresa; o carregamento e o canal removem registros excluídos logicamente.
+
+`ops/outlook/` contém o cliente mínimo e as unidades `ng-legalhub-outlook.service/.timer`. O segredo próprio da chamada fica em `/etc/ng-legalhub-outlook/config.json`, root 0600, e no ambiente gerenciado da função; não usa credenciais de banco na VPS nem tokens dos agentes. A função fica sem verificação JWT da plataforma porque é servidor-servidor: exige segredo próprio, rejeita chamadas de navegadores e fixa empresa, contas e operações. O agendamento usa o fuso explicitamente, não recupera disparos perdidos fora do horário e a função também recusa execução de rotina fora da janela. O modo `--check` consulta e apresenta contadores planejados sem aplicar mudanças nos compromissos; não confundir com execução efetiva.
 
 ## Componentes e limites
 

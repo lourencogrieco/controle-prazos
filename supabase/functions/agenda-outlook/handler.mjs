@@ -53,7 +53,8 @@ return async (req) => {
         link = checked(await scoped('agenda_outlook_links').eq('agenda_id',b.agenda_id).maybeSingle());
       }
       return respond(200,{connected:!!connection,email:connection?.email,calendar_name:connection?.calendar_name,
-        linked:!!link?.remote_id,attempted:!!link?.attempted,sent_at:link?.sent_at,web_link:link?.web_link,minutes:link?.duration_minutes || 60});
+        linked:!!link?.remote_id,attempted:!!link?.attempted,sent_at:link?.sent_at,web_link:link?.web_link,minutes:link?.duration_minutes || 60,
+        sync_state:link?.sync_state,sync_checked_at:link?.checked_at,sync_warning:link?.sync_error});
     }
     if (b.action === 'connect') {
       const old = checked(await scoped('agenda_outlook_flows').maybeSingle());
@@ -108,6 +109,7 @@ return async (req) => {
     if (!connection) throw new PublicError('Conecte seu Outlook antes de enviar.',409);
     const event = checked(await admin.from('agenda_eventos').select('*').eq('empresa_id',eid).eq('id',b.agenda_id).maybeSingle());
     if (!event) throw new PublicError('O compromisso não existe mais no Legal Hub.',404);
+    if (event.outlook_deleted_at) throw new PublicError('Este compromisso foi excluído no Outlook e retirado da agenda. O histórico foi preservado.',409);
     const claims = checked(await admin.rpc('agenda_outlook_claim',{p_empresa:eid,p_user:user.id,p_agenda:event.id,p_mailbox:connection.mailbox_id,p_calendar:connection.calendar_id}));
     lease = claims?.[0];
     if (!lease) throw new PublicError('Este compromisso já está sendo enviado. Aguarde e confira novamente.',409);

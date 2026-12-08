@@ -29,19 +29,26 @@ async function prepararOutlookEvento(id) {
   document.getElementById('evOutlookMinutes').value = '60';
   document.getElementById('evOutlookSendLabel').textContent = 'Enviar ao meu Outlook ao salvar';
   document.getElementById('evOutlookAuth').hidden = true;
+  document.getElementById('evOutlookManage').hidden = true;
   document.getElementById('evOutlookConnect').hidden = false;
   outlookStatusText('Conferindo conexão…');
   try {
     const status = await outlookAgendaRequest('status',id ? {agenda_id:id} : {});
     if (version !== outlookModalVersion) return;
     check.disabled = !status.connected;
+    document.getElementById('evOutlookManage').hidden = false;
+    document.getElementById('evOutlookManage').open = !status.connected;
     document.getElementById('evOutlookConnect').textContent = status.connected ? 'Reconectar meu Outlook' : 'Conectar meu Outlook';
     document.getElementById('evOutlookMinutes').value = String(status.minutes || 60);
     document.getElementById('evOutlookSendLabel').textContent = status.linked || status.attempted ? 'Atualizar / conferir no meu Outlook ao salvar' : 'Enviar ao meu Outlook ao salvar';
     const receipt = status.sent_at ? ' Último envio confirmado em '+new Date(status.sent_at).toLocaleString('pt-BR')+'.' : '';
-    outlookStatusText(status.connected ? 'Conta vinculada: '+status.email+' · '+status.calendar_name+'.'+receipt : 'Seu Outlook ainda não está conectado. Você pode salvar somente no Legal Hub.');
+    outlookStatusText(status.connected ? 'Outlook conectado: '+status.email+' · '+status.calendar_name+'.'+receipt+(status.sync_warning ? ' '+status.sync_warning : '') : 'Seu Outlook ainda não está conectado. Você pode salvar somente no Legal Hub.');
   } catch (error) {
-    if (version === outlookModalVersion) outlookStatusText(error.message+' Você pode salvar somente no Legal Hub.');
+    if (version === outlookModalVersion) {
+      document.getElementById('evOutlookManage').hidden = false;
+      document.getElementById('evOutlookManage').open = false;
+      outlookStatusText(error.message+' Você pode salvar somente no Legal Hub.');
+    }
   }
 }
 

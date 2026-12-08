@@ -39,3 +39,9 @@ entrypoint = "./functions/convidar-usuario/index.ts"
 enabled = true
 verify_jwt = true
 entrypoint = "./functions/agenda-outlook/index.ts"
+
+[functions.agenda-outlook-pull]
+enabled = true
+# Server-to-server only: handler validates its dedicated secret; no browser access.
+verify_jwt = false
+entrypoint = "./functions/agenda-outlook-pull/index.ts"

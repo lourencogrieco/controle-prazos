@@ -1,4 +1,5 @@
 // Shared pure/transport logic. All Graph writes require an explicit call to sendManual.
+import { remoteProjection } from './projection.mjs';
 export const PROPERTY = 'String {f0676d5e-8eb6-4f2b-b49b-b8a7375e6040} Name LegalHubExport';
 export class PublicError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -51,7 +52,11 @@ export async function graphCall(token, path, method = 'GET', body, transport = f
   });
   if (!r.ok) {
     if (r.status === 401) throw new PublicError('Reconecte sua conta do Outlook.',401);
-    if (r.status === 404) throw new PublicError('O compromisso ou calendário não foi encontrado no Outlook. Nenhuma nova cópia foi criada.',409);
+    if (r.status === 404) {
+      const error = new PublicError('O compromisso ou calendário não foi encontrado no Outlook. Nenhuma nova cópia foi criada.',409);
+      error.graphStatus=404;
+      throw error;
+    }
     throw new PublicError('O Outlook não confirmou a operação. Tente novamente para conferir o resultado.',502);
   }
   return r.status === 204 ? {} : r.json();
@@ -90,13 +95,14 @@ export async function sendManual({event,minutes,link,connection,store,call}) {
     await call('/me/events/'+encodeURIComponent(remoteId),'PATCH',payload);
     webLink = current.webLink || webLink;
   }
-  const confirmed = await call('/me/events/'+encodeURIComponent(remoteId)+'?$select=id,subject,start,end,isAllDay,webLink');
+  const confirmed = await call('/me/events/'+encodeURIComponent(remoteId)+'?$select=id,subject,start,end,isAllDay,webLink,location,isCancelled');
   const sameWall = (a,b) => String(a || '').slice(0,19) === String(b || '').slice(0,19);
   if (confirmed.id !== remoteId || confirmed.subject !== payload.subject || confirmed.isAllDay !== payload.isAllDay ||
       !sameWall(confirmed.start?.dateTime,payload.start.dateTime) || !sameWall(confirmed.end?.dateTime,payload.end.dateTime)) {
     throw new PublicError('O Outlook recebeu a operação, mas os dados ainda não coincidem. Atualize novamente; o vínculo foi preservado.',409);
   }
   const sentAt = new Date().toISOString();
-  await store.persist({last_hash:hash,duration_minutes:minutes,sent_at:sentAt,web_link:confirmed.webLink || webLink || null});
+  await store.persist({last_hash:hash,remote_hash:await hashPayload(remoteProjection(confirmed)),missing_since:null,
+    sync_state:'ok',sync_error:null,duration_minutes:minutes,sent_at:sentAt,web_link:confirmed.webLink || webLink || null});
   return {ok:true,remote_id:remoteId,sent_at:sentAt,web_link:confirmed.webLink || webLink || null,created:justCreated};
 }

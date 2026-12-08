@@ -37,16 +37,20 @@ async function gerarRelatorio() {
     const termoVinculo = document.getElementById('relVinculo')?.value.trim().toLowerCase() || '';
 
     // ── Busca no banco ───────────────────────────────────────────────
-    let query = db
-      .from('andamentos_processo')
-      .select('*, pastas(numero, cliente, area, responsavel, codigo_lhub, numero_processo)')
-      .eq('empresa_id', state.empresaId)
-      .order('data_hora', { ascending: false });
-
-    if (dataInicio) query = query.gte('data_hora', dataInicio + 'T00:00:00');
-    if (dataFim)    query = query.lte('data_hora', dataFim    + 'T23:59:59');
-
-    const { data: rows, error } = await query;
+    const empresaId = state.empresaId;
+    const {data: rows, error} = await lerPaginasPorId(() => {
+      let query = db.from('andamentos_processo')
+        .select('*, pastas(numero, cliente, area, responsavel, codigo_lhub, numero_processo)')
+        .eq('empresa_id', empresaId);
+      if (dataInicio) query = query.gte('data_hora', dataInicio + 'T00:00:00');
+      if (dataFim) {
+        const seguinte = new Date(dataFim + 'T12:00:00Z');
+        seguinte.setUTCDate(seguinte.getUTCDate()+1);
+        query = query.lt('data_hora', seguinte.toISOString().slice(0,10) + 'T00:00:00');
+      }
+      return query;
+    }, 'data_hora', true);
+    if (empresaId !== state.empresaId) return;
     if (error) { toast('Erro ao buscar andamentos: ' + error.message, 'error'); return; }
 
     // ── Índice de vínculo por nome do cliente ────────────────────────
@@ -91,8 +95,8 @@ async function gerarRelatorio() {
     // ── Render ───────────────────────────────────────────────────────
     document.getElementById('relEmptyState').classList.add('hidden');
     document.getElementById('relResultado').classList.remove('hidden');
-    document.getElementById('btnExportarPdf').disabled   = false;
-    document.getElementById('btnExportarExcel').disabled = false;
+    document.getElementById('btnExportarPdf').disabled   = !resultado.length;
+    document.getElementById('btnExportarExcel').disabled = !resultado.length;
 
     const tipoLabel  = { pasta: 'Por pasta', cliente: 'Por cliente', processo: 'Por número de processo', vinculo: 'Por vínculo' }[tipo];
     const termoLabel = tipo === 'pasta' ? termoPasta : tipo === 'cliente' ? termoCliente : tipo === 'processo' ? termoProc : termoVinculo;
@@ -185,13 +189,9 @@ document.getElementById('btnExportarExcel').addEventListener('click', () => {
   const rows = [...document.querySelectorAll('#relTabelaBody tr')];
   if (!rows.length) return;
   const headers = ['N° da pasta','Código LHub','Cliente','Vínculo','Área','Data','Andamento','Advogado','Tipo'];
-  const csv = [headers.join(';'), ...rows.map(tr =>
-    [...tr.querySelectorAll('td')].map(td => `"${td.textContent.trim()}"`).join(';')
-  )].join('\n');
-  const a = document.createElement('a');
-  a.href = 'data:text/csv;charset=utf-8,﻿' + encodeURIComponent(csv);
-  a.download = `relatorio_legal_hub_${new Date().toISOString().slice(0,10)}.csv`;
-  a.click();
+  const itens = rows.filter(tr => !tr.querySelector('.tbl-empty')).map(tr =>
+    Array.from(tr.querySelectorAll('td'), td => td.textContent.trim()));
+  exportarCSV(itens, headers.map((label,key) => ({label,key})), `relatorio_legal_hub_${new Date().toISOString().slice(0,10)}.csv`);
 });
 
 document.getElementById('btnExportarPdf').addEventListener('click', () => {
@@ -232,4 +232,5 @@ document.getElementById('btnExportarPdf').addEventListener('click', () => {
 
   const w = window.open('', '_blank', 'width=1000,height=700');
   if (w) { w.document.write(html); w.document.close(); }
+  else toast('Permita abrir a janela de impressão para gerar o PDF.', 'error');
 });

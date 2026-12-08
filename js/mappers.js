@@ -280,11 +280,16 @@ function dbParaModeloDocumento(row) {
 let _carregarDadosSeq = 0;
 
 async function carregarSolicitacoesDoEscritorio(empresaId) {
+  return lerPaginasPorId(() => db.from('prazos_lhub').select('*').eq('empresa_id', empresaId), 'prazo');
+}
+
+// Pagina por chave estável para abranger também históricos acima do limite da API.
+async function lerPaginasPorId(criarConsulta, ordenarPor, decrescente = false) {
   const linhas = [];
   const tamanho = 500;
   let ultimoId = null;
   for (;;) {
-    let consulta = db.from('prazos_lhub').select('*').eq('empresa_id', empresaId).order('id').limit(tamanho);
+    let consulta = criarConsulta().order('id').limit(tamanho);
     if (ultimoId !== null) consulta = consulta.gt('id', ultimoId);
     const {data, error} = await consulta;
     if (error) return {data:null, error};
@@ -292,7 +297,12 @@ async function carregarSolicitacoesDoEscritorio(empresaId) {
     if (data.length < tamanho) break;
     ultimoId = data[data.length - 1].id;
   }
-  linhas.sort((a,b) => a.prazo.localeCompare(b.prazo));
+  if (ordenarPor) {
+    linhas.sort((a,b) => {
+      const diferenca = String(a[ordenarPor] ?? '').localeCompare(String(b[ordenarPor] ?? ''));
+      return decrescente ? -diferenca : diferenca;
+    });
+  }
   return {data:linhas, error:null};
 }
 
@@ -329,18 +339,18 @@ async function carregarDados() {
   const cachedTipos = _cacheGet(cacheKeyTipos);
 
   const queries = [
-    db.from('pastas').select('*').eq('empresa_id', eid).order('created_at', { ascending: false }),
+    lerPaginasPorId(() => db.from('pastas').select('*').eq('empresa_id', eid), 'created_at', true),
     carregarSolicitacoesDoEscritorio(eid),
-    db.from('tarefas_lhub').select('*').eq('empresa_id', eid).order('created_at', { ascending: false }),
+    lerPaginasPorId(() => db.from('tarefas_lhub').select('*').eq('empresa_id', eid), 'created_at', true),
     cachedTipos ? Promise.resolve({ data: null }) : db.from('tipos_pasta').select('*').eq('empresa_id', eid).order('codigo'),
-    db.from('clientes_lhub').select('*').eq('empresa_id', eid).order('nome'),
+    lerPaginasPorId(() => db.from('clientes_lhub').select('*').eq('empresa_id', eid), 'nome'),
     cachedAreas ? Promise.resolve({ data: null }) : db.from('areas_juridicas').select('*').eq('empresa_id', eid).order('ordem'),
     db.from('intimacoes_com_pasta').select('*').eq('empresa_id', eid).order('data_disponibilizacao', { ascending: false }).order('id', { ascending: false }).limit(200),
     db.from('pje_config').select('*').eq('empresa_id', eid).maybeSingle(),
     carregarEventosAgenda(eid),
     db.from('usuarios_empresa').select('id,user_id,nome,email,perfil,area_id').eq('empresa_id', eid).order('nome'),
     db.from('pje_sync_logs').select('*').eq('empresa_id', eid).order('created_at', { ascending: false }).limit(20),
-    db.from('andamentos_processo').select('numero_processo,pasta_id').eq('empresa_id', eid),
+    lerPaginasPorId(() => db.from('andamentos_processo').select('id,numero_processo,pasta_id').eq('empresa_id', eid)),
   ];
 
   const [pr, pz, tf, tp, cl, ar, it, cfg, ev, us, pjeLogs, andProc] = await Promise.all(queries);
@@ -418,10 +428,10 @@ async function carregarDadosSecundarios(eid, seq = _carregarDadosSeq) {
   try {
     const financeiro = podeAcessar('financeiro');
     const [hon, cob, ctp, dep, mod] = await Promise.all([
-      financeiro ? db.from('honorarios').select('*').eq('empresa_id', eid).order('vencimento') : {data:[]},
-      financeiro ? db.from('cobrancas').select('*').eq('empresa_id', eid).order('data_vencimento') : {data:[]},
-      financeiro ? db.from('contas_pagar').select('*').eq('empresa_id', eid).order('data_vencimento') : {data:[]},
-      financeiro ? db.from('despesas').select('*').eq('empresa_id', eid).order('data', { ascending: false }) : {data:[]},
+      financeiro ? lerPaginasPorId(() => db.from('honorarios').select('*').eq('empresa_id', eid), 'vencimento') : {data:[]},
+      financeiro ? lerPaginasPorId(() => db.from('cobrancas').select('*').eq('empresa_id', eid), 'data_vencimento') : {data:[]},
+      financeiro ? lerPaginasPorId(() => db.from('contas_pagar').select('*').eq('empresa_id', eid), 'data_vencimento') : {data:[]},
+      financeiro ? lerPaginasPorId(() => db.from('despesas').select('*').eq('empresa_id', eid), 'data', true) : {data:[]},
       db.from('modelos_documentos').select('*').eq('empresa_id', eid).order('created_at', { ascending: false }),
     ]);
 

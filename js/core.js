@@ -533,7 +533,12 @@ function exportarCSV(dados, headers, nomeArquivo) {
   if (!dados.length) { toast('Nenhum dado para exportar.', 'error'); return; }
   const sep  = ';';
   const bom  = '﻿'; // UTF-8 BOM para Excel abrir corretamente
-  const esc  = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const esc = value => {
+    let text = String(value ?? '');
+    if (typeof value === 'string' && /^\s*[=+@-]/.test(text) && !/^-?\d+(?:[.,]\d+)?$/.test(text))
+      text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  };
   const head = headers.map(h => esc(h.label)).join(sep);
   const rows = dados.map(d => headers.map(h => esc(d[h.key] ?? '')).join(sep));
   const csv  = bom + [head, ...rows].join('\n');

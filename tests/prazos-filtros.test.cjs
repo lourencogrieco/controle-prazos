@@ -118,3 +118,24 @@ test('os cartões abrem a lista contada sem perder dia, busca ou responsável', 
   }
   assert.ok(s.requests.every(r => r.method === 'GET'));
 });
+
+test('lista apresenta pasta, partes e datas, inclusive em buscas por pasta ou parte contrária', async () => {
+  const cnj = '0000001-00.2026.8.26.0000';
+  const s = await setup('lucca', {taskOverrides:{cnj, final_due:'2026-12-11'}});
+  s.ctx.state = {prazos:[], usuarios:[], pastas:[{id:'p1', numero:'10/2026-9', processo:cnj,
+    cliente:'Parte exemplo', parteContraria:'Município <exemplo>'}]};
+  for (const termo of ['10/2026-9', 'município']) {
+    s.el('#ngp-search').value = termo;
+    s.el('#ngp-search').events.input();
+    const lista = s.el('#ngp-rows').innerHTML;
+    assert.equal(s.el('#ngp-open').textContent, 1);
+    assert.match(lista, /data-folder="10\/2026-9"/);
+    assert.ok(lista.includes(cnj));
+    assert.match(lista, /Parte exemplo/);
+    assert.match(lista, /Município &lt;exemplo&gt;/);
+    assert.match(lista, /07\/12\/2026/);
+    assert.match(lista, /11\/12\/2026/);
+    assert.match(lista, /data-open="own"/);
+  }
+  assert.ok(s.requests.every(r => r.method === 'GET'));
+});

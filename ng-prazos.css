@@ -16,3 +16,36 @@
 
 #ng-prazos-preview .summary button:hover{border-color:var(--p-brand);background:var(--p-soft)}
 #lhub-publicacoes-prazos[hidden]{display:none}
+
+/* A lista de prazos acompanha a tipografia e as superfícies das abas de atividades. */
+#ng-prazos-preview {
+  --p-brand: var(--navy);
+  --p-onbrand: #fff;
+  --p-ink: var(--tx);
+  --p-muted: #53696c;
+  --p-line: var(--br);
+  --p-soft: var(--ac-soft);
+  font-family: inherit;
+}
+#ng-prazos-preview .app { background: transparent; border: 0; border-radius: 0; }
+#ng-prazos-preview main { padding: 0; }
+#ng-prazos-preview .summary button { padding: 10px 14px; border-radius: var(--r-md); }
+#ng-prazos-preview .ngp-tabela { min-width: 850px; }
+#ng-prazos-preview .ngp-tabela td { font-weight: 400; }
+#ng-prazos-preview .ngp-tabela tr[data-open] { cursor: pointer; }
+#ng-prazos-preview .ngp-tabela tr[data-open]:hover,
+#ng-prazos-preview .ngp-tabela tr.selecionado { background: var(--p-soft); }
+#ng-prazos-preview .ngp-tabela small { display: block; color: var(--p-muted); margin-top: 2px; }
+#ng-prazos-preview .ngp-tabela .risktext { color: var(--p-risk); }
+#ng-prazos-preview .ngp-tabela button { border: 0; background: transparent; padding: 2px 0; color: var(--p-brand); text-align: left; font-weight: 600; }
+#ng-prazos-preview .ngp-tabela button:hover { text-decoration: underline; }
+#ng-prazos-preview .ngp-numero,
+#ng-prazos-preview .ngp-tabela .table-link { font: .73rem "IBM Plex Mono", monospace; }
+#ng-prazos-preview .ngp-tabela .table-link,
+#ng-prazos-preview .ngp-data { white-space: nowrap; }
+#ng-prazos-preview .ngp-tabela td { overflow-wrap: anywhere; }
+#ng-prazos-preview .ngp-numero { min-width: 9rem; }
+@media (max-width: 1000px) {
+  #ng-prazos-preview .workspace.has-detail { grid-template-columns: minmax(0, 1fr); }
+  #ng-prazos-preview .workspace.has-detail .detail { grid-row: 1; }
+}

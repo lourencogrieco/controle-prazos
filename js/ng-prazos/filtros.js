@@ -70,7 +70,9 @@ function prazosComPastaParaConsulta(prazos, pastas = []) {
   return prazos.map(prazo => {
     const pasta = prazo.folder_id ? porId.get(prazo.folder_id) : porProcesso.get(chave(prazo.cnj));
     if (!pasta) return prazo;
-    return {...prazo, folder_id: pasta.id, client: prazo.client?.trim() || pasta.cliente || ''};
+    return {...prazo, folder_id: pasta.id, folderNumber: pasta.numero || '',
+      folderProcess: pasta.processo || '', opposingParty: pasta.parteContraria || '',
+      client: prazo.client?.trim() || pasta.cliente || ''};
   });
 }
 
@@ -79,7 +81,7 @@ function prazosNativosParaConsulta(prazos = [], usuarios = [], integrados = []) 
   const linked = new Set(integrados.flatMap(t => [t.id, t.source_id, t.native_id].filter(Boolean)));
   return prazos.filter(p => p.status !== 'Cancelado' && !linked.has(p.id) && !linked.has('native:' + p.id)).map(p => {
     const responsibleIds = idsDe(p.responsavel);
-    return {id:'native:' + p.id, nativeId:p.id, native:true, client:p.cliente,
+    return {id:'native:' + p.id, nativeId:p.id, native:true, client:p.cliente, folder_id:p.pastaId, internalDate:p.dataInterna,
       cnj:p.processo || '', title:p.tipoPrazo || 'Prazo', text:p.descricao || '',
       completed_by:p.concluidoPor || '', completed_name:p.concluidoNome || '', completed_at:p.concluidoEm || '',
       due:p.dataInterna || p.prazoFatal || '', final_due:p.prazoFatal || '', phase:['Concluído','Concluída'].includes(p.status) ? 'Concluído' : p.status,

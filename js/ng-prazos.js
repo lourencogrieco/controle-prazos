@@ -81,8 +81,7 @@
 
   function consultaTasks(data) {
     const native = typeof state !== 'undefined' ? prazosNativosParaConsulta(state.prazos, state.usuarios, data.tasks) : [];
-    const integrados = prazosComPastaParaConsulta(data.tasks, typeof state === 'undefined' ? [] : state.pastas);
-    return [...integrados, ...native];
+    return prazosComPastaParaConsulta([...data.tasks, ...native], typeof state === 'undefined' ? [] : state.pastas);
   }
 
   function initialize(root) {
@@ -177,7 +176,8 @@
     }
     function matchesSearch(r) {
       const q = $('#ngp-search').value.toLocaleLowerCase('pt-BR');
-      return !q || JSON.stringify([r.title, r.cnj, r.client, r.text]).toLocaleLowerCase('pt-BR').includes(q);
+      return !q || [r.title, r.cnj || r.folderProcess, r.client, r.text, r.opposingParty, r.folderNumber]
+        .some(value => String(value || '').toLocaleLowerCase('pt-BR').includes(q));
     }
     function renderTarefasDasIntimacoes() {
       const painel = $('#ngp-tarefas-intimacoes');
@@ -196,9 +196,30 @@
         `<button type="button" class="row" data-tarefa-intimacao="${esc(t.id)}"><span>${t.dataLimite ? esc(day(t.dataLimite)) : 'Sem data'}</span><span><strong>${esc(t.titulo)}</strong><span class="who">${esc(t.responsavel)}</span></span><span class="badge">${esc(t.status)}</span></button>`
       ).join('');
     }
+    function tabelaDePrazos(registros) {
+      const cabecalhos = ['Pasta', 'Nº do processo', 'Partes', 'Providência', 'Data interna', 'Prazo final', 'Responsável', 'Situação'];
+      const linhas = registros.map(r => {
+        const id = esc(r.id);
+        const processo = r.cnj || r.folderProcess;
+        const responsavel = r.responsibleLabel || data.lawyers[r.lawyer];
+        const sincronizacao = {pending: 'Sincronizando', uncertain: 'Conferindo resultado', conflict: 'Conflito a resolver'}[r.sync];
+        const dataInterna = r.native ? r.internalDate : r.due;
+        const vencido = dataInterna && dataInterna < actualToday() && r.phase !== 'Concluído';
+        return `<tr data-open="${id}" class="${selected === r.id ? 'selecionado' : ''}">
+          <td>${r.folderNumber ? `<button type="button" class="table-link" data-folder="${esc(r.folderNumber)}" aria-label="Abrir pasta ${esc(r.folderNumber)}">${esc(r.folderNumber)}</button>` : '—'}</td>
+          <td class="ngp-numero">${esc(processo || '—')}</td>
+          <td><strong>${esc(r.client || '—')}</strong>${r.opposingParty && r.opposingParty !== '-' ? `<small>Contra ${esc(r.opposingParty)}</small>` : ''}</td>
+          <td><button type="button" class="ngp-providencia" data-open="${id}" aria-expanded="${selected === r.id}" aria-controls="ngp-detail">${esc(r.title || 'Abrir prazo')}</button></td>
+          <td class="ngp-data ${vencido ? 'risktext' : ''}">${dataInterna ? esc(day(dataInterna)) : '—'}</td>
+          <td class="ngp-data">${r.final_due ? esc(day(r.final_due)) : '—'}</td>
+          <td>${esc(responsavel || 'Não informado')}</td>
+          <td><span class="badge">${esc(r.phase)}</span>${sincronizacao ? `<small class="${r.sync === 'conflict' ? 'risktext' : ''}">${sincronizacao}</small>` : ''}</td>
+        </tr>`;
+      }).join('');
+      return `<div class="table-scroll"><table class="ngp-tabela" aria-labelledby="ngp-list-title"><thead><tr>${cabecalhos.map(t => `<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody></table></div>`;
+    }
     function render() {
       if (!data) return;
-      $('#account-name').textContent = data.user.name;
       const period = $('#ngp-week').value, interval = selectedPeriod();
       $('#ngp-day').hidden = period !== 'dia';
       $('#period-label').textContent = period === 'all' ? 'Todo o histórico'
@@ -298,12 +319,15 @@
       $('#ngp-page').textContent = `${page + 1} de ${pages}`;
       root.querySelector('[data-page=prev]').disabled = page === 0;
       root.querySelector('[data-page=next]').disabled = page >= pages - 1;
-      $('#ngp-rows').innerHTML = rows.length
-        ? rows
-            .slice(page * size, (page + 1) * size)
+      const pagina = rows.slice(page * size, (page + 1) * size);
+      if (!pagina.length) {
+        $('#ngp-rows').innerHTML = '<p class="empty">Nenhum registro neste filtro.</p>';
+      } else if (view === 'prazos' || view === 'concluidos') {
+        $('#ngp-rows').innerHTML = tabelaDePrazos(pagina);
+      } else {
+        $('#ngp-rows').innerHTML = pagina
             .map((r) => {
               const pub = view === 'intimacoes',
-                dist = view === 'iniciais',
                 linked =
                   pub && data.tasks.find((t) => t.publication_id === r.id),
                 decision =
@@ -312,10 +336,10 @@
                     (d) => d.publication_id === r.id,
                   ),
                 date = r.due || r.published || r.filed_on;
-              return `<button class="row" data-open="${r.id}" aria-pressed="${selected === r.id}" aria-label="Abrir ${esc(r.cnj || r.title || r.client)}"><div><strong class="${!pub && !dist && date < today && r.phase !== 'Concluído' ? 'risktext' : ''}">${day(date)}</strong><span class="small muted">${pub ? 'Disponibilização' : dist ? 'Distribuição' : 'Data interna'}</span></div><div><strong class="process">${esc(r.client || r.cnj || r.title)}</strong><p class="small">${esc(pub ? r.text.slice(0, 140) + '…' : dist ? r.cnj : r.title)}</p><p class="who">${esc(pub ? r.lawyers.map((x) => data.lawyers[x]).join(', ') : r.responsibleLabel || data.lawyers[r.lawyer] || 'Responsável não informado')}</p></div><div class="state"><span class="badge">${esc(pub ? (decision?.status === 'review' ? 'Conferir prazo' : !r.active ? 'Cancelada — conferir' : r.version > 1 ? 'Atualizada — conferir' : linked ? 'Prazo vinculado' : r.communication_count > 1 ? r.communication_count + ' comunicações · conferir' : 'A conferir') : dist ? 'Distribuída' : r.phase)}</span>${r.sync && r.sync !== 'synced' ? `<p class="small ${r.sync === 'conflict' ? 'risktext' : ''}">${esc({ pending: 'Sincronizando', uncertain: 'Conferindo resultado', conflict: 'Conflito a resolver' }[r.sync])}</p>` : ''}</div></button>`;
+              return `<button class="row" data-open="${esc(r.id)}" aria-pressed="${selected === r.id}" aria-label="Abrir ${esc(r.cnj || r.title || r.client)}"><div><strong>${day(date)}</strong><span class="small muted">${pub ? 'Disponibilização' : 'Distribuição'}</span></div><div><strong class="process">${esc(r.client || r.cnj || r.title)}</strong><p class="small">${esc(pub ? r.text.slice(0, 140) + '…' : r.cnj)}</p><p class="who">${esc(pub ? r.lawyers.map((x) => data.lawyers[x]).join(', ') : r.responsibleLabel || data.lawyers[r.lawyer] || 'Responsável não informado')}</p></div><div class="state"><span class="badge">${esc(pub ? (decision?.status === 'review' ? 'Conferir prazo' : !r.active ? 'Cancelada — conferir' : r.version > 1 ? 'Atualizada — conferir' : linked ? 'Prazo vinculado' : r.communication_count > 1 ? r.communication_count + ' comunicações · conferir' : 'A conferir') : 'Distribuída')}</span>${r.sync && r.sync !== 'synced' ? `<p class="small ${r.sync === 'conflict' ? 'risktext' : ''}">${esc({ pending: 'Sincronizando', uncertain: 'Conferindo resultado', conflict: 'Conflito a resolver' }[r.sync])}</p>` : ''}</div></button>`;
             })
-            .join('')
-        : '<p class="empty">Nenhum registro neste filtro.</p>';
+            .join('');
+      }
       $('#ngp-note').textContent =
         view === 'iniciais'
           ? 'Somente distribuições confirmadas com processo, data e comprovante. Tarefas concluídas não entram automaticamente.'
@@ -521,7 +545,7 @@
       abrirLista('intimacoes');
     }, {signal:listeners.signal});
     root.addEventListener('click', async (e) => {
-      const b = e.target.closest('button');
+      const b = e.target.closest('button, tr[data-open]');
       if (!b || b.disabled) return;
       if (b.dataset.tarefaIntimacao) { abrirModalNovaTarefa(b.dataset.tarefaIntimacao); return; }
       if (b.hasAttribute('data-review-only')) {

@@ -264,7 +264,6 @@
         concluidos: 'Trabalho concluído',
         intimacoes: 'Intimações',
         iniciais: 'Iniciais distribuídas',
-        produtividade: 'Produtividade da equipe',
       }[view];
       $('#ngp-list-title').textContent = {
         prazos: 'Prazos em aberto',
@@ -272,12 +271,6 @@
         intimacoes: 'Publicações recebidas',
         iniciais: 'Distribuições confirmadas',
       }[view];
-      $('#productivity').hidden = view !== 'produtividade';
-      $('#ngp-workspace').hidden = view === 'produtividade';
-      if (view === 'produtividade') {
-        renderProductivity();
-        return;
-      }
       let rows = [];
       if (view === 'prazos' || view === 'concluidos')
         rows = tasks
@@ -428,55 +421,6 @@
         ? `<form id="filing-form">${filingFields(r)}<button class="action">Registrar protocolo confirmado</button></form>`
         : '';
     }
-    function renderProductivity() {
-      const q = $('#ngp-search').value.toLocaleLowerCase('pt-BR'),
-        law = $('#ngp-lawyer').value === 'meu' ? data.user.id : $('#ngp-lawyer').value;
-      const match = (r) =>
-        !q ||
-        JSON.stringify([r.title, r.cnj, r.client])
-          .toLocaleLowerCase('pt-BR')
-          .includes(q);
-      const usuarios = typeof state !== 'undefined' ? state.usuarios || [] : [];
-      const allTasks = [...new Map(consultaTasks(data).map(t => [t.id,t])).values()];
-      const tasks = allTasks.filter(r => r.phase !== 'Concluído' && inPeriod(r) && match(r));
-      const completed = allTasks.filter(r => r.phase === 'Concluído' && match(r) &&
-        dataNoFiltroPrazos(diaConclusaoProdutividade(r) || r.due, selectedPeriod()));
-      const authors = new Map(completed.map(t => {
-        const author=autoriaConclusao(t,usuarios);return [author.id,author.nome];
-      }));
-      const ids = new Map(data.tasks.map((t) => [t.id, t]));
-      const filings = (data.filings || []).filter(
-        (f) => inPeriod(f, 'filed_on') && match(ids.get(f.task_id) || {}),
-      );
-      const initial = data.distributions.filter(
-        (r) => inPeriod(r, 'filed_on') && match(r),
-      );
-      const names = { ...data.lawyers, ...Object.fromEntries(authors), '': 'Não informado' };
-      const people = Object.entries(names).filter(
-        ([id]) => !law || (law === 'nao-informado' ? !id : id === law),
-      );
-      $('#productivity').innerHTML =
-        `<div class="list"><div class="list-head"><h2>Resultados por advogado</h2></div><div class="productivity-grid">${people
-          .map(([id, name]) => {
-            const own = tasks.filter(t => (t.responsibleIds || [t.lawyer]).includes(id));
-            return `<article class="productivity-card"><h3>${esc(name)}</h3><dl><dt>Prazos pendentes</dt><dd>${own.filter((t) => t.phase !== 'Concluído').length}</dd><dt>Prazos concluídos</dt><dd>${completed.filter(t => autoriaConclusao(t,usuarios).id === id).length}</dd><dt>Peças protocoladas</dt><dd>${filings.filter((f) => f.lawyer === id).length}</dd><dt>Iniciais distribuídas</dt><dd>${initial.filter((f) => f.lawyer === id).length}</dd></dl></article>`;
-          })
-          .join(
-            '',
-          )}</div></div><p class="note">Pendentes: responsáveis e data interna. Concluídos: uma contagem para o autor da baixa e sua data. Registros antigos sem autoria comprovada aparecem em “Autoria não identificada”, pela data interna quando não há data da baixa. Protocolos e distribuições: advogado que protocolou e data efetiva. Baixa não é comprovação de protocolo; os registros antigos ficam sem protocolo até a confirmação.</p><div class="list"><div class="list-head"><h2>Peças com protocolo confirmado</h2><span>${filings.filter((f) => !law || f.lawyer === law).length}</span></div>${
-          filings
-            .filter((f) => !law || f.lawyer === law)
-            .map((f) => {
-              const t = ids.get(f.task_id) || {};
-              return `<div class="filing-row"><strong>${day(f.filed_on)} · ${esc(data.lawyers[f.lawyer])}</strong><p>${esc(t.title)}</p><p class="small muted">${esc(f.evidence)}</p></div>`;
-            })
-            .join('') ||
-          '<p class="empty">Nenhum protocolo confirmado neste período.</p>'
-        }</div>`;
-      $('#ngp-note').textContent =
-        'Use o filtro de período e advogado acima para consultar a equipe.';
-    }
-
     function agendaReviewForm(id) {
       const r = (data.agenda_reviews || []).find((x) => x.source_id === id);
       if (!r) return;

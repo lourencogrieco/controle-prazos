@@ -27,19 +27,10 @@ test('painel conta uma conclusão por registro e autor, mesmo com dois responsá
  assert.ok([...el('dashProdTable').innerHTML.matchAll(/prod-num prod-num--ok">(\d+)/g)].every(m=>m[1]==='0'));
 });
 
-const {setup}=require('./helpers/prazos-fixture.cjs');
-test('aba produtividade inclui baixa nativa pelo autor e data efetiva, sem copiar ou gravar',async()=>{
- const s=await setup();s.data.tasks=[];
- s.ctx.state={usuarios,prazos:[{id:'joint',cliente:'Exemplo',tipoPrazo:'Manifestar',prazoFatal:'2026-12-15',responsavel:'Lucca Blois;José Jerônimo Nogueira de Lima',status:'Concluído',concluidoPor:'auth-b',concluidoEm:'2026-12-07T15:00:00Z'}]};
- await s.timers[0]();await s.settle();s.change('#ngp-lawyer','');
- await s.el('ng-prazos-preview').events.click({target:{closest:()=>({dataset:{view:'produtividade'},hasAttribute:()=>false})}});
- const html=s.el('#productivity').innerHTML;
- const cards=[...html.matchAll(/<article class="productivity-card">([\s\S]*?)<\/article>/g)].map(m=>m[1]);
- const card=name=>cards.find(x=>x.includes(name));
- assert.match(card('José Jerônimo'),/Prazos concluídos<\/dt><dd>1<\/dd>/);
- assert.match(card('Lucca'),/Prazos concluídos<\/dt><dd>0<\/dd>/);
- assert.equal(s.requests.filter(r=>r.method==='POST').length,0);
- const before=JSON.stringify(s.ctx.state);s.ctx.window.NGPrazos.refreshNative();assert.equal(JSON.stringify(s.ctx.state),before);
+test('a produtividade da equipe fica somente no painel central',()=>{
+ const c={};vm.createContext(c);vm.runInContext(fs.readFileSync('js/ng-prazos/template.js','utf8'),c);
+ assert.doesNotMatch(c.templatePrazosEscritorio(),/produtividade|id="productivity"/i);
+ assert.match(fs.readFileSync('index.html','utf8'),/id="dashProdutividade"/);
 });
 
 test('troca rápida de situação usa autoria devolvida pelo banco, e não os dois responsáveis',async()=>{

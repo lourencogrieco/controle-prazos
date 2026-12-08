@@ -107,3 +107,20 @@ test('frontend order/default, explicit send, deletion and no background job cont
   assert.match(migration,/unique \(empresa_id,user_id,agenda_id\)/);assert.match(migration,/lease_until<now\(\)/);
   assert.doesNotMatch(migration,/create trigger|cron\.schedule/i);
 });
+
+test('Connect/Reconnect opens Microsoft synchronously and preserves the filled form',async()=>{
+  const handlers={},elements=new Map(),calls=[];
+  const node=id=>{if(!elements.has(id))elements.set(id,{value:'',textContent:'',disabled:false,hidden:false,addEventListener:(name,fn)=>{handlers[id+':'+name]=fn;}});return elements.get(id);};
+  node('evTitulo').value='Compromisso preenchido';node('evLocal').value='Local preenchido';
+  let finish;
+  const pending=new Promise(r=>{finish=r;});
+  const ctx=vm.createContext({state:{empresaId:'company',user:{id:'user'}},document:{getElementById:node},window:{open:(...args)=>{calls.push(['open',...args]);return null;}},db:{functions:{invoke:async(_n,req)=>{calls.push([req.body.action]);return pending;}}},Date,Error,Number,String});
+  vm.runInContext(fs.readFileSync('js/agenda/outlook.js','utf8'),ctx);
+  const action=handlers['evOutlookConnect:click']();
+  assert.deepEqual(calls[0],['open','https://microsoft.com/devicelogin','_blank','noopener,noreferrer']);
+  assert.deepEqual(calls[1],['pending']);assert.equal(node('evOutlookConnect').disabled,true);
+  finish({data:{pending:true,flow_id:'same-flow',user_code:'SYNTHETIC'}});await action;
+  assert.equal(node('evTitulo').value,'Compromisso preenchido');assert.equal(node('evLocal').value,'Local preenchido');
+  assert.equal(node('evOutlookCode').textContent,'SYNTHETIC');assert.match(node('evOutlookStatus').textContent,/continua vinculada/);
+  assert.equal(node('evOutlookConnect').disabled,false);assert.equal(calls.length,2);
+});

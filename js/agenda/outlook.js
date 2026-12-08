@@ -49,13 +49,18 @@ function mostrarAutorizacaoOutlook(flow) {
   outlookFlow = flow.flow_id;
   document.getElementById('evOutlookCode').textContent = flow.user_code;
   document.getElementById('evOutlookAuth').hidden = false;
-  outlookStatusText('Autorize sua própria conta na Microsoft. Nenhum compromisso será criado durante a conexão.');
+  outlookStatusText(document.getElementById('evOutlookSend').disabled
+    ? 'Conclua o login na aba da Microsoft usando o código abaixo. Nenhum compromisso será criado durante a conexão.'
+    : 'Sua conta continua vinculada. Para refazer a conexão, conclua o login na aba da Microsoft usando o código abaixo.');
 }
 
 document.getElementById('evOutlookConnect').addEventListener('click', async () => {
   const version = outlookModalVersion;
   const btn = document.getElementById('evOutlookConnect'); btn.disabled = true;
   try {
+    // Open directly inside the click gesture, before network awaits, so browsers
+    // allow the login tab. Keep the original form and its values untouched.
+    window.open('https://microsoft.com/devicelogin', '_blank', 'noopener,noreferrer');
     const pending = await outlookAgendaRequest('pending');
     const flow = pending.pending ? pending : await outlookAgendaRequest('connect');
     if (version === outlookModalVersion) mostrarAutorizacaoOutlook(flow);

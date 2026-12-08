@@ -7,7 +7,7 @@ function agenda(opcao = {}) {
   const original = {id:'evt',data:'2026-12-09',titulo:'Revisão',hora:'11:30',responsavel:'A',participantes:'B'};
   const eventos = [{...original}], pedidos = [], avisos = [];
   const ctx = {
-    state:{empresaId:'empresa'}, agendaEventos:eventos, data:original.data, diaExpandidoAgenda:original.data,
+    state:{empresaId:'empresa'}, agendaEventos:eventos, data:original.data, expansaoDaAgenda:()=>new Set(opcao.aberto?[original.data]:[]),
     async outlookAgendaRequest(action,args) {
       assert.equal(action,'confirm_move'); assert.equal(args.agenda_id,original.id);assert.equal(args.pedido,'move');
       if (opcao.indisponivel) throw Error('offline');
@@ -58,4 +58,13 @@ test('só confirma Outlook quando todos os vínculos receberam a data', async()=
     const f=agenda(opcoes);await f.ctx.reagendarCompromisso(f.origem,'2027-01-01');
     assert.equal(f.eventos[0].data,'2027-01-01');assert.match(f.avisos.at(-1),esperado);
   }
+});
+
+test('arrastar de um dia expandido mantém o dia e o mês em exibição',async()=>{
+  const f=agenda({aberto:true});
+  Object.assign(f.ctx,{calAno:2026,calMes:11,calDataSelecionada:f.origem.data});
+  await f.ctx.reagendarCompromisso(f.origem,'2027-01-01');
+  assert.equal(f.ctx.calDataSelecionada,f.origem.data);
+  assert.equal(f.ctx.calAno,2026);assert.equal(f.ctx.calMes,11);
+  assert.equal(f.eventos[0].data,'2027-01-01');
 });

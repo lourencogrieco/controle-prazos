@@ -9,7 +9,25 @@ let calAno = new Date().getFullYear();
 let calMes = new Date().getMonth();
 let calDataSelecionada = null;
 let periodoSemanaAgenda = null;
-let diaExpandidoAgenda = null;
+let diasExpandidosAgenda = new Set();
+let chaveExpansaoAgenda = null;
+
+// A seleção do dia controla a lateral. A expansão de cada dia é independente.
+function expansaoDaAgenda() {
+  const chave = state.user?.id && state.empresaId
+    ? 'agenda:dias-abertos:' + state.empresaId + ':' + state.user.id : null;
+  if (chave !== chaveExpansaoAgenda) {
+    chaveExpansaoAgenda = chave;
+    diasExpandidosAgenda = new Set();
+    if (chave) {
+      try {
+        const datas = JSON.parse(sessionStorage.getItem(chave));
+        if (Array.isArray(datas)) diasExpandidosAgenda = new Set(datas);
+      } catch { /* O calendário também funciona com armazenamento desativado. */ }
+    }
+  }
+  return diasExpandidosAgenda;
+}
 let agendaFiltro = 'minha'; // 'todos' | 'minha'
 
 const MESES_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -117,6 +135,7 @@ function renderCalendario() {
     cells.push({ dia:d, mes:m, ano:a, other:true });
   }
 
+  const abertos = expansaoDaAgenda();
   grid.innerHTML = cells.map(c => {
     const iso      = `${c.ano}-${String(c.mes).padStart(2,'0')}-${String(c.dia).padStart(2,'0')}`;
     const evs      = eventosNoDia(iso);
@@ -126,14 +145,14 @@ function renderCalendario() {
     const classes  = ['cal-day', c.other ? 'cal-day--other' : '', isHoje ? 'cal-day--today' : '',
       isSel ? 'cal-day--selected' : '', isUrgente && !c.other ? 'cal-day--has-urgent' : ''].filter(Boolean).join(' ');
     const maxEv  = 1;
-    const expandido = diaExpandidoAgenda === iso;
+    const expandido = abertos.has(iso);
     const visible = expandido ? evs : evs.slice(0, maxEv);
     const extra = evs.length - maxEv;
     const evHtml = visible.map(e =>
       `<span class="cal-ev cal-ev--${escAttr(TIPO_COR[e.tipo] || 'lembrete')}" draggable="true" data-evento-id="${escAttr(e.id)}" title="${escAttr(e.titulo || '')}">${escHtml(e.titulo || '—')}</span>`
     ).join('');
-    const mais = extra > 0 ? `<button type="button" class="cal-mais" aria-expanded="${expandido}" aria-label="${expandido ? 'Recolher compromissos' : 'Mostrar os ' + evs.length + ' compromissos'} de ${formatDate(iso)}">${expandido ? 'Recolher' : '+' + extra + ' mais'}</button>` : '';
-    return `<div class="${classes}${expandido && extra > 0 ? ' cal-dia-expandido' : ''}" data-date="${iso}">
+    const mais = expandido || extra > 0 ? `<button type="button" class="cal-mais" aria-expanded="${expandido}" aria-label="${expandido ? 'Recolher compromissos' : 'Mostrar os ' + evs.length + ' compromissos'} de ${formatDate(iso)}">${expandido ? 'Recolher' : '+' + extra + ' mais'}</button>` : '';
+    return `<div class="${classes}${expandido ? ' cal-dia-expandido' : ''}" data-date="${iso}">
       <button type="button" class="cal-day-num" aria-label="${formatDate(iso)}">${c.dia}</button>
       <div class="cal-events">${evHtml}</div>${mais}
     </div>`;
@@ -149,7 +168,15 @@ document.getElementById('calGrid').addEventListener('click', e => {
   const dia = e.target.closest('.cal-day');
   if (!dia) return;
   const alternar = e.target.closest('.cal-mais');
-  diaExpandidoAgenda = alternar && diaExpandidoAgenda !== dia.dataset.date ? dia.dataset.date : null;
+  if (alternar) {
+    const abertos = expansaoDaAgenda();
+    if (abertos.has(dia.dataset.date)) abertos.delete(dia.dataset.date);
+    else abertos.add(dia.dataset.date);
+    if (chaveExpansaoAgenda) {
+      try { sessionStorage.setItem(chaveExpansaoAgenda, JSON.stringify([...abertos])); }
+      catch { /* Mantém a escolha em memória nesta página. */ }
+    }
+  }
   const [ano, mes] = dia.dataset.date.split('-').map(Number);
   calAno = ano;
   calMes = mes - 1;

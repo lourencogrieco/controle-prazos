@@ -182,6 +182,7 @@ function encontrarClientePorNome(nome) {
 }
 
 async function garantirClienteCadastro(nome, opcoes = {}) {
+  const empresaId = state.empresaId;
   const nomeNormalizado = normalizarNomeCliente(nome);
   if (!nomeNormalizado || !state.empresaId) return null;
 
@@ -191,9 +192,10 @@ async function garantirClienteCadastro(nome, opcoes = {}) {
   const { data: encontrados, error: buscaError } = await db
     .from('clientes_lhub')
     .select('*')
-    .eq('empresa_id', state.empresaId)
+    .eq('empresa_id', empresaId)
     .ilike('nome', nomeNormalizado)
     .limit(1);
+  if (empresaId !== state.empresaId) return null;
   if (buscaError) throw buscaError;
 
   if (encontrados?.length) {
@@ -205,7 +207,7 @@ async function garantirClienteCadastro(nome, opcoes = {}) {
 
   const row = {
     id: uid(),
-    empresa_id: state.empresaId,
+    empresa_id: empresaId,
     nome: nomeNormalizado,
     tipo: opcoes.tipo || inferirTipoCliente(nomeNormalizado),
   };
@@ -214,6 +216,7 @@ async function garantirClienteCadastro(nome, opcoes = {}) {
     .insert(row)
     .select('*')
     .single();
+  if (empresaId !== state.empresaId) return null;
   if (error) throw error;
 
   const cliente = dbParaCliente(data || row);
@@ -225,16 +228,19 @@ async function garantirClienteCadastro(nome, opcoes = {}) {
 }
 
 async function garantirClientesCadastro(valor, opcoes = {}) {
+  const empresaId = state.empresaId;
   const nomes = separarNomesClientes(valor);
   const clientes = [];
   for (const nome of nomes) {
+    if (empresaId !== state.empresaId) break;
     clientes.push(await garantirClienteCadastro(nome, opcoes));
   }
   return clientes.filter(Boolean);
 }
 
 async function sincronizarClientesDerivados(fontes = {}) {
-  if (!state.empresaId) return;
+  const empresaId = state.empresaId;
+  if (!empresaId) return;
 
   const processar = async (item, tabela, campoNome) => {
     try {
@@ -242,15 +248,16 @@ async function sincronizarClientesDerivados(fontes = {}) {
       if (!nomes.length) return;
       const clientes = [];
       for (const nome of nomes) {
+        if (empresaId !== state.empresaId) return;
         clientes.push(await garantirClienteCadastro(nome));
       }
       const principal = clientes.find(Boolean);
-      if (!principal || item.clienteId) return;
+      if (empresaId !== state.empresaId || !principal || item.clienteId) return;
       const { error } = await db
         .from(tabela)
         .update({ cliente_id: principal.id })
         .eq('id', item.id)
-        .eq('empresa_id', state.empresaId);
+        .eq('empresa_id', empresaId);
       if (error) throw error;
       item.clienteId = principal.id;
     } catch (err) {
@@ -259,12 +266,15 @@ async function sincronizarClientesDerivados(fontes = {}) {
   };
 
   for (const pasta of fontes.pastas || []) {
+    if (empresaId !== state.empresaId) return;
     await processar(pasta, 'pastas', 'cliente');
   }
   for (const cobranca of fontes.cobrancas || []) {
+    if (empresaId !== state.empresaId) return;
     await garantirClientesCadastro(cobranca.clienteNome);
   }
   for (const despesa of fontes.despesas || []) {
+    if (empresaId !== state.empresaId) return;
     await garantirClientesCadastro(despesa.clienteNome);
   }
 }

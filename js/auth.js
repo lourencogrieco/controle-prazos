@@ -48,17 +48,30 @@ function iniciarCooldownCadastro(segundos = 60) {
   }, 1000);
 }
 
+let loginAgendado;
+let loginEmCurso = null;
+
 async function inicializar() {
-  db.auth.onAuthStateChange(async (event, session) => {
+  db.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY') {
+      clearTimeout(loginAgendado);
       _recuperandoSenha = true;
       exibirRecuperacaoSenha();
       return;
     }
     if (event === 'SIGNED_IN' && session && !_criandoConta && !_recuperandoSenha) {
-      await onLogin(session.user);
+      // O callback da autenticação deve terminar antes da consulta ao perfil.
+      clearTimeout(loginAgendado);
+      loginAgendado = setTimeout(() => onLogin(session.user).catch(() => {
+        toast('Não foi possível carregar o perfil. Recarregue a página.', 'error');
+      }), 0);
     }
-    if (event === 'SIGNED_OUT') mostrarLogin();
+    if (event === 'SIGNED_OUT') {
+      clearTimeout(loginAgendado);
+      const haviaSessao = !!state.user;
+      mostrarLogin();
+      if (haviaSessao) location.reload();
+    }
   });
 
   const { data: { session } } = await db.auth.getSession();
@@ -156,6 +169,18 @@ function aplicarPermissoes() {
 }
 
 async function onLogin(user) {
+  if (state.user && state.user.id !== user.id) {
+    mostrarLogin();
+    location.reload();
+    return;
+  }
+  if (loginEmCurso) return loginEmCurso;
+  if (state.user?.id === user.id && state.meuPerfil) return;
+  loginEmCurso = abrirSessaoDoUsuario(user);
+  try { await loginEmCurso; } finally { loginEmCurso = null; }
+}
+
+async function abrirSessaoDoUsuario(user) {
   state.user = user;
   let { data, error } = await db
     .from('usuarios_empresa')
@@ -163,6 +188,7 @@ async function onLogin(user) {
     .eq('user_id', user.id)
     .maybeSingle(); // .single() retornava 406 quando 0 linhas (PGRST116)
 
+  if (state.user?.id !== user.id) return;
   if (error) {
     toast('Erro ao carregar perfil: ' + error.message, 'error');
     await db.auth.signOut({ scope: 'local' });
@@ -192,6 +218,7 @@ async function onLogin(user) {
     }
   }
 
+  if (state.user?.id !== user.id) return;
   if (error) {
     toast('Erro ao concluir cadastro: ' + error.message, 'error');
     await db.auth.signOut({ scope: 'local' });
@@ -223,8 +250,10 @@ async function onLogin(user) {
   const avatarEl = document.getElementById('hdrUserAvatar');
   if (avatarEl) { avatarEl.textContent = iniciais; avatarEl.title = nome; }
 
-  esconderLogin();
+  aplicarPermissoes();
   await carregarDados();
+  if (state.user?.id !== user.id || state.empresaId !== data.empresa_id) return;
+  esconderLogin();
   window.NGPrazos?.mount(state.empresaId);
   aplicarPermissoes();
   _iniciarRealtime();
@@ -232,6 +261,12 @@ async function onLogin(user) {
 }
 
 function mostrarLogin() {
+  state.user = null;
+  state.meuPerfil = null;
+  state.empresaId = null;
+  _pararRealtime();
+  _pararIdleTimer();
+  _pararAuthActivityListeners();
   window.NGPrazos?.unmount();
   document.getElementById('loginOverlay').classList.remove('hidden');
   document.getElementById('btnEntrar').disabled = false;

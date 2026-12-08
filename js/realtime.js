@@ -6,6 +6,8 @@
 // ──────────────────────────────────────────────────────────────────────
 
 let _realtimeChannel = null;
+let _realtimeRetry;
+let _realtimeGeneration = 0;
 
 // Debounce simples: evita renders em cascata quando chegam vários eventos seguidos
 const _rtDebounce = {};
@@ -32,6 +34,7 @@ function _iniciarRealtime() {
   const eid = state.empresaId;
   if (!eid) return;
 
+  const generation = ++_realtimeGeneration;
   _realtimeChannel = db.channel(`lhub_rt_${eid}`)
 
     // ── Prazos ────────────────────────────────────────────────────────
@@ -103,7 +106,7 @@ function _iniciarRealtime() {
         _stateRemove(state.clientes, antigo.id);
       }
       _rtRender('clientes', () => {
-        if (typeof renderClientesLista === 'function') renderClientesLista();
+        if (document.getElementById('modalGerenciarClientes')?.classList.contains('open')) renderListaClientes();
         if (typeof popularDropdownClientes === 'function') popularDropdownClientes();
         if (typeof popularSelectsPastas === 'function') popularSelectsPastas();
       });
@@ -230,19 +233,25 @@ function _iniciarRealtime() {
     })
 
     .subscribe(status => {
+      if (generation !== _realtimeGeneration || state.empresaId !== eid) return;
+      clearTimeout(_realtimeRetry);
       if (status === 'SUBSCRIBED') {
         console.log('[realtime] conectado — empresa', eid);
       } else if (status === 'CHANNEL_ERROR') {
         console.warn('[realtime] erro no canal — tentando reconectar em 10s');
-        setTimeout(_iniciarRealtime, 10000);
+        _realtimeRetry = setTimeout(_iniciarRealtime, 10000);
       } else if (status === 'TIMED_OUT') {
         console.warn('[realtime] timeout — tentando reconectar em 5s');
-        setTimeout(_iniciarRealtime, 5000);
+        _realtimeRetry = setTimeout(_iniciarRealtime, 5000);
       }
     });
 }
 
 function _pararRealtime() {
+  _realtimeGeneration++;
+  _leituraIntimacoes++;
+  clearTimeout(_realtimeRetry);
+  Object.values(_rtDebounce).forEach(clearTimeout);
   if (_realtimeChannel) {
     db.removeChannel(_realtimeChannel);
     _realtimeChannel = null;

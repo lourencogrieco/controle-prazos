@@ -346,7 +346,8 @@ async function carregarDados() {
   const [pr, pz, tf, tp, cl, ar, it, cfg, ev, us, pjeLogs, andProc] = await Promise.all(queries);
   if (seq !== _carregarDadosSeq || eid !== state.empresaId) return;
 
-  state.pastas     = (pr.data || []).map(dbParaPasta);
+  if (pr.error) toast('Falha ao atualizar as pastas. Confira a conexão.', 'error');
+  else state.pastas = pr.data.map(dbParaPasta);
   if (andProc.error) console.warn('Erro ao carregar índice de processos recursais:', andProc.error.message);
   _reconstruirIndicePastas(andProc.data);
 
@@ -359,7 +360,8 @@ async function carregarDados() {
     if (pa) { p.pastaNr = pa.numero; p.processo = pa.processo; p.comarca = pa.comarca; }
   });
 
-  state.tarefas    = (tf.data || []).map(dbParaTarefa);
+  if (tf.error) toast('Falha ao atualizar as tarefas. Confira a conexão.', 'error');
+  else state.tarefas = tf.data.map(dbParaTarefa);
 
   // Tipos e áreas: usa cache se disponível, senão salva no cache
   if (cachedTipos) {
@@ -369,8 +371,10 @@ async function carregarDados() {
     _cacheSet(cacheKeyTipos, state.tiposPasta);
   }
 
-  state.clientes   = (cl.data || []).map(dbParaCliente);
-  await sincronizarClientesDerivados({ pastas: state.pastas });
+  if (cl.error) toast('Falha ao atualizar os clientes. Confira a conexão.', 'error');
+  else state.clientes = cl.data.map(dbParaCliente);
+  if (!pr.error && !cl.error) await sincronizarClientesDerivados({ pastas: state.pastas });
+  if (seq !== _carregarDadosSeq || eid !== state.empresaId) return;
 
   if (cachedAreas) {
     state.areas = cachedAreas;
@@ -380,9 +384,9 @@ async function carregarDados() {
   }
   if (it.error) toast('Não foi possível carregar as intimações do escritório.', 'error');
   else state.intimacoes = it.data.map(dbParaIntimacao);
-  state.pjeConfig  = cfg.data || null;
-  state.pjeSyncLogs = pjeLogs.data || [];
-  state.usuarios   = (us.data || []);
+  if (!cfg.error) state.pjeConfig = cfg.data || null;
+  if (!pjeLogs.error) state.pjeSyncLogs = pjeLogs.data || [];
+  if (!us.error) state.usuarios = (us.data || []);
   // Carrega eventos da agenda no array local
   if (ev.error) toast('Não foi possível atualizar a agenda. Tente recarregar a página.', 'error');
   else agendaEventos.length = 0;
@@ -425,16 +429,17 @@ async function carregarDadosSecundarios(eid, seq = _carregarDadosSeq) {
     if (erros.length) console.warn('Carga secundária incompleta:', erros.map(e => e.message).join(' | '));
     if (seq !== _carregarDadosSeq || eid !== state.empresaId) return;
 
-    state.honorarios = (hon.data || []).map(dbParaHonorario);
-    state.cobrancas = (cob.data || []).map(dbParaCobranca);
-    state.contasPagar = (ctp.data || []).map(dbParaContaPagar);
-    state.despesas = (dep.data || []).map(dbParaDespesa);
-    state.modelosDocumentos = (mod.data || []).map(dbParaModeloDocumento);
+    if (!hon.error) state.honorarios = (hon.data || []).map(dbParaHonorario);
+    if (!cob.error) state.cobrancas = (cob.data || []).map(dbParaCobranca);
+    if (!ctp.error) state.contasPagar = (ctp.data || []).map(dbParaContaPagar);
+    if (!dep.error) state.despesas = (dep.data || []).map(dbParaDespesa);
+    if (!mod.error) state.modelosDocumentos = (mod.data || []).map(dbParaModeloDocumento);
     await sincronizarClientesDerivados({
-      cobrancas: state.cobrancas,
-      despesas: state.despesas,
+      cobrancas: cob.error ? [] : state.cobrancas,
+      despesas: dep.error ? [] : state.despesas,
     });
 
+    if (seq !== _carregarDadosSeq || eid !== state.empresaId) return;
     renderDashboard();
     renderFinanceiro();
     if (typeof renderModelosDocumentos === 'function') renderModelosDocumentos();

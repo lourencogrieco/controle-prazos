@@ -101,3 +101,20 @@ test('vínculo por CNJ identifica cliente, respeita a pasta explícita e preserv
   assert.equal(ambiguo[0].folder_id,undefined);
   assert.equal(JSON.stringify(prazos),antes);
 });
+
+test('os cartões abrem a lista contada sem perder dia, busca ou responsável', async () => {
+  const s = await setup();
+  s.change('#ngp-week', 'atual');
+  s.change('#ngp-lawyer', '');
+  s.el('#ngp-search').value = 'hoje';
+  s.el('#ngp-search').events.input();
+  for (const [view, counter] of [['concluidos', '#ngp-done'], ['iniciais', '#ngp-distributed'], ['prazos', '#ngp-open']]) {
+    const count = s.el(counter).textContent;
+    await s.el('ng-prazos-preview').events.click({target:{closest:()=>({dataset:{view},hasAttribute:()=>false})}});
+    assert.equal(s.el('#ngp-count').textContent, count + (count === 1 ? ' registro' : ' registros'));
+    assert.equal(s.el('#ngp-week').value, 'atual');
+    assert.equal(s.el('#ngp-lawyer').value, '');
+    assert.equal(s.el('#ngp-search').value, 'hoje');
+  }
+  assert.ok(s.requests.every(r => r.method === 'GET'));
+});

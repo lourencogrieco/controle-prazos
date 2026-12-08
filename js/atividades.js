@@ -189,12 +189,8 @@ function renderAtividades(reabrir = false) {
 
   const total    = lista.length || 1;
   const abertas = [...pendentes, ...andamento];
-  const urgentes = abertas.filter(i => i.prioridade === 'Urgente' || daysUntil(i.dataFatal) <= 1).length;
   const pct      = Math.round((concluidos.length / total) * 100);
 
-  document.getElementById('metricPendentes').textContent  = String(abertas.length).padStart(2, '0');
-  document.getElementById('metricUrgentes').textContent   = String(urgentes).padStart(2, '0');
-  document.getElementById('metricConcluidos').textContent = String(concluidos.length).padStart(2, '0');
   document.getElementById('progressBar').style.width      = `${pct}%`;
   document.getElementById('progressLabel').textContent    = `${pct}% completo`;
 

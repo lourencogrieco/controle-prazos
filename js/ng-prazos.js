@@ -9,7 +9,8 @@
     refreshNative = null;
   const root = document.getElementById('ng-prazos-preview'),
     legacy = document.getElementById('lhub-native-prazos'),
-    switcher = document.getElementById('lhub-prazos-switcher');
+    switcher = document.getElementById('lhub-prazos-switcher'),
+    publicacoes = document.getElementById('lhub-publicacoes-prazos');
   window.NGPrazos = {
     active: false,
     getDashboard() {
@@ -42,6 +43,7 @@
       if (office !== OFFICE) return;
       this.active = true;
       switcher.hidden = false;
+      publicacoes.hidden = false;
       legacy.hidden = true;
       root.hidden = false;
       root.innerHTML = templatePrazosEscritorio();
@@ -60,6 +62,7 @@
       root.hidden = true;
       legacy.hidden = false;
       switcher.hidden = true;
+      publicacoes.hidden = true;
     },
   };
   document
@@ -208,7 +211,7 @@
         $(`#ngp-week option[value=${mode}]`).textContent = `${label} · ${day(range.inicio)}–${day(range.fim)}`;
       }
       root
-        .querySelectorAll('nav button')
+        .querySelectorAll('button[data-view]')
         .forEach((b) =>
           b.setAttribute('aria-pressed', b.dataset.view === view),
         );
@@ -561,6 +564,18 @@
       }
       if (e.target.closest('#ngp-detail')) editing = true;
     }, {signal:listeners.signal});
+    function abrirLista(destino) {
+      view = destino;
+      reviewOnly = false;
+      selected = null;
+      editing = false;
+      page = 0;
+      render();
+    }
+    publicacoes.addEventListener('click', () => {
+      document.querySelector('.subtab[data-subtab="prazos"]').click();
+      abrirLista('intimacoes');
+    }, {signal:listeners.signal});
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
@@ -577,13 +592,7 @@
         agendaReviewForm(b.dataset.agendaReview);
       else if (b.id === 'add-task') manualTaskForm();
       else if (b.dataset.view) {
-        reviewOnly = false;
-        if (b.dataset.view === 'prazos') { showToday(false); return; }
-        view = b.dataset.view;
-        selected = null;
-        editing = false;
-        page = 0;
-        render();
+        abrirLista(b.dataset.view);
       } else if (b.dataset.folder) {
         navegarPara('pastas');
         abrirPasta(b.dataset.folder);

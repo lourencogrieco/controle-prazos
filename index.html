@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=71">
-<link rel="stylesheet" href="ng-prazos.css?v=3">
+<link rel="stylesheet" href="ng-prazos.css?v=4">
 </head>
 <body>
 <div class="app">
@@ -238,30 +238,15 @@
           <button class="subtab" data-subtab="tarefas">Tarefas</button>
           <button class="subtab" data-subtab="intimacoes">Intimações</button>
         </div>
+      </div>
+
+      <!-- ── ABA: TODAS AS SOLICITAÇÕES ── -->
+      <div id="subtab-todas" class="subtab-panel">
         <div class="progress-group">
           <span>Progresso das solicitações</span>
           <div class="progress-track"><span id="progressBar"></span></div>
           <small id="progressLabel">0% completo</small>
         </div>
-      </div>
-
-      <div class="metric-strip">
-        <div class="metric-chip">
-          <strong id="metricPendentes">00</strong>
-          <span>Pendentes</span>
-        </div>
-        <div class="metric-chip metric-chip--alert">
-          <strong id="metricUrgentes">00</strong>
-          <span>Urgentes</span>
-        </div>
-        <div class="metric-chip metric-chip--ok">
-          <strong id="metricConcluidos">00</strong>
-          <span>Concluídas</span>
-        </div>
-      </div>
-
-      <!-- ── ABA: TODAS AS SOLICITAÇÕES ── -->
-      <div id="subtab-todas" class="subtab-panel">
         <div class="board">
           <article class="board-col">
             <header class="board-col-head">
@@ -561,6 +546,7 @@
             De <input type="date" id="filtroIntimacoesDe" class="input-sm">
             até <input type="date" id="filtroIntimacoesAte" class="input-sm">
           </label>
+          <button type="button" class="btn-outline" id="lhub-publicacoes-prazos" hidden>Publicações do controle de prazos</button>
           <button class="btn-outline" id="btnSyncPJe" onclick="sincronizarPJe()">↻ Sincronizar</button>
           <button class="btn-outline" id="btnBuscarData" onclick="sincronizarPJeData()">↻ Buscar por data</button>
           <button class="btn-outline" id="btnHistoricoPJe" onclick="abrirModalHistoricoPJe()">Histórico PJe</button>
@@ -3451,7 +3437,7 @@
 <script src="js/agenda/filtro.js?v=2"></script>
 <script src="js/dashboard.js?v=70"></script>
 <script src="js/nav.js?v=63"></script>
-<script src="js/atividades.js?v=53"></script>
+<script src="js/atividades.js?v=54"></script>
 <script src="js/prospeccao.js?v=57"></script>
 <script src="js/configuracoes/cadastros.js?v=1"></script>
 <script src="js/configuracoes/clientes.js?v=1"></script>
@@ -3478,9 +3464,9 @@
 <script src="js/financeiro/relatorios.js?v=1"></script>
 <script src="js/financeiro.js?v=73"></script>
 <script src="js/realtime.js?v=71"></script>
-<script src="js/ng-prazos/template.js?v=4"></script>
+<script src="js/ng-prazos/template.js?v=5"></script>
 <script src="js/ng-prazos/filtros.js?v=6"></script>
-<script src="js/ng-prazos.js?v=16"></script>
+<script src="js/ng-prazos.js?v=17"></script>
 <script src="js/bootstrap.js?v=1"></script>
 </body>
 </html>

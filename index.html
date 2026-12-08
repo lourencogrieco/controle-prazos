@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=65">
+  <link rel="stylesheet" href="style.css?v=66">
 <link rel="stylesheet" href="ng-prazos.css?v=2">
 </head>
 <body>
@@ -1794,6 +1794,10 @@
           <h1>Agenda</h1>
         </div>
         <div class="page-bar-right">
+          <label class="agenda-busca">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+            <input type="search" id="agendaBusca" aria-label="Buscar compromisso" placeholder="Buscar compromisso" aria-controls="agendaBuscaLista">
+          </label>
           <div class="toggle-group" id="agendaFiltroToggle">
             <button class="toggle-btn is-active" data-filtro="minha">Minha agenda</button>
             <button class="toggle-btn" data-filtro="todos">Todos</button>
@@ -1803,6 +1807,10 @@
         </div>
       </div>
 
+      <div id="agendaBuscaPainel" class="panel" hidden>
+        <p id="agendaBuscaStatus" role="status"></p>
+        <div id="agendaBuscaLista"></div>
+      </div>
       <div class="agenda-layout">
 
         <!-- CALENDAR PANEL -->
@@ -3430,7 +3438,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/core.js?v=68"></script>
 <script src="js/auth.js?v=65"></script>
-<script src="js/mappers.js?v=72"></script>
+<script src="js/mappers.js?v=73"></script>
 <script src="js/produtividade.js?v=1"></script>
 <script src="js/dashboard.js?v=67"></script>
 <script src="js/nav.js?v=61"></script>
@@ -3442,7 +3450,7 @@
 <script src="js/configuracoes.js?v=70"></script>
 <script src="js/configuracoes/modelos.js?v=1"></script>
 <script src="js/agenda/outlook.js?v=3"></script>
-<script src="js/agenda.js?v=70"></script>
+<script src="js/agenda.js?v=71"></script>
 <script src="js/prazo-calculo.js?v=2"></script>
 <script src="js/grau-processual.js?v=1"></script>
 <script src="js/intimacoes.js?v=77"></script>

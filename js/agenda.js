@@ -40,6 +40,45 @@ function eventosPorTipoNoMes(ano, mes) {
   return tipos;
 }
 
+function textoBuscaAgenda(valor) {
+  return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function renderBuscaAgenda() {
+  const termos = textoBuscaAgenda(document.getElementById('agendaBusca').value).split(/\s+/).filter(Boolean);
+  const painel = document.getElementById('agendaBuscaPainel');
+  const lista = document.getElementById('agendaBuscaLista');
+  painel.hidden = !termos.length;
+  if (painel.hidden) {
+    lista.replaceChildren();
+    return;
+  }
+  const resultados = _eventosFiltrados().filter(e => {
+    const dataBR = e.data.split('-').reverse().join('/');
+    const texto = textoBuscaAgenda([e.titulo, e.local, e.responsavel, e.participantes, e.tipo, dataBR, e.hora].join(' '));
+    return termos.every(termo => texto.includes(termo));
+  }).sort((a, b) => a.data.localeCompare(b.data) || (a.hora || '').localeCompare(b.hora || ''));
+  document.getElementById('agendaBuscaStatus').textContent = resultados.length
+    ? resultados.length + (resultados.length === 1 ? ' compromisso encontrado' : ' compromissos encontrados')
+    : 'Nenhum compromisso encontrado nesta agenda.';
+  lista.innerHTML = resultados.map(e => {
+    const detalhe = [e.data.split('-').reverse().join('/'), e.hora?.slice(0, 5), e.responsavel].filter(Boolean).join(' · ');
+    return `<button type="button" class="agenda-resultado" data-id="${escAttr(e.id)}"><strong>${escHtml(e.titulo || '—')}</strong><small>${escHtml(detalhe)}</small></button>`;
+  }).join('');
+}
+
+document.getElementById('agendaBusca').addEventListener('input', renderBuscaAgenda);
+document.getElementById('agendaBuscaLista').addEventListener('click', e => {
+  const botao = e.target.closest('button[data-id]');
+  const evento = botao && _eventosFiltrados().find(item => item.id === botao.dataset.id);
+  if (!evento) return;
+  const [ano, mes] = evento.data.split('-').map(Number);
+  calAno = ano;
+  calMes = mes - 1;
+  selecionarDia(evento.data);
+  abrirModalEvento(evento.id);
+});
+
 function renderCalendario() {
   const titulo = document.getElementById('calMonthYear');
   const grid   = document.getElementById('calGrid');
@@ -60,7 +99,7 @@ function renderCalendario() {
     cells.push({ dia:d, mes:m, ano:a, other:true });
   }
   for (let d = 1; d <= diasNoMes; d++) cells.push({ dia:d, mes:calMes+1, ano:calAno, other:false });
-  const resto = 42 - cells.length;
+  const resto = (7 - cells.length % 7) % 7;
   for (let d = 1; d <= resto; d++) {
     const m = calMes === 11 ? 1 : calMes + 2;
     const a = calMes === 11 ? calAno + 1 : calAno;
@@ -75,7 +114,7 @@ function renderCalendario() {
     const isUrgente = evs.some(e => e.tipo === 'Prazo');
     const classes  = ['cal-day', c.other ? 'cal-day--other' : '', isHoje ? 'cal-day--today' : '',
       isSel ? 'cal-day--selected' : '', isUrgente && !c.other ? 'cal-day--has-urgent' : ''].filter(Boolean).join(' ');
-    const maxEv  = 3;
+    const maxEv  = 1;
     const visible = evs.slice(0, maxEv);
     const extra   = evs.length - maxEv;
     const evHtml  = visible.map(e =>
@@ -94,11 +133,16 @@ function renderCalendario() {
 
   renderResumoMes();
   renderProximos();
+  renderBuscaAgenda();
+  if (calDataSelecionada) renderDiaAgenda(calDataSelecionada);
 }
 
 function selecionarDia(iso) {
   calDataSelecionada = iso;
   renderCalendario();
+}
+
+function renderDiaAgenda(iso) {
   const [a, m, d] = iso.split('-').map(Number);
   const date = new Date(a, m - 1, d);
   const label = `${DIAS_PT[date.getDay()]}, ${d} de ${MESES_PT[m - 1]}`;
@@ -215,7 +259,7 @@ document.getElementById('calNext').addEventListener('click', () => {
 document.getElementById('calHoje').addEventListener('click', () => {
   const h = new Date(); calAno = h.getFullYear(); calMes = h.getMonth();
   const iso = `${calAno}-${String(calMes+1).padStart(2,'0')}-${String(h.getDate()).padStart(2,'0')}`;
-  calDataSelecionada = iso; renderCalendario(); selecionarDia(iso);
+  selecionarDia(iso);
 });
 
 document.getElementById('btnNovoEvento').addEventListener('click', abrirModalEvento);
@@ -249,7 +293,6 @@ async function excluirEventoAtual() {
     if (idx >= 0) agendaEventos.splice(idx, 1);
     document.getElementById('modalEvento').classList.remove('open');
     renderCalendario();
-    if (calDataSelecionada) selecionarDia(calDataSelecionada);
     toast('Compromisso excluído.');
   } catch (err) {
     toast('Erro inesperado: ' + err.message, 'error');
@@ -267,7 +310,6 @@ document.getElementById('agendaFiltroToggle').addEventListener('click', e => {
   agendaFiltro = btn.dataset.filtro;
   document.querySelectorAll('#agendaFiltroToggle .toggle-btn').forEach(b => b.classList.toggle('is-active', b === btn));
   renderCalendario();
-  if (calDataSelecionada) selecionarDia(calDataSelecionada);
 });
 
 // ── Salvar evento ──────────────────────────────────────────────────────
@@ -305,7 +347,6 @@ document.getElementById('eventoForm').addEventListener('submit', async e => {
       if (existing >= 0) agendaEventos.splice(existing, 1);
       document.getElementById('modalEvento').classList.remove('open');
       renderCalendario();
-      if (calDataSelecionada) selecionarDia(calDataSelecionada);
       toast('Este compromisso foi excluído no Outlook. A alteração foi preservada no histórico; nenhum evento foi recriado.', 'error');
       return;
     }
@@ -317,7 +358,6 @@ document.getElementById('eventoForm').addEventListener('submit', async e => {
     else agendaEventos.push(atualizado);
     agendaEventos.sort((a, b) => a.data.localeCompare(b.data));
     renderCalendario();
-    if (calDataSelecionada) selecionarDia(calDataSelecionada);
     if (document.getElementById('evOutlookSend').checked) {
       try {
         const result = await enviarEventoOutlook(atualizado.id);

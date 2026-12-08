@@ -277,6 +277,18 @@ function dbParaModeloDocumento(row) {
 // ──────────────────────────────────────────────────────────────────────
 let _carregarDadosSeq = 0;
 
+async function carregarEventosAgenda(empresaId) {
+  const eventos = [];
+  const tamanho = 500;
+  for (let inicio = 0; ; inicio += tamanho) {
+    const { data, error } = await db.from('agenda_eventos').select('*').eq('empresa_id', empresaId)
+      .is('outlook_deleted_at', null).order('data').order('id').range(inicio, inicio + tamanho - 1);
+    if (error) return { data: null, error };
+    eventos.push(...data);
+    if (data.length < tamanho) return { data: eventos, error: null };
+  }
+}
+
 async function carregarDados() {
   const eid = state.empresaId;
   const seq = ++_carregarDadosSeq;
@@ -306,7 +318,7 @@ async function carregarDados() {
     cachedAreas ? Promise.resolve({ data: null }) : db.from('areas_juridicas').select('*').eq('empresa_id', eid).order('ordem'),
     db.from('intimacoes_pje').select('*').eq('empresa_id', eid).order('data_disponibilizacao', { ascending: false }).limit(200),
     db.from('pje_config').select('*').eq('empresa_id', eid).maybeSingle(),
-    db.from('agenda_eventos').select('*').eq('empresa_id', eid).order('data'),
+    carregarEventosAgenda(eid),
     db.from('usuarios_empresa').select('id,user_id,nome,email,perfil,area_id').eq('empresa_id', eid).order('nome'),
     db.from('pje_sync_logs').select('*').eq('empresa_id', eid).order('created_at', { ascending: false }).limit(20),
     db.from('andamentos_processo').select('numero_processo,pasta_id').eq('empresa_id', eid),
@@ -351,7 +363,8 @@ async function carregarDados() {
   state.pjeSyncLogs = pjeLogs.data || [];
   state.usuarios   = (us.data || []);
   // Carrega eventos da agenda no array local
-  agendaEventos.length = 0;
+  if (ev.error) toast('Não foi possível atualizar a agenda. Tente recarregar a página.', 'error');
+  else agendaEventos.length = 0;
   (ev.data || []).filter(e => !e.outlook_deleted_at).forEach(e => agendaEventos.push({
     id:            e.id,
     data:          e.data,

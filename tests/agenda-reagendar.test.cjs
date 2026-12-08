@@ -7,7 +7,7 @@ function agenda(opcao = {}) {
   const original = {id:'evt',data:'2026-12-09',titulo:'Revisão',hora:'11:30',responsavel:'A',participantes:'B'};
   const eventos = [{...original}], pedidos = [], avisos = [];
   const ctx = {
-    state:{empresaId:'empresa'}, agendaEventos:eventos, data:original.data, expansaoDaAgenda:()=>new Set(opcao.aberto?[original.data]:[]),
+    state:{empresaId:'empresa'}, agendaEventos:eventos, data:original.data, agendaEstaExpandida:()=>!!opcao.aberto,
     async outlookAgendaRequest(action,args) {
       assert.equal(action,'confirm_move'); assert.equal(args.agenda_id,original.id);assert.equal(args.pedido,'move');
       if (opcao.indisponivel) throw Error('offline');

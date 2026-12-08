@@ -23,7 +23,7 @@ async function reagendarCompromisso(origem, destino) {
     }
     if (registro) _stateUpsert(agendaEventos, registro);
     else _stateRemove(agendaEventos, id);
-    if (salvo && !expansaoDaAgenda().has(data)) {
+    if (salvo && !agendaEstaExpandida()) {
       const [ano, mes] = destino.split('-').map(Number);
       calAno = ano;
       calMes = mes - 1;

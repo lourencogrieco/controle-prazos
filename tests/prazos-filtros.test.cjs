@@ -85,3 +85,19 @@ test('atalho do painel leva a hoje e ao escopo solicitado sem gravar',async()=>{
   s.ctx.window.NGPrazos.showToday(false);assert.equal(s.el('#ngp-lawyer').value,'meu');assert.equal(s.el('#ngp-open').textContent,1);
   assert.equal(s.requests.length,1);assert.equal(JSON.stringify(s.data),s.before);
 });
+
+test('vínculo por CNJ identifica cliente, respeita a pasta explícita e preserva atos distintos', () => {
+  const c=helpers();
+  const cnj='0000001-00.2026.8.26.0000', recurso='0000002-00.2026.8.26.0000';
+  const pastas=[{id:'A', cliente:'Exemplo A', processo:cnj, processosVinculados:[{numero:recurso}]},
+    {id:'B', cliente:'Exemplo B', processo:'0000003-00.2026.8.26.0000'}];
+  const prazos=[{id:'1',cnj},{id:'2',cnj:cnj.replace(/\D/g,'')},{id:'3',cnj:recurso},
+    {id:'4',cnj,folder_id:'B',client:'Cliente conferido'},{id:'5',cnj:''}];
+  const antes=JSON.stringify(prazos);
+  const rows=c.prazosComPastaParaConsulta(prazos,pastas);
+  assert.deepEqual(Array.from(rows,r=>r.folder_id),['A','A','A','B',undefined]);
+  assert.deepEqual(Array.from(rows,r=>r.client),['Exemplo A','Exemplo A','Exemplo A','Cliente conferido',undefined]);
+  const ambiguo=c.prazosComPastaParaConsulta(prazos,[...pastas,{id:'C',processo:cnj}]);
+  assert.equal(ambiguo[0].folder_id,undefined);
+  assert.equal(JSON.stringify(prazos),antes);
+});

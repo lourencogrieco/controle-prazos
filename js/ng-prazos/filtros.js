@@ -49,6 +49,31 @@ function indiceResponsaveisPainel(usuarios = []) {
   return (responsavel) => [...new Set(String(responsavel || '').split(/[;,]/).map(n => names.get(norm(n))).filter(Boolean))];
 }
 
+// O CNJ identifica a pasta, mas um processo pode ter vários prazos.
+function prazosComPastaParaConsulta(prazos, pastas = []) {
+  const porId = new Map(pastas.map(p => [p.id, p]));
+  const porProcesso = new Map();
+  function chave(numero) {
+    const valor = String(numero || '').trim();
+    return /^(?:\d{20}|\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4})$/.test(valor)
+      ? valor.replace(/\D/g, '') : '';
+  }
+  for (const pasta of pastas) {
+    const numeros = [pasta.processo, ...(pasta.processosVinculados || []).map(v => v?.numero)];
+    for (const numero of numeros) {
+      const cnj = chave(numero);
+      if (!cnj) continue;
+      if (!porProcesso.has(cnj)) porProcesso.set(cnj, pasta);
+      else if (porProcesso.get(cnj)?.id !== pasta.id) porProcesso.set(cnj, null);
+    }
+  }
+  return prazos.map(prazo => {
+    const pasta = prazo.folder_id ? porId.get(prazo.folder_id) : porProcesso.get(chave(prazo.cnj));
+    if (!pasta) return prazo;
+    return {...prazo, folder_id: pasta.id, client: prazo.client?.trim() || pasta.cliente || ''};
+  });
+}
+
 function prazosNativosParaConsulta(prazos = [], usuarios = [], integrados = []) {
   const idsDe = indiceResponsaveisPainel(usuarios);
   const linked = new Set(integrados.flatMap(t => [t.id, t.source_id, t.native_id].filter(Boolean)));

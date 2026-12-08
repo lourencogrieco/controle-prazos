@@ -78,7 +78,8 @@
 
   function consultaTasks(data) {
     const native = typeof state !== 'undefined' ? prazosNativosParaConsulta(state.prazos, state.usuarios, data.tasks) : [];
-    return [...data.tasks, ...native];
+    const integrados = prazosComPastaParaConsulta(data.tasks, typeof state === 'undefined' ? [] : state.pastas);
+    return [...integrados, ...native];
   }
 
   function initialize(root) {

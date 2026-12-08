@@ -510,11 +510,12 @@ function renderPrazosNaPasta() {
   const count = document.getElementById('ptabPrazosCount');
   if (!tbody) return;
   if (count) count.textContent = `${lista.length} prazo${lista.length !== 1 ? 's' : ''}`;
-  const integrados = (window.NGPrazos?.getDashboard()?.tasks || []).filter(t=>!t.native && t.folder_id===id);
+  const painelPrazos = window.NGPrazos?.getDashboard();
+  const integrados = (painelPrazos?.tasks || []).filter(t=>!t.native && t.folder_id===id);
   if (count) count.textContent = `${lista.length+integrados.length} prazo(s)`;
   const linhasIntegradas = integrados.map(t => `<tr>
     <td>${escHtml(t.title)}</td><td>${formatDate(t.due)}</td><td>${diasRestantesHtml(t.due)}</td>
-    <td>${escHtml(t.observations || '—')}</td><td>${escHtml(window.NGPrazos.getDashboard().lawyers[t.lawyer] || '—')}</td>
+    <td>${escHtml(t.observations || '—')}</td><td>${escHtml(painelPrazos.lawyers[t.lawyer] || '—')}</td>
     <td>${escHtml(t.phase)}</td><td><button class="btn-link-sm" onclick="navegarParaPrazo('${escAttr(t.id)}')">Abrir prazo</button></td></tr>`).join('');
   tbody.innerHTML = lista.length || integrados.length
     ? linhasIntegradas + lista.map(p => {

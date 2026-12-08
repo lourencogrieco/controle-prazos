@@ -67,6 +67,7 @@
     .addEventListener('click', () => {
       legacy.hidden = true;
       root.hidden = false;
+      showToday?.(false);
     });
   document
     .getElementById('lhub-legacy-prazos')
@@ -82,6 +83,7 @@
 
   function initialize(root) {
     let disposed = false;
+    const listeners = new AbortController();
     const $ = (s) => root.querySelector(s),
       esc = (s) =>
         String(s ?? '').replace(
@@ -363,6 +365,12 @@
       area.innerHTML =
         header +
         `<p class="small muted">${r.sync_target === 'legalhub' ? 'Controle e baixa no Legal Hub, sem depender do Claudinho.' : 'Sincronizado com o Claudinho pessoal de Lourenço.'}</p><p class="process">${esc(r.cnj || r.source_id || 'Prazo')}</p>${r.phase === 'Concluído' ? `<form id="responsibility-form"><label>Advogado responsável<select name="lawyer">${options(r.lawyer)}</select></label><button class="secondary" ${r.sync !== 'synced' ? 'disabled' : ''}>Salvar responsável</button></form>` : ''}<form id="task-form"><label>Cliente<input name="client" value="${esc(r.client)}"></label><label>Providência<textarea name="title" required>${esc(r.title)}</textarea></label><label>Advogado responsável<select name="lawyer">${options(r.lawyer)}</select></label><label>Data interna<input type="date" name="due" value="${r.due}" required></label><label>Prazo final<input type="date" name="final_due" value="${r.final_due}"></label><label>Situação<select name="phase" ${r.phase === 'Concluído' ? 'disabled' : ''}>${['Pendente', 'Em elaboração', 'Aguardando protocolo', ...(r.phase === 'Concluído' ? ['Concluído'] : [])].map((x) => `<option ${r.phase === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Motivo da alteração<input name="reason" required minlength="3"></label><div class="actions"><button class="action" ${r.phase === 'Concluído' || r.sync !== 'synced' ? 'disabled' : ''}>Salvar alteração</button><button class="secondary" type="button" data-complete ${r.sync !== 'synced' ? 'disabled' : ''}>${r.phase === 'Concluído' ? 'Reabrir prazo' : 'Dar baixa'}</button></div></form><div id="completion"></div>${filingDetail(r)}${r.sync === 'conflict' ? '<div class="actions"><button class="secondary" type="button" data-resolve>Usar registro atual do Claudinho</button></div>' : ''}<div class="history"><h3>Histórico</h3><div id="history">Carregando…</div></div>`;
+      if (r.folder_id || r.observations) {
+        const pasta = state.pastas.find(p=>p.id===r.folder_id);
+        area.querySelector('.process').insertAdjacentHTML('afterend',
+          (pasta ? `<button class="secondary" data-folder="${esc(pasta.numero)}">Abrir pasta ${esc(pasta.numero)}</button>` : '') +
+          (r.observations ? `<p class="data"><strong>Observações</strong><br>${esc(r.observations)}</p>` : ''));
+      }
       if (data.user.perfil === 'advogado')
         area
           .querySelectorAll(
@@ -467,6 +475,16 @@
           )}</select></label><label>Motivo da conferência<textarea name="reason" required minlength="3"></textarea></label><label class="check"><input name="confirmed" type="checkbox" required>Conferi o ato e a providência.</label><button class="action">Confirmar comparação</button></form>`;
     }
 
+    function atualizarPastasDoCliente(form) {
+      const normalizar = (valor) => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+      const consulta = normalizar(form.elements.client.value);
+      const pastas = consulta ? state.pastas.filter(p => ['ativo','ativa'].includes(normalizar(p.status)) && normalizar(p.cliente).includes(consulta)) : [];
+      const seletor = form.elements.folder_id;
+      seletor.innerHTML = '<option value="">Sem vínculo</option>' + pastas.map(p =>
+        `<option value="${esc(p.id)}">${esc([p.numero,p.cliente,p.servico,p.processo].filter(Boolean).join(' · '))}</option>`).join('');
+      seletor.parentElement.hidden = !pastas.length;
+    }
+
     function manualTaskForm() {
       view = 'prazos';
       selected = null;
@@ -475,7 +493,7 @@
       $('#ngp-detail').hidden = false;
       $('#ngp-workspace').classList.add('has-detail');
       $('#ngp-detail').innerHTML =
-        `<div class="detail-top"><h2>Novo prazo</h2><button data-close aria-label="Fechar detalhes">✕</button></div><form id="manual-task-form"><label>Cliente<input name="client"></label><label>Processo (opcional)<input name="cnj" placeholder="0000000-00.0000.0.00.0000"></label><label>Providência<input name="title" placeholder="Ex.: Apresentar manifestação urgente" required maxlength="400"></label><label>Advogado responsável<select name="lawyer" required>${options(data.user.id, false)}</select></label><label>Data interna<input name="due" type="date" value="${today}" required></label><label>Prazo final (se houver)<input name="final_due" type="date"></label><label>Motivo / origem<textarea name="reason" placeholder="Ex.: urgência informada pelo cliente" required minlength="3"></textarea></label><p class="small muted">Será salvo no painel e sincronizado com o Claudinho. Não protocola nenhuma peça.</p><button class="action">Salvar novo prazo</button></form>`;
+        `<div class="detail-top"><h2>Novo prazo</h2><button data-close aria-label="Fechar detalhes">✕</button></div><form id="manual-task-form"><label>Cliente<input name="client" list="ngp-clientes" autocomplete="off"></label><datalist id="ngp-clientes">${[...new Set(state.pastas.filter(p=>p.cliente).map(p=>p.cliente))].map(nome=>`<option value="${esc(nome)}"></option>`).join('')}</datalist><label hidden>Pasta do cliente (opcional)<select name="folder_id"><option value="">Sem vínculo</option></select></label><label>Processo (opcional)<input name="cnj" placeholder="0000000-00.0000.0.00.0000"></label><label>Providência<input name="title" placeholder="Ex.: Apresentar manifestação urgente" required maxlength="400"></label><label>Advogado responsável<select name="lawyer" required>${options(data.user.id, false)}</select></label><label>Data interna<input name="due" type="date" value="${actualToday()}" required></label><label>Prazo final (se houver)<input name="final_due" type="date"></label><label>Observações (opcional)<textarea name="reason" maxlength="1000"></textarea></label><p class="small muted">Prazos de Lucca e Jerônimo ficam no Legal Hub. Os de Lourenço também sincronizam com o Claudinho.</p><button class="action">Salvar novo prazo</button></form>`;
     }
 
     function distributionForm() {
@@ -499,6 +517,7 @@
         refreshError = '';
         render();
         window.renderDashboard?.();
+        if (typeof state !== 'undefined' && state.currentPastaId) window.renderPrazosNaPasta?.();
         window.renderNavBadges?.();
       } catch (e) {
         if (!disposed) {
@@ -510,11 +529,19 @@
       }
     }
     root.addEventListener('input', (e) => {
+      if (e.target.matches('#manual-task-form input[name=client]')) atualizarPastasDoCliente(e.target.form);
       if (e.target.closest('#ngp-detail')) editing = true;
-    });
+    }, {signal:listeners.signal});
     root.addEventListener('change', (e) => {
+      if (e.target.matches('#manual-task-form select[name=folder_id]')) {
+        const pasta = state.pastas.find(p=>p.id===e.target.value);
+        if (pasta) {
+          e.target.form.elements.client.value = pasta.cliente;
+          if (!e.target.form.elements.cnj.value && pasta.processo) e.target.form.elements.cnj.value = pasta.processo;
+        }
+      }
       if (e.target.closest('#ngp-detail')) editing = true;
-    });
+    }, {signal:listeners.signal});
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
@@ -531,11 +558,15 @@
       else if (b.id === 'add-task') manualTaskForm();
       else if (b.dataset.view) {
         reviewOnly = false;
+        if (b.dataset.view === 'prazos') { showToday(false); return; }
         view = b.dataset.view;
         selected = null;
         editing = false;
         page = 0;
         render();
+      } else if (b.dataset.folder) {
+        navegarPara('pastas');
+        abrirPasta(b.dataset.folder);
       } else if (b.dataset.editNative) {
         abrirModalNovoPrazo(b.dataset.editNative);
       } else if (b.dataset.open) {
@@ -593,7 +624,7 @@
         $('#completion').innerHTML =
           `<form id="completion-form" class="field"><h3>${r.phase === 'Concluído' ? 'Reabrir prazo' : 'Confirmar cumprimento'}</h3><label>Motivo<input name="reason" required minlength="3"></label><button class="action">${r.phase === 'Concluído' ? 'Confirmar reabertura' : 'Confirmar baixa'}</button></form>`;
       }
-    });
+    }, {signal:listeners.signal});
     root.addEventListener('submit', async (e) => {
       if (e.target.action?.endsWith('/logout')) return;
       e.preventDefault();
@@ -676,6 +707,14 @@
         const result = await api(path, payload);
         editing = false;
         selected = null;
+        if (f.id === 'manual-task-form') {
+          $('#ngp-week').value = v.due === actualToday() ? 'hoje' : 'dia';
+          $('#ngp-day').value = v.due;
+          $('#ngp-lawyer').value = v.lawyer === data.user.id ? 'meu' : v.lawyer;
+          $('#ngp-search').value = '';
+          page = 0;
+          selected = result.id;
+        }
         if (f.id === 'distribution-form') view = 'iniciais';
         say(
           result.sync === 'pending'
@@ -687,12 +726,15 @@
         await refresh();
       } catch (e) {
         say(e.message, true);
+        let aviso=f.querySelector('[role=alert]');
+        if (!aviso) { aviso=document.createElement('p'); aviso.setAttribute('role','alert'); aviso.className='error'; f.insertBefore(aviso,button); }
+        aviso.textContent=e.message;
         if (e.status === 400 || e.status === 409) delete f.dataset.requestId;
         button.disabled = false;
       } finally {
         busy = false;
       }
-    });
+    }, {signal:listeners.signal});
     $('#ngp-search').addEventListener('input', () => {
       page = 0;
       render();
@@ -734,10 +776,11 @@
       selected = id;
       page = 0;
       editing = false;
-      $('#ngp-week').value = 'all';
-      $('#ngp-lawyer').value = '';
+      const r = data && consultaTasks(data).find(t => t.id === id);
+      $('#ngp-week').value = !r?.due ? 'all' : r.due === actualToday() ? 'hoje' : 'dia';
+      if (r?.due) $('#ngp-day').value = r.due;
+      $('#ngp-lawyer').value = correspondeResponsavelPrazo(r || {}, 'meu', data.user.id) ? 'meu' : (r?.lawyer || 'nao-informado');
       $('#ngp-search').value = '';
-      const r = data && consultaTasks(data).find((t) => t.id === id);
       if (r?.phase === 'Concluído') view = 'concluidos';
       render();
     };
@@ -756,6 +799,7 @@
     }, 15000);
     return () => {
       disposed = true;
+      listeners.abort();
       clearInterval(timer);
       root.replaceChildren();
     };

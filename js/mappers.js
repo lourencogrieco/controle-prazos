@@ -378,11 +378,12 @@ async function carregarDados() {
 async function carregarDadosSecundarios(eid, seq = _carregarDadosSeq) {
   if (!eid) return;
   try {
+    const financeiro = podeAcessar('financeiro');
     const [hon, cob, ctp, dep, mod] = await Promise.all([
-      db.from('honorarios').select('*').eq('empresa_id', eid).order('vencimento'),
-      db.from('cobrancas').select('*').eq('empresa_id', eid).order('data_vencimento'),
-      db.from('contas_pagar').select('*').eq('empresa_id', eid).order('data_vencimento'),
-      db.from('despesas').select('*').eq('empresa_id', eid).order('data', { ascending: false }),
+      financeiro ? db.from('honorarios').select('*').eq('empresa_id', eid).order('vencimento') : {data:[]},
+      financeiro ? db.from('cobrancas').select('*').eq('empresa_id', eid).order('data_vencimento') : {data:[]},
+      financeiro ? db.from('contas_pagar').select('*').eq('empresa_id', eid).order('data_vencimento') : {data:[]},
+      financeiro ? db.from('despesas').select('*').eq('empresa_id', eid).order('data', { ascending: false }) : {data:[]},
       db.from('modelos_documentos').select('*').eq('empresa_id', eid).order('created_at', { ascending: false }),
     ]);
 

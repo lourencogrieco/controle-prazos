@@ -8,10 +8,12 @@ let data={loaded:true,error:'',updatedAt:'2026-12-07T14:00:00Z',user:{id:'louren
 const state={meuPerfil:{perfil:'socio_fundador',nome:'Lourenço'},prazos:[{id:'legacy',status:'Pendente',prazoFatal:'2026-12-07',responsavel:'Lucca Blois'}],tarefas:[],pastas:[],intimacoes:[],cobrancas:[]};
 const ctx={state,agendaEventos:[],window:{NGPrazos:{active:true,getDashboard:()=>data}},document:{getElementById:el},daysUntil:d=>Math.round((Date.parse(d)-Date.parse('2026-12-07'))/86400000),escHtml:String,escAttr:String,formatDate:String,initials:()=>'',Date:Clock,Intl,console};vm.createContext(ctx);vm.runInContext(fs.readFileSync('js/produtividade.js','utf8'),ctx);vm.runInContext(fs.readFileSync('js/dashboard.js','utf8'),ctx);
 ctx.renderDashboard();assert.equal(el('dashPrazosSemana').textContent,1);assert.equal(el('dashPrazosVencidos').textContent,0);assert.match(el('dashProximosPrazos').innerHTML,/Manifestação/);assert.doesNotMatch(el('dashProximosPrazos').innerHTML,/legacy|Concluído/);
+ctx.agendaEventos.push({id:'a',titulo:'Meu evento',responsavel:'Lourenço',data:'2026-12-07'}, {id:'b',titulo:'Evento alheio',responsavel:'Lucca Blois',data:'2026-12-07'});
+ctx.renderDashboard(); assert.match(el('dashAgendaSemana').innerHTML,/Meu evento/); assert.doesNotMatch(el('dashAgendaSemana').innerHTML,/Evento alheio/);
 // All-team scope changes ownership only, never the date or stored rows.
 const before=JSON.stringify(data);el('dashboardEscopo').value='todos';ctx.renderDashboard();
 assert.equal(el('dashPrazosVencidos').textContent,1);assert.equal(el('dashPrazosSemana').textContent,1);
-assert.equal(JSON.stringify(data),before);
+assert.match(el('dashAgendaSemana').innerHTML,/Evento alheio/);assert.equal(JSON.stringify(data),before);
 state.tarefas=[{responsavel:'Lourenço',status:'Em andamento',titulo:'Em execução'},{responsavel:'Lucca Blois',status:'Pendente',titulo:'Outra tarefa'}];
 el('dashboardEscopo').value='meu';ctx.renderDashboard();assert.equal(el('dashTarefasPendentes').textContent,1);assert.match(el('dashTarefasLista').innerHTML,/Em execução/);assert.doesNotMatch(el('dashTarefasLista').innerHTML,/Outra tarefa/);
 el('dashboardEscopo').value='todos';ctx.renderDashboard();assert.equal(el('dashTarefasPendentes').textContent,2);assert.match(el('dashTarefasLista').innerHTML,/Em execução/);assert.match(el('dashTarefasLista').innerHTML,/Outra tarefa/);

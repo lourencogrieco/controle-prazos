@@ -4,6 +4,9 @@
 // CONFIGURAÇÕES (view)
 // ──────────────────────────────────────────────────────────────────────
 async function renderConfiguracoes() {
+  const operacional = state.meuPerfil?.perfil === 'advogado' && state.meuPerfil.acesso_cadastros;
+  document.querySelectorAll('[data-config-administrativa]').forEach(el=>{el.hidden=Boolean(operacional);});
+  if (operacional) { renderModelosDocumentos(); return; }
   // Preenche áreas no select do modal
   const selArea = document.getElementById('convArea');
   if (selArea && state.areas?.length) {

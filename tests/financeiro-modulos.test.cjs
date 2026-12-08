@@ -3,7 +3,7 @@ function setup() {
   const elements=new Map(),listeners=[],calls=[];let seq=0;
   const el=id=>{if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',style:{},classList:{add(){},remove(){}},addEventListener(n,fn){listeners.push({id,n,fn});}});return elements.get(id);};
   const state={empresaId:'office',clientes:[],cobrancas:[],contasPagar:[],despesas:[]};
-  const ctx={state,document:{getElementById:el,querySelectorAll:()=>[],querySelector:()=>null},uid:()=>`id-${++seq}`,formatarInputMoeda:()=>{},escHtml:String,escAttr:String,console,db:{from(){throw new Error('Nenhuma gravação permitida neste teste');}}};
+  const ctx={podeAcessar:()=>true,state,document:{getElementById:el,querySelectorAll:()=>[],querySelector:()=>null},uid:()=>`id-${++seq}`,formatarInputMoeda:()=>{},escHtml:String,escAttr:String,console,db:{from(){throw new Error('Nenhuma gravação permitida neste teste');}}};
   vm.createContext(ctx);
   const files=fs.existsSync('js/financeiro/parcelas.js')?['js/financeiro/parcelas.js','js/financeiro/cobrancas.js','js/financeiro/contas.js','js/financeiro/despesas-baixas.js','js/financeiro/relatorios.js','js/financeiro.js']:['js/financeiro.js'];
   for(const f of files)vm.runInContext(fs.readFileSync(f,'utf8'),ctx);

@@ -79,6 +79,7 @@ function finMudarAba(tab) {
 // ── Entry point ───────────────────────────────────────────────────────
 
 function renderFinanceiro() {
+  if (!podeAcessar('financeiro')) return;
   sincronizarParcelasFinanceirasExistentes();
   renderFinVisaoGeral();
   // Re-render active tab if not visaogeral

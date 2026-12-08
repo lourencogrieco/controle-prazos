@@ -707,13 +707,18 @@ h2 {
 }
 
 /* ── Dashboard panel row (3-column list panels) ─────────────────── */
+[data-config-administrativa][hidden] { display: none !important; }
+
 .dash-panel-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
 .dash-panel {
+  min-width: 0;
+  height: 310px;
+  box-sizing: border-box;
   background: var(--s0);
   border: 1px solid var(--br);
   border-radius: var(--r-md);
@@ -745,6 +750,12 @@ h2 {
 }
 .dash-list-item:last-child { border-bottom: none; }
 
+.dash-panel .dash-list { min-height: 0; overflow-y: auto; }
+.dash-panel .dash-list-item { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: start; }
+.dash-panel .dash-item-title, .dash-panel .dash-item-meta { white-space: normal; overflow-wrap: anywhere; }
+.dash-panel .dash-item-meta { grid-column: 2; }
+.dash-panel .dash-item-dot { margin-top: .42rem; }
+.dash-panel .dash-item-days { grid-column: 3; grid-row: 1; }
 .dash-item-dot {
   width: 7px;
   height: 7px;
@@ -1528,7 +1539,7 @@ tbody td {
   .board { grid-template-columns: repeat(2, minmax(260px, 1fr)); }
   .dashboard-grid { grid-template-columns: repeat(2, 1fr); }
   .dash-card--wide { grid-column: span 2; }
-  .dash-panel-row { grid-template-columns: 1fr 1fr; }
+  .dash-panel-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .risk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .agenda-layout { grid-template-columns: 1fr; }
   .agenda-aside { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }

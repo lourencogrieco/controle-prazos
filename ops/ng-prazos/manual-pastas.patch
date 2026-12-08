@@ -1,0 +1,76 @@
+--- a/legalhub.py
++++ b/legalhub.py
+@@ -36,6 +36,14 @@
+     self.cache[key]=(time.monotonic()+20,dict(out))
+    return out
+   except Exception:return None
++ def check_folder(self,data,token):
++  folder=str(data['folder_id'])
++  if not folder or len(folder)>120:raise ValueError('Pasta inválida.')
++  query=urllib.parse.urlencode({'select':'id,cliente,status','id':'eq.'+folder,'empresa_id':'eq.'+self.config['empresa_id']})
++  rows=self.call('/rest/v1/pastas?'+query,token)
++  if len(rows)!=1 or rows[0]['id']!=folder or rows[0]['status'] not in ('ativo','ativa',None):
++   raise ValueError('Selecione uma pasta aberta do escritório.')
++  data['client']=rows[0]['cliente'] or data.get('client','')
+  def may_write(self,user,data,store):
+   if not user.get('legalhub'):return True
+   if user.get('perfil') not in WRITERS:return False
+--- a/server.py
++++ b/server.py
+@@ -123,6 +123,9 @@
+      return self.output(303,b'','text/plain',[self.cookie(''),('Location','/login')])
+     data=self.read()
+     if from_legalhub and not lhub.may_write(user,data,store):return self.output(403,{'error':'Seu perfil não permite esta alteração.'})
++    if route=='/api/tasks/manual' and data.get('folder_id'):
++     if not from_legalhub:raise ValueError('Vincule a pasta pelo Legal Hub.')
++     lhub.check_folder(data,self.headers['Authorization'][7:].strip())
+     if route=='/api/tasks/update':result=store.update(str(data.get('id','')),data,user['id']);sync.wake.set()
+     elif route=='/api/agenda/review':result=store.resolve_agenda_review(data,user['id'])
+     elif route=='/api/tasks/create':result=store.create_task(data,user['id']);sync.wake.set()
+--- a/store.py
++++ b/store.py
+@@ -50,6 +50,10 @@
+   with self.db() as c:
+    if 'sync_target' not in {r['name'] for r in c.execute('PRAGMA table_info(tasks)')}:
+     c.execute("ALTER TABLE tasks ADD COLUMN sync_target TEXT NOT NULL DEFAULT 'claudinho'")
++   columns={r['name'] for r in c.execute('PRAGMA table_info(tasks)')}
++   for name in ('folder_id','observations'):
++    if name not in columns:
++     c.execute(f"ALTER TABLE tasks ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
+  @contextlib.contextmanager
+  def db(self):
+   c=sqlite3.connect(self.path,timeout=15);c.row_factory=sqlite3.Row;c.execute('PRAGMA foreign_keys=ON');c.execute('PRAGMA busy_timeout=15000')
+@@ -64,6 +68,9 @@
+    completion={}
+    for event in c.execute("SELECT entity_id,actor,action,before_json,after_json,created FROM audit WHERE entity='task' ORDER BY seq"):
+     before=json.loads(event['before_json'] or '{}');after=json.loads(event['after_json'] or '{}')
++    if event['action']=='confirm_historical_author':
++     completion[event['entity_id']]={'completed_by':event['actor'],'completed_at':after.get('completed_at','')}
++     continue
+     phase=after.get('phase')
+     if phase is None:continue
+     if phase!='Concluído':completion.pop(event['entity_id'],None)
+@@ -302,16 +309,19 @@
+  def manual_task(self,data,actor):
+   def operation(c):
+    title=str(data.get('title','')).strip()[:500];cnj=str(data.get('cnj','')).strip();due=iso(data.get('due'));final=iso(data.get('final_due'),True);who=lawyer(data.get('lawyer'));reason=str(data.get('reason','')).strip()[:1000]
+-   if not title or not who or len(reason)<3:raise ValueError('Informe providência, responsável, data e motivo.')
++   if not title or not who:raise ValueError('Informe a providência, o responsável e a data interna.')
++   client=str(data.get('client','')).strip()[:500];folder=str(data.get('folder_id','')).strip()
++   if cnj and re.fullmatch(r'\d{20}',cnj):cnj=cnj_in_text(cnj) or cnj
+    if cnj and not CNJ.fullmatch(cnj):raise ValueError('Confira o número do processo no padrão CNJ.')
+    if final and due>final:raise ValueError('Meta interna posterior ao prazo final.')
+    full=title if not cnj or cnj in title else cnj+' '+title
+-   if c.execute('SELECT 1 FROM tasks WHERE title=? AND due=?',(full,due)).fetchone():raise Conflict('Já existe um prazo com a mesma providência e data. Confira antes de repetir.')
++   duplicates=c.execute('SELECT client,folder_id,cnj FROM tasks WHERE title=? AND due=?',(full,due))
++   if any((not client or not r['client'] or norm(client)==norm(r['client']) or (cnj and cnj==r['cnj'])) and (not folder or not r['folder_id'] or folder==r['folder_id']) for r in duplicates):raise Conflict('Já existe um prazo com a mesma providência e data. Confira antes de repetir.')
+    target='legalhub' if who in ['lucca','jeronimo'] else 'claudinho';sync='synced' if target=='legalhub' else 'pending'
+-   id=uid();c.execute('INSERT INTO tasks(id,source_json,client,cnj,title,due,final_due,lawyer,phase,sync,updated,sync_target) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(id,'{}',str(data.get('client',''))[:500],cnj,full,due,final,who,'Pendente',sync,now(),target))
++   id=uid();c.execute('INSERT INTO tasks(id,source_json,client,cnj,title,due,final_due,lawyer,phase,sync,updated,sync_target,folder_id,observations) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(id,'{}',client,cnj,full,due,final,who,'Pendente',sync,now(),target,folder,reason))
+    changes={'titulo':full,'data':due}
+    if target=='claudinho':c.execute('INSERT INTO outbox(id,task_id,action,expected_json,changes_json,created) VALUES(?,?,?,?,?,?)',(data['request_id'],id,'create','{}',json.dumps(changes),now()))
+-   self.audit(c,'task',id,actor,'create',None,dict(changes,lawyer=who,final_due=final,sync_target=target),'Cadastro manual: '+reason)
++   self.audit(c,'task',id,actor,'create',None,dict(changes,lawyer=who,final_due=final,sync_target=target),'Cadastro manual'+(': '+reason if reason else ''))
+    return {'ok':True,'sync':sync,'id':id}
+   return self.request(actor,data.get('request_id'),data,operation)
+  def resolve(self,id,data,remote,actor):

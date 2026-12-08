@@ -112,6 +112,7 @@ const PERFIS_GESTAO = ['socio', 'socio_fundador', 'controller', 'coordenador'];
 
 function podeAcessar(view) {
   const p = state.meuPerfil?.perfil || 'estagiario';
+  if (view==='configuracoes' && p==='advogado' && state.meuPerfil?.acesso_cadastros) return true;
   return !!(PERMISSOES[p] || PERMISSOES.estagiario)[view];
 }
 
@@ -131,14 +132,16 @@ function aplicarPermissoes() {
   const mapa = PERMISSOES[p] || PERMISSOES.estagiario;
 
   document.querySelectorAll('.nav-tab[data-view]').forEach(btn => {
-    btn.style.display = mapa[btn.dataset.view] ? '' : 'none';
+    btn.style.display = podeAcessar(btn.dataset.view) ? '' : 'none';
   });
 
+  const riscoFinanceiro=document.getElementById('riskFinanceiroVencido')?.closest('button');
+  if (riscoFinanceiro) riscoFinanceiro.style.display=podeAcessar('financeiro')?'':'none';
   const btnCfg = document.querySelector('.hdr-btn[title="Configurações"]');
-  if (btnCfg) btnCfg.style.display = mapa.configuracoes ? '' : 'none';
+  if (btnCfg) btnCfg.style.display = podeAcessar('configuracoes') ? '' : 'none';
 
   const viewAtiva = document.querySelector('.view.is-active')?.id?.replace('view-', '');
-  if (viewAtiva && !mapa[viewAtiva]) {
+  if (viewAtiva && !podeAcessar(viewAtiva)) {
     const primeira = Object.keys(mapa).find(v => mapa[v]);
     if (primeira) navegarPara(primeira);
   }
@@ -148,7 +151,7 @@ async function onLogin(user) {
   state.user = user;
   let { data, error } = await db
     .from('usuarios_empresa')
-    .select('empresa_id, nome, perfil, area_id')
+    .select('empresa_id, nome, perfil, area_id, acesso_cadastros')
     .eq('user_id', user.id)
     .maybeSingle(); // .single() retornava 406 quando 0 linhas (PGRST116)
 
@@ -171,7 +174,7 @@ async function onLogin(user) {
     if (!rpcError) {
       const perfilCriado = await db
         .from('usuarios_empresa')
-        .select('empresa_id, nome, perfil, area_id')
+        .select('empresa_id, nome, perfil, area_id, acesso_cadastros')
         .eq('user_id', user.id)
         .maybeSingle();
       data = perfilCriado.data;

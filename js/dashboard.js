@@ -54,7 +54,7 @@ function _dashboardResponsavelEhUsuario(responsaveis, todos = _dashboardMostrarT
 }
 
 function _dashboardEventoDoUsuario(evento) {
-  if (_dashboardVisaoEmpresa()) return true;
+  if (_dashboardMostrarTodos()) return true;
   return _dashboardResponsavelEhUsuario(evento?.responsavel, false)
     || _dashboardResponsavelEhUsuario(evento?.participantes, false);
 }
@@ -335,7 +335,7 @@ function renderDashboard() {
       ? eventosSemana.map(e => {
           const [, mm, dd] = e.data.split('-');
           const cor  = TIPO_COR_AG[e.tipo] || 'var(--mu)';
-          const hora = e.hora ? ` · ${e.hora}` : '';
+          const hora = e.hora ? ` · ${String(e.hora).slice(0,5)}` : '';
           const id = escAttr(e.id);
           return `<div class="dash-list-item" style="cursor:pointer" onclick="navegarParaEvento('${id}')" title="Ver compromisso na agenda">
             <span class="dash-date-chip">${dd}/${mm}</span>

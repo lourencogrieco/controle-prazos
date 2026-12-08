@@ -26,7 +26,7 @@ function setup() {
     querySelector(selector) { return buttons.find(n => selector.includes(`data-view="${n.dataset.view}"`)) || null; },
     getElementById(id) { return views.get(id) || panels.get(id) || filters.get(id) || null; },
   };
-  const ctx = {document, setInterval(){}, currentTime:()=> '10:00', Date};
+  const ctx = {window:{},podeAcessar:()=>true,document, setInterval(){}, currentTime:()=> '10:00', Date};
   for (const fn of ['renderConfiguracoes','renderPipeline','renderAtividades','renderCalendario','initMobileKanbanNav','renderPrazosAba','renderTarefasAba','renderIntimacoesAba']) ctx[fn] = () => calls.push(fn);
   vm.createContext(ctx); vm.runInContext(fs.readFileSync('js/nav.js','utf8'), ctx);
   return {ctx, buttons, views, subtabs, panels, filters, calls};

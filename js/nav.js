@@ -7,7 +7,7 @@ document.querySelectorAll('.subtab[data-subtab]').forEach(btn => {
     document.querySelectorAll('.subtab-panel').forEach(p => p.classList.add('hidden'));
     btn.classList.add('is-active');
     document.getElementById(`subtab-${btn.dataset.subtab}`)?.classList.remove('hidden');
-    if (btn.dataset.subtab === 'prazos')     renderPrazosAba();
+    if (btn.dataset.subtab === 'prazos') { window.NGPrazos?.showToday(); renderPrazosAba(); }
     if (btn.dataset.subtab === 'tarefas')    { renderTarefasAba(); initMobileKanbanNav(); }
     if (btn.dataset.subtab === 'intimacoes') {
       const hoje = new Date().toISOString().slice(0, 10);
@@ -24,6 +24,8 @@ document.querySelectorAll('.subtab[data-subtab]').forEach(btn => {
 // NAVEGAÇÃO GERAL
 // ──────────────────────────────────────────────────────────────────────
 function navegarPara(view) {
+  if (['financeiro','configuracoes'].includes(view) && !podeAcessar(view)) return;
+  if (view==='atividades' && document.querySelector('.subtab.is-active')?.dataset.subtab==='prazos') window.NGPrazos?.showToday();
   document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
   const tab = document.querySelector(`.nav-tab[data-view="${view}"]`);
   if (tab) tab.classList.add('active');

@@ -32,12 +32,7 @@ async function consultarIntimacoesDaPasta(empresaId, pastaId) {
 async function carregarAndamentosCNJ(pastaId) {
   const seq = ++_andamentosLoadSeq;
   const empresaId = state.empresaId;
-  const [movimentos, intimacoes] = await Promise.all([db
-    .from('andamentos_processo')
-    .select('*')
-    .eq('pasta_id', pastaId)
-    .eq('empresa_id', state.empresaId)
-    .order('data_hora', { ascending: false }), consultarIntimacoesDaPasta(empresaId, pastaId)]);
+  const [movimentos, intimacoes] = await Promise.all([consultarMovimentosDaPasta(state.empresaId, pastaId), consultarIntimacoesDaPasta(empresaId, pastaId)]);
   const {data, error} = movimentos;
   if (seq !== _andamentosLoadSeq || state.currentPastaId !== pastaId || state.empresaId !== empresaId) return;
   if (intimacoes.error) toast('Não foi possível atualizar as intimações desta pasta.', 'error');
@@ -623,11 +618,7 @@ document.getElementById('formAndamentoManual').addEventListener('submit', async 
 
     document.getElementById('modalAndamentoManual').classList.remove('open');
 
-    const { data: rows, error: reloadError } = await db.from('andamentos_processo')
-      .select('*')
-      .eq('pasta_id', pastaId)
-      .eq('empresa_id', state.empresaId)
-      .order('data_hora', { ascending: false });
+    const { data: rows, error: reloadError } = await consultarMovimentosDaPasta(state.empresaId, pastaId);
     if (reloadError) { toast('Andamento salvo, mas a lista não recarregou: ' + reloadError.message, 'error'); return; }
     if (state.currentPastaId !== pastaId) return;
     state.andamentosCNJ = montarAndamentosComIntimacoesVinculadas(rows || [], pastaId);
@@ -760,11 +751,7 @@ async function excluirAndamentoAtual() {
   if (error) { toast('Erro ao excluir: ' + error.message, 'error'); return; }
   document.getElementById('modalDetalheAndamento').classList.remove('open');
   toast('Andamento excluído.');
-  const { data: rows, error: reloadError } = await db.from('andamentos_processo')
-    .select('*')
-    .eq('pasta_id', a.pasta_id)
-    .eq('empresa_id', state.empresaId)
-    .order('data_hora', { ascending: false });
+  const { data: rows, error: reloadError } = await consultarMovimentosDaPasta(state.empresaId, a.pasta_id);
   if (reloadError) { toast('Andamento excluído, mas a lista não recarregou: ' + reloadError.message, 'error'); return; }
   if (state.currentPastaId !== a.pasta_id) return;
   state.andamentosCNJ = montarAndamentosComIntimacoesVinculadas(rows || [], state.currentPastaId);

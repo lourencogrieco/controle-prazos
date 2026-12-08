@@ -14,12 +14,13 @@ function setup({reloadError = false, saveError = false, upstreamStatus = 200, pa
   const db = {
     async rpc(name, payload) {writes.push({name,payload});return saveError ? {data:null,error:{message:'save unavailable'}} : {data:{inserted:1},error:null};},
     from(table) {
-      const query = {select(){return query;},eq(){return query;},async order(){if(changePasta)state.currentPastaId='two';return reloadError?{data:null,error:{message:'read unavailable'}}:{data:[row],error:null};},async maybeSingle(){return {data:null,error:null};}};
+      const query = {select(){return query;},eq(){return query;},order(){return this;},limit(){return this;},then(resolve){if(changePasta)state.currentPastaId='two';return resolve(reloadError?{data:null,error:{message:'read unavailable'}}:{data:[row],error:null});},async maybeSingle(){return {data:null,error:null};}};
       return query;
     },
   };
   const context = {state, db, document:{getElementById:id=>id==='btnSyncCNJ'?button:info},toast:(text,kind)=>toasts.push({text,kind}),proxyFetch:async()=>({ok:upstreamStatus===200,status:upstreamStatus,json:async()=>({movimentos:[{nome:'Distribuição'}],complete:!partial,error:upstreamStatus===200?undefined:'DataJud indisponível'})}),montarAndamentosComIntimacoesVinculadas:rows=>rows,renderAndamentosNasInstancias:()=>renders++,console:{error(){}},Date};
   vm.createContext(context);
+  vm.runInContext(fs.readFileSync('js/mappers.js','utf8'),context);
   const source = fs.readFileSync('js/andamentos/datajud.js','utf8');
   const extract = name => {const a=source.indexOf('async function '+name+'(');assert.notEqual(a,-1);return source.slice(a,source.indexOf('\n}\n',a)+3);};
   vm.runInContext(extract('sincronizarAndamentos')+'\n'+extract('carregarStatusDatajud'),context);

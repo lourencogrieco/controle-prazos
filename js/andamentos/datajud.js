@@ -31,12 +31,7 @@ async function sincronizarAndamentos(silencioso = false) {
     if(saveError) {if(!silencioso) toast('Erro ao salvar andamentos: '+saveError.message,'error');return;}
 
     // Reload from DB to show updated data
-    const { data, error: reloadError } = await db
-      .from('andamentos_processo')
-      .select('*')
-      .eq('pasta_id', pasta.id)
-      .eq('empresa_id', state.empresaId)
-      .order('data_hora', { ascending: false });
+    const { data, error: reloadError } = await consultarMovimentosDaPasta(state.empresaId, pasta.id);
     if (state.currentPastaId !== pasta.id) return;
     if (reloadError) {
       if (!silencioso) toast('Andamentos salvos, mas não foi possível recarregar a lista. Atualize a pasta para conferir.', 'error');

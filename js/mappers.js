@@ -279,6 +279,11 @@ function dbParaModeloDocumento(row) {
 // ──────────────────────────────────────────────────────────────────────
 let _carregarDadosSeq = 0;
 
+function consultarMovimentosDaPasta(empresaId, pastaId) {
+  return lerPaginasPorId(() => db.from('andamentos_processo').select('*')
+    .eq('pasta_id', pastaId).eq('empresa_id', empresaId), 'data_hora', true);
+}
+
 async function carregarSolicitacoesDoEscritorio(empresaId) {
   return lerPaginasPorId(() => db.from('prazos_lhub').select('*').eq('empresa_id', empresaId), 'prazo');
 }

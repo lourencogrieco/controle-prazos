@@ -60,12 +60,12 @@ function _dashboardIntimacaoDoUsuario(intimacao) {
 }
 
 function renderNavBadges() {
+  const badge = document.getElementById('navBadgePrazos');
+  if (!badge) return;
   const urgentes = _dashboardPrazos(_dashboardVisaoEmpresa()).filter(p => {
     if (p.status === 'Concluído') return false;
     return daysUntil(p.prazoFatal) <= 3;
   }).length;
-  const badge = document.getElementById('navBadgePrazos');
-  if (!badge) return;
   if (urgentes > 0) {
     badge.textContent = urgentes;
     badge.classList.remove('hidden');

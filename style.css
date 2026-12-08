@@ -173,25 +173,6 @@ a { text-decoration: none; color: inherit; }
   box-shadow: inset 0 -2px 0 rgba(255,255,255,.72);
 }
 
-/* Nav badge (prazos urgentes) */
-.nav-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: #eb5757;
-  color: #fff;
-  font-size: .62rem;
-  font-weight: 700;
-  line-height: 1;
-  margin-left: 0;
-  vertical-align: middle;
-}
-.nav-badge.hidden { display: none; }
-
 /* Dashboard alerta de prazos */
 .dash-alerta-strip {
   display: flex;
@@ -298,17 +279,6 @@ a { text-decoration: none; color: inherit; }
 .hdr-btn:hover {
   background: rgba(255,255,255,.1);
   color: #fff;
-}
-
-.hdr-btn--notif .notif-dot {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--red);
-  border: 1.5px solid var(--navy);
 }
 
 /* ─── MAIN ────────────────────────────────────────────────────── */
@@ -4255,21 +4225,6 @@ tbody td {
   .nav-tab.active::after { color: #fff; }
   .nav-tab.active { border-top-color: var(--ac); }
 
-  /* badge de pendências: abaixo do label, posicionado a partir do centro */
-  .nav-tab .nav-badge {
-    position: absolute;
-    top: calc(50% + 7px);  /* centro do tab + 7px → abaixo do texto */
-    left: 50%;
-    right: auto;
-    bottom: auto;
-    transform: translateX(-50%);
-    font-size: .55rem;
-    margin: 0;
-    min-width: 16px;
-    height: 16px;
-    border-radius: 8px;
-    line-height: 16px;
-  }
 
   /* ── Header — compacto ───────────────────────────────────────────────── */
   .app-header { height: 48px; }

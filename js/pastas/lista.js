@@ -55,10 +55,9 @@ function pastasVisiveis() {
   );
 }
 
-async function carregarPastasPagina() {
+function consultaPastasFiltradas() {
   const busca = postgrestIlikeTerm(document.getElementById('buscaPasta')?.value ?? '');
   const classificacao = document.getElementById('filtroClassificacaoPasta').value.trim();
-  const inicio = (pastaPagAtual - 1) * pastaLinhas;
   let query = db.from('pastas')
     .select('*', { count: 'exact' })
     .eq('empresa_id', state.empresaId)
@@ -67,7 +66,7 @@ async function carregarPastasPagina() {
 
   if (classificacao) {
     const condicoes = filtroClassificacaoPastas(classificacao, state.tiposPasta || []);
-    if (!condicoes.length) return { lista: [], total: 0 };
+    if (!condicoes.length) return null;
     query = query.or(condicoes.join(','));
   }
 
@@ -82,6 +81,13 @@ async function carregarPastasPagina() {
     ].join(','));
   }
 
+  return query;
+}
+
+async function carregarPastasPagina() {
+  const query = consultaPastasFiltradas();
+  if (!query) return { lista: [], total: 0 };
+  const inicio = (pastaPagAtual - 1) * pastaLinhas;
   const { data, count, error } = await query.range(inicio, inicio + pastaLinhas - 1);
   if (error) throw error;
   const lista = (data || []).map(dbParaPasta);
@@ -169,3 +175,61 @@ document.getElementById('buscaPasta').addEventListener('input', () => {
 document.getElementById('filtroClassificacaoPasta').addEventListener('input', () => {
   pastaPagAtual = 1; renderPastaList();
 });
+
+async function gerarRelatorioPastas() {
+  const botao = document.getElementById('btnRelatorioPastas');
+  if (botao.disabled) return;
+  const empresaId = state.empresaId;
+  const rotulo = botao.textContent;
+  botao.disabled = true;
+  botao.textContent = 'Gerando…';
+  try {
+    const consulta = consultaPastasFiltradas();
+    const linhas = [];
+    const ids = new Set();
+    const tamanhoLote = 500;
+    let total = null;
+    while (consulta && (total === null || linhas.length < total)) {
+      const inicio = linhas.length;
+      const { data, count, error } = await consulta.range(inicio, inicio + tamanhoLote - 1);
+      if (error) throw error;
+      if (empresaId !== state.empresaId) return;
+      if (!Number.isInteger(count) || (total !== null && total !== count) || (!data?.length && count > inicio)) {
+        throw new Error('A lista mudou durante a leitura. Gere o relatório novamente.');
+      }
+      total = count;
+      for (const row of data || []) {
+        const pasta = dbParaPasta(row);
+        if (ids.has(pasta.id)) throw new Error('A lista mudou durante a leitura. Gere o relatório novamente.');
+        ids.add(pasta.id);
+        linhas.push({ ...pasta, classificacao: classificacaoDaPasta(pasta) });
+      }
+    }
+    if (!linhas.length) {
+      toast('Nenhuma pasta encontrada para os filtros selecionados.');
+      return;
+    }
+    const colunas = [
+      { key: 'numero', label: 'Nº da pasta' },
+      { key: 'classificacao', label: 'Classificação' },
+      { key: 'cliente', label: 'Cliente' },
+      { key: 'parteContraria', label: 'Parte contrária' },
+      { key: 'processo', label: 'Nº do processo' },
+      { key: 'tipoServico', label: 'Categoria' },
+      { key: 'servico', label: 'Tipo de ação / Serviço' }
+    ];
+    // O Excel interpreta certos prefixos como fórmulas mesmo em campos CSV entre aspas.
+    for (const linha of linhas) {
+      for (const {key} of colunas) {
+        if (/^\s*[=+@-]/.test(linha[key]) && linha[key] !== '-') linha[key] = "'" + linha[key];
+      }
+    }
+    exportarCSV(linhas, colunas, 'relatorio-pastas.csv');
+  } catch (err) {
+    toast('Erro ao gerar relatório: ' + err.message, 'error');
+  } finally {
+    botao.disabled = false;
+    botao.textContent = rotulo;
+  }
+}
+document.getElementById('btnRelatorioPastas').addEventListener('click', gerarRelatorioPastas);

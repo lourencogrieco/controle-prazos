@@ -135,3 +135,40 @@ test('classificação por nome, código e prefixo legado combina com a busca ant
   await s.ctx.carregarPastasPagina();
   assert.equal(s.calls.at(-1).filters.length,1);
 });
+
+test('relatório da segunda página exporta todos os resultados da classificação e mantém a página',async()=>{
+  const todas=Array.from({length:49},(_,i)=>({...row(i+1),numero:'13/2026-'+(i+1),codigoTipo:13}));
+  const s=setup(call=>({data:todas.slice(call.range[0],call.range[1]+1),count:todas.length}));
+  s.state.tiposPasta=[{codigo:13,nome:'Individual APADEP',areaId:'publico'}];
+  s.el('filtroClassificacaoPasta').value='Individuais APADEP';
+  s.el('buscaPasta').value='cliente';
+  s.set('pastaPagAtual=2');
+  let csv;
+  s.ctx.exportarCSV=linhas=>{csv=linhas;};
+  await s.el('btnRelatorioPastas').events.click();
+  assert.equal(csv.length,49);
+  assert.equal(new Set(csv.map(p=>p.id)).size,49);
+  assert.ok(csv.every(p=>p.classificacao==='13 · Individual APADEP'));
+  assert.match(s.calls[0].filters[0],/codigo_tipo.eq.13/);
+  assert.match(s.calls[0].filters[1],/cliente.ilike/);
+  assert.equal(s.calls[0].range[0],0);
+  assert.equal(s.set('pastaPagAtual'),2);
+});
+
+test('relatório percorre lotes e não baixa um arquivo parcial se uma consulta falhar',async()=>{
+  const total=503;
+  for(const falha of [false,true]){
+    const s=setup(call=>{
+      const [ini,fim]=call.range;
+      if(falha && ini>0)return {error:{message:'Falha de leitura'}};
+      return {data:Array.from({length:Math.min(total,fim+1)-ini},(_,i)=>row(ini+i)),count:total};
+    });
+    let quantidade=0,aviso='';
+    s.ctx.exportarCSV=d=>{quantidade=d.length;};
+    s.ctx.toast=m=>{aviso=m;};
+    await s.el('btnRelatorioPastas').events.click();
+    assert.equal(quantidade,falha?0:503);
+    assert.equal(aviso.includes('Falha de leitura'),falha);
+    assert.equal(s.el('btnRelatorioPastas').disabled,false);
+  }
+});

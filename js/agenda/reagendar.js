@@ -6,11 +6,12 @@ async function reagendarCompromisso(origem, destino) {
   if (!empresaId || state.empresaId !== empresaId || !destino || data === destino || mudancasAgendaPendentes.has(id)) return;
   mudancasAgendaPendentes.add(id);
   try {
-    const {data: salvo, error} = await db.from('agenda_eventos').update({data: destino})
-      .eq('empresa_id', empresaId).eq('id', id).eq('data', data)
-      .is('outlook_deleted_at', null).select('*').maybeSingle();
+    const {data: recibo, error} = await db.rpc('agenda_reagendar',{
+      p_empresa:empresaId,p_agenda:id,p_origem:data,p_destino:destino,
+    });
     if (state.empresaId !== empresaId) return;
     if (error) throw error;
+    const salvo = recibo.evento;
     let registro = salvo;
     if (!salvo) {
       // Alguém moveu ou excluiu este evento enquanto estava sendo arrastado.
@@ -31,6 +32,18 @@ async function reagendarCompromisso(origem, destino) {
     }
     renderCalendario();
     renderDashboard();
+    if (salvo && recibo.vinculos > 0) {
+      let confirmado = false;
+      try {
+        const resultado = await outlookAgendaRequest('confirm_move',{agenda_id:id,pedido:recibo.pedido});
+        confirmado = resultado?.confirmed === recibo.vinculos;
+      } catch (_) { /* O pedido ficou registrado junto com a nova data. */ }
+      if (state.empresaId !== empresaId) return;
+      toast(confirmado
+        ? 'Reagendado no Legal Hub e no Outlook para ' + formatDate(destino) + '.'
+        : 'Nova data salva no Legal Hub. Confirmação pendente no Outlook. A agenda fará nova conferência.', confirmado ? undefined : 'error');
+      return;
+    }
     toast(salvo ? 'Reagendado no Legal Hub para ' + formatDate(destino) + '.' : 'Este compromisso mudou. A agenda foi atualizada.', salvo ? undefined : 'error');
   } catch (err) {
     if (state.empresaId === empresaId) toast('Não foi possível confirmar a nova data. ' + (err.message || 'Confira a conexão.'), 'error');

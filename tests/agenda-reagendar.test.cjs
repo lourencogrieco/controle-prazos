@@ -8,7 +8,16 @@ function agenda(opcao = {}) {
   const eventos = [{...original}], pedidos = [], avisos = [];
   const ctx = {
     state:{empresaId:'empresa'}, agendaEventos:eventos, data:original.data, diaExpandidoAgenda:original.data,
-    db:{from(table) {
+    async outlookAgendaRequest(action,args) {
+      assert.equal(action,'confirm_move'); assert.equal(args.agenda_id,original.id);assert.equal(args.pedido,'move');
+      if (opcao.indisponivel) throw Error('offline');
+      return {confirmed:opcao.confirmados};
+    },
+    db:{async rpc(name,args) {
+      assert.equal(name,'agenda_reagendar');pedidos.push({rpc:JSON.parse(JSON.stringify(args))});
+      if(opcao.erro)return {error:new Error('falha simulada')};
+      return {data:{evento:opcao.conflito?null:{...original,data:args.p_destino},pedido:'move',vinculos:opcao.vinculos||0}};
+    },from(table) {
       assert.equal(table,'agenda_eventos');
       const p = {filtros:{}};
       pedidos.push(p);
@@ -34,12 +43,19 @@ test('movimento grava só a data no registro original e dois drops simultâneos 
   const {ctx,eventos,pedidos,origem,original}=agenda();
   await Promise.all([ctx.reagendarCompromisso(origem,'2027-01-01'),ctx.reagendarCompromisso(origem,'2027-01-01')]);
   assert.equal(pedidos.length,1);
-  assert.deepEqual(pedidos[0],{update:{data:'2027-01-01'},filtros:{empresa_id:'empresa',id:'evt',data:'2026-12-09',outlook_deleted_at:null}});
+  assert.deepEqual(pedidos[0],{rpc:{p_empresa:'empresa',p_agenda:'evt',p_origem:original.data,p_destino:'2027-01-01'}});
   assert.deepEqual(eventos,[{...original,data:'2027-01-01'}]);
 });
 test('dia original não grava, conflito mostra a data do servidor e erro mantém o compromisso',async()=>{
   const normal=agenda();await normal.ctx.reagendarCompromisso(normal.origem,normal.origem.data);assert.equal(normal.pedidos.length,0);
   const conflito=agenda({conflito:true});await conflito.ctx.reagendarCompromisso(conflito.origem,'2026-12-10');assert.equal(conflito.eventos[0].data,'2026-12-15');
-  assert.equal(conflito.pedidos.filter(x=>x.update).length,1);
+  assert.equal(conflito.pedidos.filter(x=>x.rpc).length,1);
   const erro=agenda({erro:true});await erro.ctx.reagendarCompromisso(erro.origem,'2026-12-10');assert.deepEqual(erro.eventos,[erro.original]);assert.match(erro.avisos[0],/confirmar/);
+});
+
+test('só confirma Outlook quando todos os vínculos receberam a data', async()=>{
+  for(const [opcoes,esperado] of [[{vinculos:2,confirmados:2},/e no Outlook/],[{vinculos:2,confirmados:1},/pendente/],[{vinculos:1,indisponivel:true},/pendente/]]) {
+    const f=agenda(opcoes);await f.ctx.reagendarCompromisso(f.origem,'2027-01-01');
+    assert.equal(f.eventos[0].data,'2027-01-01');assert.match(f.avisos.at(-1),esperado);
+  }
 });

@@ -12,3 +12,8 @@ function eventoDaMinhaAgenda(evento) {
     })
   );
 }
+
+function eventosNoPeriodoAgenda(eventos, periodo) {
+  return eventos.filter(e => e.data >= periodo.inicio && e.data <= periodo.fim)
+    .sort((a, b) => a.data.localeCompare(b.data) || (a.hora || '').localeCompare(b.hora || ''));
+}

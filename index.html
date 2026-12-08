@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=66">
+  <link rel="stylesheet" href="style.css?v=67">
 <link rel="stylesheet" href="ng-prazos.css?v=2">
 </head>
 <body>
@@ -194,6 +194,9 @@
             <button class="dash-refresh" onclick="carregarDados()" title="Atualizar">↻</button>
           </div>
           <div class="dash-list" id="dashAgendaSemana"></div>
+          <div class="agenda-semana-acoes"><span class="small muted" id="dashAgendaRestantes"></span>
+            <button type="button" class="btn-link-sm" id="dashAgendaVerTodos" hidden>Ver todos</button>
+          </div>
           <p class="dash-time">Atualizado às --:--:--</p>
         </div>
       </div>
@@ -1808,10 +1811,14 @@
       </div>
 
       <div id="agendaBuscaPainel" class="panel" hidden>
+        <div id="agendaSemanaCabecalho" class="agenda-semana-acoes" hidden>
+          <h2 id="agendaSemanaTitulo" tabindex="-1"></h2>
+          <button type="button" class="btn-outline" onclick="navegarPara('agenda')">Ver calendário</button>
+        </div>
         <p id="agendaBuscaStatus" role="status"></p>
         <div id="agendaBuscaLista"></div>
       </div>
-      <div class="agenda-layout">
+      <div class="agenda-layout" id="agendaCalendarioMensal">
 
         <!-- CALENDAR PANEL -->
         <div class="panel cal-panel">
@@ -3440,9 +3447,9 @@
 <script src="js/auth.js?v=65"></script>
 <script src="js/mappers.js?v=73"></script>
 <script src="js/produtividade.js?v=1"></script>
-<script src="js/agenda/filtro.js?v=1"></script>
-<script src="js/dashboard.js?v=68"></script>
-<script src="js/nav.js?v=61"></script>
+<script src="js/agenda/filtro.js?v=2"></script>
+<script src="js/dashboard.js?v=69"></script>
+<script src="js/nav.js?v=62"></script>
 <script src="js/atividades.js?v=52"></script>
 <script src="js/prospeccao.js?v=57"></script>
 <script src="js/configuracoes/cadastros.js?v=1"></script>
@@ -3451,7 +3458,7 @@
 <script src="js/configuracoes.js?v=70"></script>
 <script src="js/configuracoes/modelos.js?v=1"></script>
 <script src="js/agenda/outlook.js?v=3"></script>
-<script src="js/agenda.js?v=73"></script>
+<script src="js/agenda.js?v=74"></script>
 <script src="js/prazo-calculo.js?v=2"></script>
 <script src="js/grau-processual.js?v=1"></script>
 <script src="js/intimacoes.js?v=77"></script>

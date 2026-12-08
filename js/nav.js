@@ -23,7 +23,7 @@ document.querySelectorAll('.subtab[data-subtab]').forEach(btn => {
 // ──────────────────────────────────────────────────────────────────────
 // NAVEGAÇÃO GERAL
 // ──────────────────────────────────────────────────────────────────────
-function navegarPara(view) {
+function navegarPara(view, semana = null) {
   if (['financeiro','configuracoes'].includes(view) && !podeAcessar(view)) return;
   if (view==='atividades' && document.querySelector('.subtab.is-active')?.dataset.subtab==='prazos') window.NGPrazos?.showToday();
   document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
@@ -35,7 +35,10 @@ function navegarPara(view) {
   if (view === 'configuracoes') renderConfiguracoes();
   if (view === 'pipeline')      { renderPipeline();   initMobileKanbanNav(); }
   if (view === 'atividades')    { renderAtividades(); initMobileKanbanNav(); }
-  if (view === 'agenda')        renderCalendario();
+  if (view === 'agenda') {
+    periodoSemanaAgenda = semana;
+    renderCalendario();
+  }
 }
 
 // TOP NAV TABS

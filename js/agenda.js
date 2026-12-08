@@ -8,6 +8,7 @@ const TIPO_COR = { 'Prazo':'prazo', 'Audiência':'audiencia', 'Reunião':'reunia
 let calAno = new Date().getFullYear();
 let calMes = new Date().getMonth();
 let calDataSelecionada = null;
+let periodoSemanaAgenda = null;
 let agendaFiltro = 'minha'; // 'todos' | 'minha'
 
 const MESES_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -35,16 +36,34 @@ function textoBuscaAgenda(valor) {
   return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 
+function abrirSemanaDoPainel(periodo, todos) {
+  aplicarEscopoAgenda(todos ? 'todos' : 'minha');
+  document.getElementById('agendaBusca').value = '';
+  const [ano, mes] = periodo.inicio.split('-').map(Number);
+  calAno = ano;
+  calMes = mes - 1;
+  calDataSelecionada = periodo.inicio;
+  navegarPara('agenda', periodo);
+  document.getElementById('agendaSemanaTitulo').focus();
+}
+
 function renderBuscaAgenda() {
   const termos = textoBuscaAgenda(document.getElementById('agendaBusca').value).split(/\s+/).filter(Boolean);
   const painel = document.getElementById('agendaBuscaPainel');
   const lista = document.getElementById('agendaBuscaLista');
-  painel.hidden = !termos.length;
+  const semana = periodoSemanaAgenda;
+  document.getElementById('agendaCalendarioMensal').classList.toggle('hidden', !!semana);
+  document.getElementById('agendaSemanaCabecalho').hidden = !semana;
+  document.getElementById('calHoje').hidden = !!semana;
+  painel.classList.toggle('agenda-lista-semanal', !!semana);
+  if (semana) document.getElementById('agendaSemanaTitulo').textContent = `${formatDate(semana.inicio)} a ${formatDate(semana.fim)}`;
+  painel.hidden = !semana && !termos.length;
   if (painel.hidden) {
     lista.replaceChildren();
     return;
   }
-  const resultados = _eventosFiltrados().filter(e => {
+  const eventos = _eventosFiltrados();
+  const resultados = (semana ? eventosNoPeriodoAgenda(eventos, semana) : eventos).filter(e => {
     const dataBR = e.data.split('-').reverse().join('/');
     const texto = textoBuscaAgenda([e.titulo, e.local, e.responsavel, e.participantes, e.tipo, dataBR, e.hora].join(' '));
     return termos.every(termo => texto.includes(termo));
@@ -295,11 +314,17 @@ async function excluirEventoAtual() {
 document.getElementById('btnExcluirEvento')?.addEventListener('click', excluirEventoAtual);
 
 // ── Toggle Todos / Minha agenda ────────────────────────────────────────
+function aplicarEscopoAgenda(filtro) {
+  agendaFiltro = filtro;
+  document.querySelectorAll('#agendaFiltroToggle .toggle-btn').forEach(b => {
+    b.classList.toggle('is-active', b.dataset.filtro === filtro);
+  });
+}
+
 document.getElementById('agendaFiltroToggle').addEventListener('click', e => {
   const btn = e.target.closest('.toggle-btn');
   if (!btn) return;
-  agendaFiltro = btn.dataset.filtro;
-  document.querySelectorAll('#agendaFiltroToggle .toggle-btn').forEach(b => b.classList.toggle('is-active', b === btn));
+  aplicarEscopoAgenda(btn.dataset.filtro);
   renderCalendario();
 });
 

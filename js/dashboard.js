@@ -305,11 +305,9 @@ function renderDashboard() {
   renderDashProdutividade();
 
   // ── Agenda da semana ───────────────────────────────────────────────
-  const hoje  = new Date();
-
-  const base  = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
-  const fim   = new Date(base); fim.setDate(fim.getDate() + 7);
-
+  const fim = new Date(hojePainel + 'T12:00:00Z');
+  fim.setUTCDate(fim.getUTCDate() + 7);
+  const periodo = { inicio: hojePainel, fim: fim.toISOString().slice(0, 10) };
   const TIPO_COR_AG = {
     'Prazo':      'var(--red)',
     'Audiência':  '#1890d8',
@@ -318,15 +316,18 @@ function renderDashboard() {
     'Lembrete':   'var(--mu)',
   };
 
-  const eventosSemana = eventosPainel
-    .filter(e => { const d = new Date(e.data + 'T00:00:00'); return d >= base && d <= fim; })
-    .sort((a, b) => a.data.localeCompare(b.data))
-    .slice(0, 6);
-
+  const eventosSemana = eventosNoPeriodoAgenda(eventosPainel, periodo);
+  const restantes = Math.max(0, eventosSemana.length - 6);
+  set('dashAgendaRestantes', restantes ? `Mais ${restantes} compromisso${restantes === 1 ? '' : 's'}` : '');
+  const verTodos = document.getElementById('dashAgendaVerTodos');
+  if (verTodos) {
+    verTodos.hidden = !eventosSemana.length;
+    verTodos.onclick = () => abrirSemanaDoPainel(periodo, _dashboardMostrarTodos());
+  }
   const contAgenda = document.getElementById('dashAgendaSemana');
   if (contAgenda) {
     contAgenda.innerHTML = eventosSemana.length
-      ? eventosSemana.map(e => {
+      ? eventosSemana.slice(0, 6).map(e => {
           const [, mm, dd] = e.data.split('-');
           const cor  = TIPO_COR_AG[e.tipo] || 'var(--mu)';
           const hora = e.hora ? ` · ${String(e.hora).slice(0,5)}` : '';

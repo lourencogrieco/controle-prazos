@@ -2,32 +2,45 @@
 // RENDER INTIMAÇÕES ABA
 // ──────────────────────────────────────────────────────────────────────
 
-// Gera link direto para o processo no portal do tribunal
-// TJSP: foro 0000 = 2º grau (cposg) | foro != 0000 = 1º grau (cpopg)
+// O CNJ sozinho não informa se o processo tramita no eproc ou no e-SAJ.
+function destinoPublicacaoTJSP(intim) {
+  let url;
+  try { url = new URL(String(intim.link || '').replace(/&amp;/gi, '&')); }
+  catch { return null; }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+  const cnj = String(intim.processo || '').replace(/\D/g, '');
+  if (cnj.length !== 20) return null;
+
+  const params = url.searchParams;
+  const corresponde = numero => /^[\d.\-\s]+$/.test(numero || '') && numero.replace(/\D/g, '') === cnj;
+  if (/^eproc(?:1g|2g)(?:-ef)?\.tjsp\.jus\.br$/.test(url.hostname) &&
+      /^\/eproc\/(?:externo_controlador|controlador)\.php$/.test(url.pathname)) {
+    const numero = params.get('numProcesso') || params.get('num_processo');
+    if (!corresponde(numero)) return null;
+    const acao = params.get('acao');
+    if (acao === 'consulta_publica_documento') return {url:url.href, rotulo:'Ver documento no eproc'};
+    if (['processo_selecionar', 'processo_consulta_publica'].includes(acao))
+      return {url:url.href, rotulo:'Ver processo no eproc'};
+  }
+  if (url.hostname === 'esaj.tjsp.jus.br' && /^\/(?:cpopg|cposg)\/(?:search|show)\.do$/.test(url.pathname) &&
+      corresponde(params.get('numeroDigitoAnoUnificado') && params.get('foroNumeroUnificado')
+        ? params.get('numeroDigitoAnoUnificado') + params.get('foroNumeroUnificado')
+        : params.get('numeroProcesso') || params.get('dadosConsulta.valorConsulta')))
+    return {url:url.href, rotulo:'Ver processo no e-SAJ'};
+  return null;
+}
+
+function destinoDaIntimacao(intim) {
+  if (String(intim.tribunal || '').toLowerCase().includes('tjsp')) return destinoPublicacaoTJSP(intim);
+  const url = safeExternalUrl(linkProcesso(intim.processo, intim.tribunal)) || safeExternalUrl(intim.link);
+  return url ? {url, rotulo:'Ver processo'} : null;
+}
+
 function linkProcesso(processo, tribunal) {
   if (!processo) return null;
   const digits = processo.replace(/\D/g, '');
   if (digits.length < 20) return null;
-  const foroStr  = digits.slice(16);          // OOOO (4 dígitos)
-  const foroNum  = parseInt(foroStr, 10);
-  const trib     = (tribunal || '').toLowerCase();
-  const segundo  = foroNum === 0;             // foro 0000 = 2ª instância
-
-  if (trib.includes('tjsp')) {
-    if (segundo) {
-      // Extracts NNNNNNN-DD.AAAA from NNNNNNN-DD.AAAA.J.TT.OOOO
-      const numDigitoAno = processo.split('.').slice(0, 2).join('.');
-      return `https://esaj.tjsp.jus.br/cposg/search.do?cbPesquisa=NUMPROC` +
-        `&numeroDigitoAnoUnificado=${encodeURIComponent(numDigitoAno)}` +
-        `&foroNumeroUnificado=0000` +
-        `&dePesquisaNuUnificado=${encodeURIComponent(processo)}` +
-        `&tipoNuProcesso=UNIFICADO`;
-    }
-    return `https://esaj.tjsp.jus.br/cpopg/search.do?cbPesquisa=NUMPROC` +
-      `&foroNumeroUnificado=${foroStr}` +
-      `&dadosConsulta.valorConsultaNuUnificado=${encodeURIComponent(processo)}` +
-      `&dadosConsulta.tipoNuProcesso=UNIFICADO`;
-  }
+  const trib = (tribunal || '').toLowerCase();
   if (trib.includes('tjmg')) {
     return `https://processo.tjmg.jus.br/cpopg2/open.do?processo.numero=${encodeURIComponent(processo)}`;
   }
@@ -306,9 +319,7 @@ function renderIntimacoesAba() {
         const pastaCell = pasta
           ? `<button class="btn-link-sm int-link" data-action="abrir-pasta" data-pasta-numero="${escAttr(pasta.numero)}" title="Abrir pasta">${escHtml(pasta.numero)}</button>`
           : `<button class="btn-link-sm" data-action="vincular" data-id="${idAttr}" title="Vincular esta intimação a uma pasta">Vincular</button>`;
-        const linkDireto = safeExternalUrl(linkProcesso(i.processo, i.tribunal));
-        const linkOriginal = safeExternalUrl(i.link);
-        const linkVer = linkDireto || linkOriginal;
+        const destino = destinoDaIntimacao(i);
         return `<tr data-intimacao-id="${idAttr}" style="cursor:default">
           <td style="font-family:'IBM Plex Mono',monospace;font-size:.7rem;white-space:nowrap">
             <button class="btn-link-sm" data-action="ler" data-id="${idAttr}" title="Ler intimação" style="font-family:inherit;text-align:left">${escHtml(i.processo || '—')}</button>
@@ -329,7 +340,7 @@ function renderIntimacoesAba() {
             <button class="btn-link-sm" data-action="criar-prazo" data-id="${idAttr}" title="Criar prazo" style="margin-left:6px">+ Prazo</button>
             <button class="btn-link-sm" data-action="criar-tarefa" data-id="${idAttr}" title="Criar tarefa" style="margin-left:4px">+ Tarefa</button>
           </td>
-          <td>${linkVer ? `<a href="${escAttr(linkVer)}" target="_blank" rel="noopener noreferrer" class="int-link">Ver ↗</a>` : '—'}</td>
+          <td>${destino ? `<a href="${escAttr(destino.url)}" target="_blank" rel="noopener noreferrer" class="int-link">${escHtml(destino.rotulo)} ↗</a>` : '<span title="A publicação não traz um link direto confirmado">—</span>'}</td>
         </tr>`;
       }).join('')
     : `<tr><td colspan="10" class="tbl-empty">Nenhuma intimação encontrada para o período selecionado.</td></tr>`;
@@ -639,10 +650,15 @@ function lerIntimacao(intim) {
   document.getElementById('lerIntimMeta').textContent   = meta;
   document.getElementById('lerIntimTexto').textContent  = textoLegivelIntimacao(intim.texto) || 'Texto não disponível.';
 
-  const link = safeExternalUrl(linkProcesso(intim.processo, intim.tribunal)) || safeExternalUrl(intim.link) || '#';
+  const destino = destinoDaIntimacao(intim);
   const linkEl = document.getElementById('lerIntimLink');
-  linkEl.href = link;
-  linkEl.style.display = link === '#' ? 'none' : '';
+  if (destino) {
+    linkEl.href = destino.url;
+    linkEl.textContent = destino.rotulo + ' ↗';
+  } else {
+    linkEl.removeAttribute('href');
+  }
+  linkEl.style.display = destino ? '' : 'none';
 
   document.getElementById('modalLerIntimacao').classList.add('open');
 }

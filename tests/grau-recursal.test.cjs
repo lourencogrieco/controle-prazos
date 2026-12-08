@@ -85,3 +85,38 @@ test('árvores separam origem e recurso do mesmo CNJ e permitem expandir o recur
   assert.doesNotMatch(el('instancia2Body').innerHTML,/Colégio Recursal/);
   assert.equal(el('instanciaComarca1').textContent,'Comarca: Comarca de exemplo');
 });
+
+test('vínculos cadastrais aparecem sem inventar atos nem repetir recursos com andamento',()=>{
+  const c=setup(), els=new Map();
+  const el=id=>{
+    if (!els.has(id)) els.set(id,{innerHTML:'',style:{},querySelector:()=>null});
+    return els.get(id);
+  };
+  c.document={getElementById:el};
+  c.escAndamento=String;
+  c._renderInstanciaSuperior=()=>{};
+  const src=fs.readFileSync('js/andamentos.js','utf8');
+  vm.runInContext(src.slice(src.indexOf('function renderAndamentosNasInstancias('),src.indexOf('function _renderInstanciaSuperior(')),c);
+  const p=c.state.pastas[0];
+  p.processosVinculados=[
+    {tipo:'Recurso',numero:p.processo,classe:'Recurso inominado'},
+    {tipo:'Incidente',numero:'1111111-11.2026.8.26.0001',classe:'Cumprimento de sentença'}
+  ];
+  const movimentos=[
+    {id:'principal',grau:'G1',numero_processo:p.processo,nome:'Sentença principal'},
+    {id:'recurso',grau:'G2',numero_processo:p.processo,nome:'Julgamento do recurso'},
+    {id:'incidente',grau:'G1',numero_processo:p.processosVinculados[1].numero,nome:'Ato do incidente'}
+  ];
+  c.renderAndamentosNasInstancias(movimentos);
+  assert.match(el('andamentosBody1').innerHTML,/Sentença principal/);
+  assert.doesNotMatch(el('andamentosBody1').innerHTML,/Ato do incidente/);
+  assert.match(el('incidentesDaPasta').innerHTML,/Ato do incidente/);
+  assert.equal((el('instancia2Body').innerHTML.match(/id="recursal-card-\d+-toggle"/g)||[]).length,1);
+  c.renderAndamentosNasInstancias([]);
+  assert.match(el('instancia2Body').innerHTML,/Recurso inominado/);
+  assert.match(el('incidentesDaPasta').innerHTML,/Cumprimento de sentença/);
+  p.processosVinculados=[];
+  c.renderAndamentosNasInstancias([]);
+  assert.equal(el('incidentesDaPasta').hidden,true);
+  assert.equal(el('incidentesDaPasta').innerHTML,'');
+});

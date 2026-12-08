@@ -31,6 +31,7 @@ function juntarObservacoesParcelasExcluidasFinanceiro(observacoes, parcelas) {
 
 function dbParaPasta(row) {
   return {
+    processosVinculados: row.processos_vinculados || [],
     id:               row.id,
     areaId:           row.area_id || null,
     numero:           row.numero,

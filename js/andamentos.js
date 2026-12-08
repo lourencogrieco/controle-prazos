@@ -191,7 +191,15 @@ function renderAndamentosNasInstancias(andamentos) {
   const num2El  = document.getElementById('instanciaNumero2');
   if (!body1) return;
 
-  const g1  = andamentos.filter(a => !a.grau || a.grau === 'G1' || a.grau === 'JE');
+  const pastaPrincipal = state.pastas.find(p => p.id === state.currentPastaId);
+  const vinculados = pastaPrincipal?.processosVinculados || [];
+  const incidentes = vinculados.filter(v => v.tipo === 'Incidente');
+  const recursos = vinculados.filter(v => v.tipo === 'Recurso');
+  const numerosIncidentes = new Set(incidentes.map(v => normalizarNumeroProcesso(v.numero)));
+  const origem = andamentos.filter(a => !a.grau || a.grau === 'G1' || a.grau === 'JE');
+  const g1 = incidentes.length
+    ? origem.filter(a => !numerosIncidentes.has(normalizarNumeroProcesso(a.numero_processo)))
+    : origem;
   const g2  = andamentos.filter(a => a.grau === 'G2');
   const stj = andamentos.filter(a => a.grau === 'STJ' || a.grau === 'SUP');
   const stf = andamentos.filter(a => a.grau === 'STF');
@@ -262,7 +270,6 @@ function renderAndamentosNasInstancias(andamentos) {
   const card1El = document.getElementById('instanciaCard1');
   // The case registry identifies the principal action even before DataJud has
   // supplied movements. Empty movements must not erase it or reuse another case.
-  const pastaPrincipal = state.pastas.find(p => p.id === state.currentPastaId);
   const orgaoAtualRecursal = grauDoOrgaoJulgador(pastaPrincipal?.comarca) === 'G2';
   if (num1El) num1El.textContent = pastaPrincipal?.processo || '—';
   if (com1El) com1El.textContent = orgaoAtualRecursal
@@ -311,8 +318,30 @@ function renderAndamentosNasInstancias(andamentos) {
     card1El?.querySelector('.recursal-chevron')?.remove();
   }
 
-  if ((g2.length || orgaoAtualRecursal) && body2Wrap) {
+  const secaoIncidentes = document.getElementById('incidentesDaPasta');
+  if (secaoIncidentes) {
+    secaoIncidentes.hidden = !incidentes.length;
+    secaoIncidentes.innerHTML = incidentes.length
+      ? '<div class="instancia-head"><strong class="instancia-label">Incidentes</strong></div>' +
+        incidentes.map(v => {
+          const movimentos = origem.filter(a =>
+            normalizarNumeroProcesso(a.numero_processo) === normalizarNumeroProcesso(v.numero));
+          return `<div class="instancia-card"><div class="instancia-content">
+            <strong class="instancia-name">${escAndamento(v.classe || 'Incidente')}</strong>
+            <p class="instancia-num">${escAndamento(v.numero)}</p>
+            ${movimentos.length ? '<table class="andamento-table"><thead><tr><th>Data</th><th>Andamento</th><th>Tipo</th></tr></thead><tbody>' + movimentos.map(rowHtmlCompacto).join('') + '</tbody></table>' : ''}
+          </div></div>`;
+        }).join('') : '';
+  }
+
+  if ((g2.length || orgaoAtualRecursal || recursos.length) && body2Wrap) {
     const gruposRecursais = agruparAndamentosPorProcesso(g2);
+    for (const recurso of recursos) {
+      const chave = normalizarNumeroProcesso(recurso.numero);
+      const grupo = gruposRecursais.find(g => g.chave === chave);
+      if (grupo) grupo.classe = recurso.classe;
+      else gruposRecursais.push({chave, numero:recurso.numero, classe:recurso.classe, andamentos:[]});
+    }
     // A pasta pode identificar o órgão atual antes de haver atos recursais
     // disponíveis. Mostrar a árvore sem inventar nem copiar movimentos G1.
     if (orgaoAtualRecursal && !gruposRecursais.some(g =>
@@ -325,7 +354,7 @@ function renderAndamentosNasInstancias(andamentos) {
         ?._intimacao?.nomeClasse
         || grupo.andamentos.find(a => a.complemento && a.complemento.includes('Classe:'))
           ?.complemento?.match(/Classe:\s*([^\n]+)/)?.[1]?.trim()
-        || '';
+        || grupo.classe || '';
       const classeHtml = classeRaw
         ? `<span style="font-size:.72rem;color:var(--mu);margin-left:8px">${escAndamento(classeRaw)}</span>`
         : '';

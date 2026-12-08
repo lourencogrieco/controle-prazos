@@ -111,7 +111,9 @@ function abrirModalNovaPasta(numero) {
     document.getElementById('pClienteManual').value = '';
 
   document.getElementById('pParteContraria').value = (p?.parteContraria !== '-') ? (p?.parteContraria || '') : '';
-  document.getElementById('pCategoria').value      = p?.tipoServico || '';
+  const categoria = document.getElementById('pCategoria');
+  categoria.value = Array.from(categoria.options).find(op =>
+    op.value.toUpperCase() === (p?.tipoServico || '').toUpperCase())?.value || '';
   document.getElementById('pTipoAcao').value       = p?.servico || '';
   document.getElementById('pComarca').value        = p?.comarca || '';
   document.getElementById('pProcesso').value       = p?.processo || '';

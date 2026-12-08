@@ -1,0 +1,14 @@
+--- a/store.py
++++ b/store.py
+@@ -72,6 +72,11 @@
+      completion[event['entity_id']]={'completed_by':actor,'completed_at':event['created'] if actor else ''}
+    tasks=[dict(r) for r in c.execute('SELECT * FROM tasks ORDER BY due,id')]
+    for task in tasks:
++    # This bridge is Lourenço's personal agenda. Missing assignment on new
++    # imports must not hide them from his own-work filter. Do not modify rows,
++    # explicitly assigned partners, native records, or completion authorship.
++    if not task['lawyer'] and task['source_id'] and task['sync_target']=='claudinho':
++     task['lawyer']='lourenco'
+     if task['phase']=='Concluído':task.update(completion.get(task['id'],{'completed_by':'','completed_at':''}))
+    for r in tasks:
+     r.pop('source_json',None)

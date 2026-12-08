@@ -45,3 +45,14 @@ class CompletionAuthorTests(unittest.TestCase):
   with self.s.db() as c:before=list(c.iterdump())
   self.s.snapshot();self.s.snapshot()
   with self.s.db() as c:self.assertEqual(before,list(c.iterdump()))
+ def test_personal_source_without_owner_is_visible_without_mutating_row_or_completion_author(self):
+  with self.s.db() as c:
+   c.execute("update tasks set source_id='source',sync_target='claudinho',lawyer='',phase='Concluído' where id=?",(self.id,))
+   before=list(c.iterdump())
+  task=self.task();self.assertEqual(task['lawyer'],'lourenco');self.assertEqual(task['completed_by'],'')
+  with self.s.db() as c:self.assertEqual(before,list(c.iterdump()))
+ def test_personal_source_does_not_override_explicit_partner_or_native_unassigned(self):
+  with self.s.db() as c:c.execute("update tasks set source_id='source',sync_target='claudinho',lawyer='lucca' where id=?",(self.id,))
+  self.assertEqual(self.task()['lawyer'],'lucca')
+  with self.s.db() as c:c.execute("update tasks set source_id=NULL,sync_target='legalhub',lawyer='' where id=?",(self.id,))
+  self.assertEqual(self.task()['lawyer'],'')

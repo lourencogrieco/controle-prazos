@@ -11,3 +11,9 @@ Validação isolada:
 Implantação: alteração aditiva no cadastro nativo, sem preenchimento retroativo; projeção de leitura no backend existente, com cópia do código anterior. Consulta da SQLite de produção validada com conexão explicitamente somente leitura. Quantidade e checksum dos campos preexistentes nas tabelas nativas permaneceram iguais antes/depois da alteração. Nenhum lançamento real foi concluído, reaberto ou reatribuído como teste. Não houve chamada de envio ao Claudinho nem mudança em agentes, contas ou horários.
 
 Limite histórico: registros sem autor humano comprovado continuam identificados como “Autoria não identificada”. A ausência não é substituída pelos responsáveis atuais. Protocolo de peça e distribuição mantêm seus indicadores próprios.
+
+## Conferência adicional da consulta do Claudinho
+
+Durante a conferência, identificada separadamente uma diferença entre a listagem pessoal e o filtro de responsáveis: 17 novos prazos estavam recebidos corretamente, com data atualizada, porém sem responsável explícito. A projeção passa a reconhecer a origem na agenda pessoal de Lourenço, sem alterar os registros persistidos. Responsáveis explicitamente definidos e registros de outras origens permanecem iguais. Essa regra não é usada para inferir autoria da baixa.
+
+Comparação somente de leitura entre a fonte e o snapshot real: os mesmos 20 identificadores de prazos pendentes para hoje, sem duplicação. O item pessoal de tipo Geral exibido no Telegram fica fora da integração jurídica de prazos. Sete testes SQLite isolados aprovados após esta correção. A conferência visual em Chrome ficou indisponível por janela de extensão aberta; não foi feita baixa real para validar a interface. O código publicado foi comparado ao local e os filtros/contadores foram testados com fixtures.

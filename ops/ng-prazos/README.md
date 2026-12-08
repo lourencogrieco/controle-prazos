@@ -23,3 +23,9 @@ Teste isolado contra uma cópia do código do serviço (sem banco ou configuraç
 `PYTHONPATH=/caminho/do/codigo python3 -m unittest discover -s ops/ng-prazos/tests -p test_completion_author.py`.
 
 As solicitações nativas usam os campos de autoria preenchidos pelo banco no momento da transição, conforme `supabase/migrations/20261208120000_autoria_conclusao.sql`. Essa alteração é aditiva, sem preencher registros antigos nem alterar lançamentos. O histórico existente recebe eventos de conclusão/reabertura na mesma transação.
+
+## Origem pessoal sem responsável explícito (08/12/2026)
+
+`personal-source-owner.patch` corrige a projeção de consulta: um registro com `source_id`, `sync_target=claudinho` e responsável vazio pertence à agenda pessoal de Lourenço para os filtros de consulta. Não atualiza a coluna persistida, não interfere em atribuições explícitas aos sócios e não inclui registros nativos sem responsável. Isso não prova autoria de conclusão: os campos `completed_by` e `completed_at` continuam exclusivamente derivados do histórico.
+
+Caso confirmado em leitura: novos prazos recebidos e adiantados para hoje estavam sincronizados, mas sem responsável explícito, ficando fora de “Meus prazos”. Depois da correção, os conjuntos de identificadores da fonte e da consulta do painel coincidiram, com um só registro por prazo. A API de integração do Claudinho fornece itens do tipo Prazo; itens pessoais do tipo Geral não devem ser importados como prazos jurídicos. Sete testes isolados de autoria/origem aprovados, incluindo preservação dos registros persistidos.

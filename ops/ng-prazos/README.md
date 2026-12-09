@@ -31,3 +31,11 @@ As solicitações nativas usam os campos de autoria preenchidos pelo banco no mo
 Caso confirmado em leitura: novos prazos recebidos e adiantados para hoje estavam sincronizados, mas sem responsável explícito, ficando fora de “Meus prazos”. Depois da correção, os conjuntos de identificadores da fonte e da consulta do painel coincidiram, com um só registro por prazo. A API de integração do Claudinho fornece itens do tipo Prazo; itens pessoais do tipo Geral não devem ser importados como prazos jurídicos. Sete testes isolados de autoria/origem aprovados, incluindo preservação dos registros persistidos.
 
 As baixas recebidas da agenda pessoal do Claudinho dão crédito ao titular desse canal quando o identificador de origem da transição confere com o do prazo. A consulta preserva o histórico e não atribui à baixa a hora da sincronização. Uma baixa iniciada no Legal Hub continua com a pessoa que a confirmou, mesmo quando o Claudinho devolve a confirmação.
+
+## Distribuição de inicial confirmada na pasta
+
+Ao criar ou editar a pasta do escritório, a confirmação grava a data do protocolo, quem protocolou e a referência do comprovante na mesma operação da pasta. Para importações confirmadas, envie `distribuicao_inicial` com `filed_on` (AAAA-MM-DD), `lawyer` (lourenco, lucca ou jeronimo) e `evidence`. Deixe esse campo ausente quando houver apenas data de abertura. O banco valida o processo, identifica quem registrou a confirmação e preserva a primeira confirmação.
+
+O salvamento solicita a atualização da lista. A consulta autenticada do painel também recupera confirmações pendentes, inclusive após uma interrupção. O serviço usa a sessão do Legal Hub e o escritório já autorizado para a consulta. Em uma única transação, confere o CNJ, vincula o ID da pasta e registra o histórico. Uma distribuição manual anterior conserva seu ID. Divergências de data ou de autoria aparecem para conferência.
+
+Arquivos do serviço: `folder_distributions.py` e `distribuicao-pasta.patch`. O teste `tests/test_folder_distributions.py` usa o código do serviço no PYTHONPATH e SQLite temporária.

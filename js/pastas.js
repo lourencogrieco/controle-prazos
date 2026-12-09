@@ -84,8 +84,32 @@ function popularSelectsPastas(valores = {}) {
   });
 }
 
+function exibirCamposDistribuicaoPasta() {
+  const confirmacao = document.getElementById('pDistribuicaoConfirmada');
+  const campos = document.getElementById('pDistribuicaoCampos');
+  campos.hidden = !confirmacao.checked;
+  campos.disabled = !confirmacao.checked || confirmacao.disabled;
+}
+document.getElementById('pDistribuicaoConfirmada').addEventListener('change', exibirCamposDistribuicaoPasta);
+
+function prepararDistribuicaoPasta(pasta) {
+  const confirmada = pasta?.distribuicaoInicial || window.NGPrazos?.distribuicaoDoProcesso(pasta?.processo);
+  const habilitado = window.NGPrazos?.active && podeEditarRegistro();
+  document.getElementById('pDistribuicaoSecao').hidden = !habilitado && !confirmada;
+  const confirmar = document.getElementById('pDistribuicaoConfirmada');
+  confirmar.checked = !!confirmada;
+  confirmar.disabled = !habilitado || !!confirmada;
+  const data = document.getElementById('pDistribuicaoData');
+  data.max = _dashboardHoje();
+  data.value = confirmada?.filed_on || data.max;
+  document.getElementById('pDistribuicaoAdvogado').value = confirmada?.lawyer || '';
+  document.getElementById('pDistribuicaoRecibo').value = confirmada?.evidence || '';
+  exibirCamposDistribuicaoPasta();
+}
+
 function abrirModalNovaPasta(numero) {
   const p = numero ? state.pastas.find(x => x.numero === numero) : null;
+  prepararDistribuicaoPasta(p);
   document.getElementById('tituloPastaModal').textContent = p ? 'Editar Pasta' : 'Nova Pasta';
   document.getElementById('pastaId').value = p?.id || '';
   document.getElementById('pAno').value    = new Date().getFullYear();
@@ -304,7 +328,9 @@ async function salvarPastaRest(obj, pastaId) {
       let detail = '';
       try {
         const body = await resp.json();
-        detail = body.message || body.details || body.hint || JSON.stringify(body);
+        detail = body.code === '23505' && body.message?.includes('pastas_distribuicao_inicial_cnj')
+          ? 'Este processo já tem distribuição confirmada em outra pasta.'
+          : body.message || body.details || body.hint || JSON.stringify(body);
         console.error('[pastas] resposta REST ao salvar pasta:', resp.status, body);
       } catch {
         detail = await resp.text();
@@ -380,6 +406,21 @@ document.getElementById('novaPastaForm').addEventListener('submit', async e => {
       incluidoPor:      state.meuPerfil?.nome || '',
       status:           'ativo',
     });
+    const confirmar = document.getElementById('pDistribuicaoConfirmada');
+    if (confirmar.checked && !confirmar.disabled) {
+      obj.distribuicao_inicial = {
+        lawyer: document.getElementById('pDistribuicaoAdvogado').value,
+        filed_on: document.getElementById('pDistribuicaoData').value,
+        evidence: document.getElementById('pDistribuicaoRecibo').value.trim(),
+      };
+      if (!/^(?:\d{20}|\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4})$/.test(processoPasta)) {
+        toast('Informe o número CNJ da inicial para confirmar a distribuição.', 'error'); return;
+      }
+      const anterior = window.NGPrazos.distribuicaoDoProcesso(processoPasta);
+      if (anterior && (anterior.lawyer !== obj.distribuicao_inicial.lawyer || anterior.filed_on !== obj.distribuicao_inicial.filed_on)) {
+        toast('Já existe uma distribuição com outra data ou outro advogado para este processo. Confira o registro.', 'error'); return;
+      }
+    }
     obj.codigo_tipo = codigoTipo ? Number(codigoTipo) : null;
     obj.area_id     = areaId || null;
     obj.cliente_id  = clientePrinc?.id || null;
@@ -392,6 +433,7 @@ document.getElementById('novaPastaForm').addEventListener('submit', async e => {
     const { error } = await salvarPastaRest(obj, pastaId || null);
     if (error) { toast('Erro ao salvar: ' + error.message, 'error'); return; }
 
+    if (obj.distribuicao_inicial) window.NGPrazos?.atualizarDistribuicoes();
     let avisoVinculoIntimacao = '';
     let vinculouIntimacao = false;
     let processoAplicado = false;
@@ -476,7 +518,8 @@ function abrirPasta(numero, pastaId) {
   d('dtlAdvogado').textContent         = p.advogado ? p.advogado.replace(/;/g, ' · ') : '—';
 
   if (d('dtlDescricao'))         d('dtlDescricao').value        = p.descricao || '';
-  if (d('dtlDataDistribuicao'))  d('dtlDataDistribuicao').value = p.dataDistribuicao || '';
+  if (d('dtlDataDistribuicao'))  d('dtlDataDistribuicao').value = p.distribuicaoInicial?.filed_on
+    ? formatDate(p.distribuicaoInicial.filed_on) : p.dataDistribuicao || '';
   if (d('dtlValorCausa'))        d('dtlValorCausa').value       = p.valorCausa || '';
   if (d('dtlIncluidoPor'))       d('dtlIncluidoPor').value      = p.incluidoPor || '';
   if (d('dtlAreaResp'))          d('dtlAreaResp').innerHTML     = `<option>${escHtml(p.area || '—')}</option>`;

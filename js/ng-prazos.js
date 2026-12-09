@@ -8,7 +8,8 @@
     dashboardUpdatedAt = '',
     openTask = null,
     showPeriod = null,
-    refreshNative = null;
+    refreshNative = null,
+    atualizarDistribuicoes = null;
   const root = document.getElementById('ng-prazos-preview'),
     publicacoes = document.getElementById('lhub-publicacoes-prazos');
   window.NGPrazos = {
@@ -38,6 +39,12 @@
       showPeriod(period, todos);
       return true;
     },
+    distribuicaoDoProcesso(cnj) {
+      if (!this.active || !cnj) return null;
+      const numero = cnj.replace(/[.-]/g, '');
+      return dashboardData?.distributions?.find(r => r.cnj.replace(/[.-]/g, '') === numero) || null;
+    },
+    atualizarDistribuicoes() { return atualizarDistribuicoes?.(); },
     refreshNative() { refreshNative?.(); },
     mount(office) {
       this.unmount();
@@ -58,6 +65,7 @@
       openTask = null;
       showPeriod = null;
       refreshNative = null;
+      atualizarDistribuicoes = null;
       root.hidden = true;
       root.replaceChildren();
       publicacoes.hidden = true;
@@ -490,6 +498,9 @@
         const next = await api('/api/state');
         if (disposed || seq !== refreshSequence) return;
         data = next;
+        const aviso = $('#distribution-warning');
+        aviso.textContent = next.distribution_warning || '';
+        aviso.hidden = !aviso.textContent;
         dashboardData = next;
         dashboardError = '';
         dashboardUpdatedAt = new Date().toISOString();
@@ -809,6 +820,7 @@
       atualizarLocal();
       return () => { disposed = true; listeners.abort(); };
     }
+    atualizarDistribuicoes = refresh;
     refresh();
     const timer = setInterval(() => {
       if (

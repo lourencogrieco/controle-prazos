@@ -40,6 +40,7 @@ function templatePrazosEscritorio() {
     '\n',
     '<div id="feedback" class="notice" role="status" hidden>',
     '</div>',
+    '<div class="notice" id="distribution-warning" role="status" hidden></div>',
     '<div class="notice" id="deadline-review" hidden>',
     '</div>',
     '<div class="notice" id="agenda-duplicates" hidden>',

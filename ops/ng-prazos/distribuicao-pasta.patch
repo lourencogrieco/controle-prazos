@@ -1,0 +1,49 @@
+--- a/store.py
++++ b/store.py
+@@ -54,6 +54,9 @@
+    for name in ('folder_id','observations'):
+     if name not in columns:
+      c.execute(f"ALTER TABLE tasks ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
++   if 'folder_id' not in {r['name'] for r in c.execute('PRAGMA table_info(distributions)')}:
++    c.execute('ALTER TABLE distributions ADD COLUMN folder_id TEXT')
++   c.execute('CREATE UNIQUE INDEX IF NOT EXISTS distribution_folder ON distributions(folder_id) WHERE folder_id IS NOT NULL')
+  @contextlib.contextmanager
+  def db(self):
+   c=sqlite3.connect(self.path,timeout=15);c.row_factory=sqlite3.Row;c.execute('PRAGMA foreign_keys=ON');c.execute('PRAGMA busy_timeout=15000')
+@@ -354,7 +357,7 @@
+    if not CNJ.fullmatch(cnj) or not name or not evidence or not who or data.get('confirmed') is not True:raise ValueError('Confirme cliente, advogado, processo, data e comprovante da distribuição.')
+    if filed>dt.datetime.now(TZ).date().isoformat():raise ValueError('A distribuição não pode estar no futuro.')
+    if c.execute('SELECT 1 FROM distributions WHERE cnj=?',(cnj,)).fetchone():raise Conflict('Esta distribuição já está cadastrada.')
+-   id=uid();c.execute('INSERT INTO distributions VALUES(?,?,?,?,?,?,?,?,?)',(id,cnj,name,who,filed,evidence,str(data.get('note',''))[:2000],actor,now()))
++   id=uid();c.execute('INSERT INTO distributions(id,cnj,client,lawyer,filed_on,evidence,note,actor,created) VALUES(?,?,?,?,?,?,?,?,?)',(id,cnj,name,who,filed,evidence,str(data.get('note',''))[:2000],actor,now()))
+    self.audit(c,'distribution',id,actor,'confirm',None,dict(cnj=cnj,client=name,lawyer=who,filed_on=filed,evidence=evidence),'Distribuição confirmada pelo advogado');return {'ok':True,'id':id}
+   return self.request(actor,data.get('request_id'),data,operation)
+  def ingest(self,items,who):
+--- a/server.py
++++ b/server.py
+@@ -5,6 +5,7 @@
+ from urllib.parse import urlsplit,parse_qs
+ import auth
+ from legalhub import LegalHub
++from folder_distributions import confirmed_folders,reconcile
+ from store import Store,Conflict
+ from sync import Bridge,Synchronizer
+ WEB=Path(__file__).with_name('web')
+@@ -63,7 +64,16 @@
+    user=self.user()
+    if not user:return self.output(401,{'error':'Entre para continuar.'}) if route.startswith('/api/') else self.output(303,b'','text/plain',[('Location','/login')])
+    if route=='/password':return self.password_page()
+-   if route=='/api/state':return self.output(200,dict(store.snapshot(),user=user))
++   if route=='/api/state':
++    warning=''
++    if user.get('legalhub'):
++     try:
++      conflicts=reconcile(store,confirmed_folders(lhub,self.headers['Authorization'][7:].strip()))
++      if conflicts:warning='Confira a data e a autoria da distribuição nas pastas: '+', '.join(conflicts)+'. O lançamento anterior foi preservado.'
++     except Exception:
++      logging.warning('Falha ao conferir as distribuições confirmadas nas pastas.')
++      warning='Não foi possível atualizar as distribuições das pastas. A próxima consulta tentará novamente.'
++    return self.output(200,dict(store.snapshot(),user=user,distribution_warning=warning))
+    if route.startswith('/api/originals/'):
+     return self.output(200,{'originals':store.originals(route.split('/')[-1])})
+    if route.startswith('/api/history/'):

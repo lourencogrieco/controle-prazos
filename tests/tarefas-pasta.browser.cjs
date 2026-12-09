@@ -7,7 +7,10 @@ testar(() => {
     {id:'externa', pasta_id:'B',intimacao_id:'aviso',titulo:'Outra revisão',tipo:'Outro',status:'pendente',responsavel:'Pessoa Externa'},
     {id:'solta',titulo:'Geral',status:'pendente'}
   ].map(r=>({...r,empresa_id:'teste'}));
-  window.supabase = {createClient:()=>({from(tabela) {
+  window.supabase = {createClient:()=>({channel:()=>({
+    on(_evento, config, tratar){if(config.table==='tarefas_lhub') window.receberTarefa=tratar; return this;},
+    subscribe(){return this;}
+  }),from(tabela) {
     if (tabela !== 'tarefas_lhub') throw Error(tabela);
     let inclusao, alteracao;
     const campos = {};
@@ -33,7 +36,7 @@ testar(() => {
   const quadro=page.locator('#ptab-tarefas');
   assert.equal(await total(),'1 tarefa');
   assert.deepEqual(await quadro.locator('[data-id]').evaluateAll(els=>els.map(e=>e.dataset.id)),['indireta']);
-  await page.evaluate(()=>document.querySelector('#ptab-tarefas .btn-primary').click());
+  await quadro.getByRole('button',{name:'+ Nova tarefa'}).click();
   assert.equal(await page.locator('#tarefaPastaSelect').inputValue(),'A');
   await page.evaluate(()=>{
     tTitulo.value='Petição fictícia';tTipo.value='Pesquisa jurídica';tDescricao.value='Revisar cálculo';
@@ -63,5 +66,11 @@ testar(() => {
   await page.evaluate(()=>{state.tarefas=linhas.map(dbParaTarefa);abrirTeste('A','tarefas');});
   assert.equal(await total(),'2 tarefas');
   assert.deepEqual(await page.evaluate(()=>linhas.map(r=>r.status)),['pendente','pendente','pendente','concluida']);
+  await page.evaluate(()=>{
+    _iniciarRealtime();
+    receberTarefa({eventType:'UPDATE',new:{...linhas[0],status:'concluida'}});
+  });
+  await page.waitForFunction(()=>ptabTarefCountConc.textContent==='2');
+  assert.equal(await total(),'2 tarefas');
   console.log('Aprovados cadastro com reenvio, vínculo pela pasta/intimação, filtros combinados, falha de gravação e conclusão persistida.');
 }).catch(e=>{console.error(e);process.exitCode=1;});

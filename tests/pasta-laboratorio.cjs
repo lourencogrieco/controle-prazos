@@ -31,7 +31,7 @@ module.exports = async function testarPasta(prepararBanco, roteiro) {
       carregarAndamentosCNJ = () => renderAndamentosNasInstancias([]);
       logAuditoria = () => {};
       renderDashboard = () => {};
-      document.querySelectorAll('.login-screen').forEach(el=>el.style.display='none');
+      esconderLogin();
     });
     await roteiro(page);
     require('node:assert/strict').deepEqual(erros,[]);

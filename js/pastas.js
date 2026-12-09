@@ -486,8 +486,7 @@ async function excluirPasta(id) {
   if (error) { toast('Erro ao excluir: ' + error.message, 'error'); return; }
   logAuditoria('excluir', 'pastas', id, `Pasta excluída: ${p?.numero || '—'} — ${p?.cliente || '—'}`);
   toast('Pasta excluída');
-  document.getElementById('pastas-detail').classList.add('hidden');
-  document.getElementById('pastas-list').classList.remove('hidden');
+  mostrarListaDePastas();
   await carregarDados();
 }
 
@@ -656,11 +655,14 @@ function abrirModalNovaTarefaNaPasta(pastaId = state.currentPastaId) {
   document.getElementById('tarefaPastaSelect').value = pastaId;
 }
 
-document.getElementById('btnVoltarPastas').addEventListener('click', () => {
+function mostrarListaDePastas() {
+  state.currentPastaId = null;
   AtendimentoPasta.limpar();
   document.getElementById('pastas-detail').classList.add('hidden');
   document.getElementById('pastas-list').classList.remove('hidden');
-});
+}
+
+document.getElementById('btnVoltarPastas').addEventListener('click', mostrarListaDePastas);
 
 document.querySelectorAll('.pasta-tab[data-ptab]').forEach(btn => {
   btn.addEventListener('click', () => {

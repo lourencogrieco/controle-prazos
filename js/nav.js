@@ -30,6 +30,7 @@ function navegarPara(view, contexto = null) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('is-active'));
   el.classList.add('is-active');
   if (view === 'atividades') mostrarAbaAtividades(contexto?.aba || 'prazos', contexto?.renderizar);
+  if (view === 'pastas') mostrarListaDePastas();
   if (view === 'configuracoes') renderConfiguracoes();
   if (view === 'pipeline') { renderPipeline(); initMobileKanbanNav(); }
   if (view === 'agenda') {

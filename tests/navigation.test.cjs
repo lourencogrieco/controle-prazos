@@ -27,7 +27,7 @@ function setup() {
     getElementById(id) { return views.get(id) || panels.get(id) || filters.get(id) || null; },
   };
   const ctx = {window:{NGPrazos:{showToday(){calls.push('showToday');}}},podeAcessar:()=>true,document, setInterval(){}, currentTime:()=> '10:00', Date};
-  for (const fn of ['renderConfiguracoes','renderPipeline','renderCalendario','initMobileKanbanNav','renderTarefasAba','renderIntimacoesAba']) ctx[fn] = () => calls.push(fn);
+  for (const fn of ['mostrarListaDePastas','renderConfiguracoes','renderPipeline','renderCalendario','initMobileKanbanNav','renderTarefasAba','renderIntimacoesAba']) ctx[fn] = () => calls.push(fn);
   vm.createContext(ctx); vm.runInContext(fs.readFileSync('js/nav.js','utf8'), ctx);
   return {ctx, buttons, views, subtabs, panels, filters, calls};
 }
@@ -39,7 +39,7 @@ test('todos os menus mantêm uma única tela ativa e executam a renderização c
     assert.deepEqual(s.buttons.filter(b => b.classList.contains('active')), [btn]);
     assert.equal([...s.views.values()].filter(v => v.classList.contains('is-active')).length, 1);
     assert.equal(s.views.get('view-'+btn.dataset.view).classList.contains('is-active'), true);
-    const expected = {atividades:['showToday'], agenda:['renderCalendario'], pipeline:['renderPipeline','initMobileKanbanNav']}[btn.dataset.view] || [];
+    const expected = {pastas:['mostrarListaDePastas'], atividades:['showToday'], agenda:['renderCalendario'], pipeline:['renderPipeline','initMobileKanbanNav']}[btn.dataset.view] || [];
     assert.deepEqual(s.calls, expected);
   }
   s.ctx.navegarPara('configuracoes'); assert.equal(s.calls.at(-1),'renderConfiguracoes');

@@ -1,0 +1,39 @@
+--- a/store.py
++++ b/store.py
+@@ -221,6 +221,8 @@
+     # Row IDs are positional in the old system: stop instead of assigning another case's record.
+     if base.get('registrado_em') and r.get('registrado_em')!=base.get('registrado_em'):
+      c.execute("UPDATE tasks SET sync='conflict' WHERE id=?",(old['id'],));continue
++    if old['folder_id'] and old['cnj'] and not CNJ.fullmatch(old['cnj']):
++     if not cnj or cnj_in_text(old['cnj'])==cnj:cnj=old['cnj']
+     if old['cnj'] and cnj and old['cnj']!=cnj:
+      c.execute("UPDATE tasks SET sync='conflict' WHERE id=?",(old['id'],));continue
+     phase='Concluído' if norm(r['status'])=='concluido' else ('Pendente' if old['phase']=='Concluído' else old['phase'])
+@@ -345,8 +347,9 @@
+    title=str(data.get('title','')).strip()[:500];cnj=str(data.get('cnj','')).strip();due=iso(data.get('due'));final=iso(data.get('final_due'),True);who=lawyer(data.get('lawyer'));reason=str(data.get('reason','')).strip()[:1000]
+    if not title or not who:raise ValueError('Informe a providência, o responsável e a data interna.')
+    client=str(data.get('client','')).strip()[:500];folder=str(data.get('folder_id','')).strip()
+-   if cnj and re.fullmatch(r'\d{20}',cnj):cnj=cnj_in_text(cnj) or cnj
+-   if cnj and not CNJ.fullmatch(cnj):raise ValueError('Confira o número do processo no padrão CNJ.')
++   if len(cnj)>200 or any(ord(char)<32 for char in cnj):raise ValueError('Confira o número do processo.')
++   if not folder and re.fullmatch(r'\d{20}',cnj):cnj=cnj_in_text(cnj) or cnj
++   if cnj and not folder and not CNJ.fullmatch(cnj):raise ValueError('Confira o número do processo no padrão CNJ.')
+    if final and due>final:raise ValueError('Meta interna posterior ao prazo final.')
+    full=title if not cnj or cnj in title else cnj+' '+title
+    duplicates=c.execute('SELECT client,folder_id,cnj FROM tasks WHERE title=? AND due=?',(full,due))
+--- a/legalhub.py
++++ b/legalhub.py
+@@ -39,11 +39,12 @@
+  def check_folder(self,data,token):
+   folder=str(data['folder_id'])
+   if not folder or len(folder)>120:raise ValueError('Pasta inválida.')
+-  query=urllib.parse.urlencode({'select':'id,cliente,status','id':'eq.'+folder,'empresa_id':'eq.'+self.config['empresa_id']})
++  query=urllib.parse.urlencode({'select':'id,cliente,status,numero_processo','id':'eq.'+folder,'empresa_id':'eq.'+self.config['empresa_id']})
+   rows=self.call('/rest/v1/pastas?'+query,token)
+   if len(rows)!=1 or rows[0]['id']!=folder or rows[0]['status'] not in ('ativo','ativa',None):
+    raise ValueError('Selecione uma pasta aberta do escritório.')
+   data['client']=rows[0]['cliente'] or data.get('client','')
++  if not str(data.get('cnj') or '').strip():data['cnj']=rows[0].get('numero_processo') or ''
+  def may_write(self,user,data,store):
+   if not user.get('legalhub'):return True
+   if user.get('perfil') not in WRITERS:return False

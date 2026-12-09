@@ -13,7 +13,7 @@ async function setup(user='lourenco', {allowUpdates=false, onWrite, taskOverride
   ],publications:[],distributions:[],filings:[],meta:{},deadline_decisions:[]};
   Object.assign(data.tasks[0],taskOverrides);
   const before=JSON.stringify(data);
-  const ctx={FormData:class extends Map {constructor(form){super(Object.entries(form.fields));}},crypto:require('node:crypto').webcrypto,window:{},document:{getElementById:el,visibilityState:'visible'},Date:Clock,Intl,AbortController,AbortSignal,console,templatePrazosEscritorio:()=>'',db:{auth:{async getSession(){return {data:{session:{access_token:'fixture'}}};}}},fetch:async(url,options)=>{
+  const ctx={FormData:class extends Map {constructor(form){super(Object.entries(form.fields));}getAll(key){return [].concat(this.get(key) || []);}},crypto:require('node:crypto').webcrypto,window:{},document:{getElementById:el,visibilityState:'visible'},Date:Clock,Intl,AbortController,AbortSignal,console,templatePrazosEscritorio:()=>'',db:{auth:{async getSession(){return {data:{session:{access_token:'fixture'}}};}}},fetch:async(url,options)=>{
     const body=options.body?JSON.parse(options.body):undefined;
     requests.push({url,method:options.method,body});
     const path=new URL(url,'https://fixture.test').searchParams.get('path');

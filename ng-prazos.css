@@ -58,3 +58,7 @@
 .intim-destinatarios { display:block; margin-top:.25rem; color:var(--mu); font:normal .75rem/1.4 var(--font, sans-serif); }
 #recibosColetaIntimacoes { margin:.5rem 0 1rem; font-size:.8rem; }
 #recibosColetaIntimacoes summary { cursor:pointer; }
+
+#ng-prazos-preview .ngp-parceiros{display:grid;gap:6px;margin:0;border:1px solid var(--p-line);border-radius:8px;padding:8px 12px}
+#ng-prazos-preview .detail label.check{display:flex;align-items:center;gap:8px}
+#ng-prazos-preview .detail [hidden]{display:none}

@@ -1,0 +1,89 @@
+--- a/store.py
++++ b/store.py
+@@ -51,7 +51,7 @@
+    if 'sync_target' not in {r['name'] for r in c.execute('PRAGMA table_info(tasks)')}:
+     c.execute("ALTER TABLE tasks ADD COLUMN sync_target TEXT NOT NULL DEFAULT 'claudinho'")
+    columns={r['name'] for r in c.execute('PRAGMA table_info(tasks)')}
+-   for name in ('folder_id','observations'):
++   for name in ('folder_id','observations','co_lawyers'):
+     if name not in columns:
+      c.execute(f"ALTER TABLE tasks ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
+    if 'folder_id' not in {r['name'] for r in c.execute('PRAGMA table_info(distributions)')}:
+@@ -95,6 +95,11 @@
+     # explicitly assigned partners, native records, or completion authorship.
+     if not task['lawyer'] and task['source_id'] and task['sync_target']=='claudinho':
+      task['lawyer']='lourenco'
++    partners=json.loads(task.pop('co_lawyers') or '[]')
++    if partners:
++     ids=list(dict.fromkeys([i for i in [task['lawyer'],*partners] if i]))
++     task['responsibleIds']=ids
++     task['responsibleLabel']=', '.join(LAWYERS[i] for i in ids)
+     if task['phase']=='Concluído':
+      entry=completion.get(task['id'],{})
+      personal=task['sync_target']=='claudinho' and task['source_id'] and entry.get('personal_source')==task['source_id']
+@@ -294,6 +299,10 @@
+    remote=target=='claudinho' and bool(old['source_id']) and (action in ['complete','reopen'] or bool(changes))
+    sync='pending' if remote else 'synced'
+    c.execute('UPDATE tasks SET client=?,title=?,due=?,final_due=?,lawyer=?,phase=?,version=version+1,sync=?,updated=? WHERE id=?',(new['client'],new['title'],new['due'],new['final_due'],new['lawyer'],new['phase'],sync,now(),id))
++   if old['lawyer']!=new['lawyer'] and old['co_lawyers']:
++    partners=[p for p in json.loads(old['co_lawyers']) if p!=new['lawyer']]
++    new['co_lawyers']=json.dumps(partners) if partners else ''
++    c.execute('UPDATE tasks SET co_lawyers=? WHERE id=?',(new['co_lawyers'],id))
+    c.execute('UPDATE tasks SET sync_target=? WHERE id=?',(target,id));new['sync_target']=target
+    if remote:
+     base=json.loads(old['source_json']);expected={k:base.get(k,'') for k in ['titulo','data','hora','status']}
+@@ -316,11 +325,21 @@
+    if same:raise Conflict('Já existe um prazo com esta providência e data. Vincule o lançamento existente.')
+    target='legalhub' if who in ['lucca','jeronimo'] else 'claudinho';sync='synced' if target=='legalhub' else 'pending'
+    id=uid();c.execute('INSERT INTO tasks(id,source_json,client,cnj,title,due,final_due,lawyer,phase,sync,publication_id,updated,sync_target) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',(id,'{}',str(data.get('client',''))[:500],cnj,full_title,due,final_due,who,'Pendente',sync,pub['id'],now(),target))
++   partners=self.record_co_lawyers(c,id,data,who)
+    changes={'titulo':full_title,'data':due}
+    if actor=='automatico':changes['dedup_cnj']=cnj
+    if target=='claudinho':c.execute('INSERT INTO outbox(id,task_id,action,expected_json,changes_json,created) VALUES(?,?,?,?,?,?)',(data['request_id'],id,'create','{}',json.dumps(changes),now()))
+-   self.audit(c,'task',id,actor,'create',None,dict(changes,lawyer=who,sync_target=target),'Prazo conferido e cadastrado a partir da intimação');return {'ok':True,'sync':sync}
+-  return self.request(actor,data.get('request_id'),data,operation)
++   self.audit(c,'task',id,actor,'create',None,dict(changes,lawyer=who,co_lawyers=partners,sync_target=target),'Prazo conferido e cadastrado a partir da intimação');return {'ok':True,'sync':sync}
++  return self.request(actor,data.get('request_id'),data,operation)
++ @staticmethod
++ def record_co_lawyers(c,task_id,data,primary):
++  partners=data.get('co_lawyers',[])
++  if not isinstance(partners,list) or any(not isinstance(p,str) or p not in LAWYERS for p in partners):
++   raise ValueError('Selecione corresponsáveis da equipe.')
++  partners=sorted(set(partners)-{primary})
++  if partners:
++   c.execute('UPDATE tasks SET co_lawyers=? WHERE id=?',(json.dumps(partners),task_id))
++  return partners
+  def manual_task(self,data,actor):
+   def operation(c):
+    title=str(data.get('title','')).strip()[:500];cnj=str(data.get('cnj','')).strip();due=iso(data.get('due'));final=iso(data.get('final_due'),True);who=lawyer(data.get('lawyer'));reason=str(data.get('reason','')).strip()[:1000]
+@@ -334,9 +353,10 @@
+    if any((not client or not r['client'] or norm(client)==norm(r['client']) or (cnj and cnj==r['cnj'])) and (not folder or not r['folder_id'] or folder==r['folder_id']) for r in duplicates):raise Conflict('Já existe um prazo com a mesma providência e data. Confira antes de repetir.')
+    target='legalhub' if who in ['lucca','jeronimo'] else 'claudinho';sync='synced' if target=='legalhub' else 'pending'
+    id=uid();c.execute('INSERT INTO tasks(id,source_json,client,cnj,title,due,final_due,lawyer,phase,sync,updated,sync_target,folder_id,observations) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(id,'{}',client,cnj,full,due,final,who,'Pendente',sync,now(),target,folder,reason))
++   partners=self.record_co_lawyers(c,id,data,who)
+    changes={'titulo':full,'data':due}
+    if target=='claudinho':c.execute('INSERT INTO outbox(id,task_id,action,expected_json,changes_json,created) VALUES(?,?,?,?,?,?)',(data['request_id'],id,'create','{}',json.dumps(changes),now()))
+-   self.audit(c,'task',id,actor,'create',None,dict(changes,lawyer=who,final_due=final,sync_target=target),'Cadastro manual'+(': '+reason if reason else ''))
++   self.audit(c,'task',id,actor,'create',None,dict(changes,lawyer=who,co_lawyers=partners,final_due=final,sync_target=target),'Cadastro manual'+(': '+reason if reason else ''))
+    return {'ok':True,'sync':sync,'id':id}
+   return self.request(actor,data.get('request_id'),data,operation)
+  def resolve(self,id,data,remote,actor):
+--- a/legalhub.py
++++ b/legalhub.py
+@@ -49,7 +49,7 @@
+   if user.get('perfil') not in WRITERS:return False
+   if data.get('id') and user.get('perfil') not in MANAGERS:
+    with store.db() as c:
+-    old=c.execute('SELECT due,final_due,lawyer FROM tasks WHERE id=?',(str(data['id']),)).fetchone()
++    old=c.execute('SELECT due,final_due,lawyer,co_lawyers FROM tasks WHERE id=?',(str(data['id']),)).fetchone()
+    if old:return self.may_edit_task(user,data,old)
+   return True
+  @staticmethod
+@@ -59,4 +59,6 @@
+   is_lucca=user.get('perfil')=='advogado' and user.get('id')=='lucca'
+   if is_lucca and action in ('edit','metadata') and old['lawyer']!='lucca' and data.get('lawyer')=='lucca':return False
+   if action!='edit' or not any(k in data and data[k]!=old[k] for k in ('due','final_due')):return True
+-  return is_lucca and old['lawyer']=='lucca' and data.get('lawyer','lucca')=='lucca'
++  if not is_lucca:return False
++  partners=json.loads(old['co_lawyers'] or '[]') if 'co_lawyers' in dict(old) else []
++  return 'lucca' in [old['lawyer'],*partners] and data.get('lawyer',old['lawyer'])==old['lawyer']

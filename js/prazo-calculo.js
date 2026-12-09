@@ -126,6 +126,14 @@
     return toISODate(cursor);
   }
 
+  function vencimentoManual(baseISO, quantidade, uteis) {
+    const base = parseISODate(baseISO);
+    const dias = Number(quantidade);
+    if (!base || toISODate(base) !== baseISO || !Number.isSafeInteger(dias) || dias < 1 || dias > 3650) return '';
+    const vencimento = uteis ? calcularPrazo(baseISO, dias) : toISODate(addDays(base, dias));
+    return /^\d{4}-\d{2}-\d{2}$/.test(vencimento) ? vencimento : '';
+  }
+
   function diasUteisPorTipo(tipo) {
     return TIPOS_DIAS_UTEIS[tipo] || null;
   }
@@ -140,6 +148,7 @@
 
   global.PrazoJuridico = {
     calcularPrazo,
+    vencimentoManual,
     diaUtilAnterior,
     diasUteisPorTipo,
     feriadosNacionais,

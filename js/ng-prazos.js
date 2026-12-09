@@ -422,7 +422,10 @@
           (pasta ? `<button class="secondary" data-folder="${esc(pasta.numero)}">Abrir pasta ${esc(pasta.numero)}</button>` : '') +
           (r.observations ? `<p class="data"><strong>Observações</strong><br>${esc(r.observations)}</p>` : ''));
       }
-      if (data.user.perfil === 'advogado' && !(data.user.id === 'lucca' && r.lawyer === 'lucca'))
+      const parceiros = (r.responsibleIds || []).filter(id => id !== r.lawyer);
+      if (parceiros.length) area.querySelector('#task-form [name=lawyer]').parentElement.insertAdjacentHTML('afterend',
+        `<p class="small">Corresponsáveis: ${parceiros.map(id => esc(data.lawyers[id])).join(', ')}</p>`);
+      if (data.user.perfil === 'advogado' && !(data.user.id === 'lucca' && (r.responsibleIds || [r.lawyer]).includes('lucca')))
         area
           .querySelectorAll(
             '#task-form input[name=due],#task-form input[name=final_due]',
@@ -481,10 +484,52 @@
       const normalizar = (valor) => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
       const consulta = normalizar(form.elements.client.value);
       const pastas = consulta ? state.pastas.filter(p => ['ativo','ativa'].includes(normalizar(p.status)) && normalizar(p.cliente).includes(consulta)) : [];
+      const processo = form.elements.cnj;
+      if (processo && processo.value === processo.dataset.daPasta) processo.value = '';
+      if (processo) delete processo.dataset.daPasta;
       const seletor = form.elements.folder_id;
       seletor.innerHTML = '<option value="">Sem vínculo</option>' + pastas.map(p =>
         `<option value="${esc(p.id)}">${esc([p.numero,p.cliente,p.servico,p.processo].filter(Boolean).join(' · '))}</option>`).join('');
       seletor.parentElement.hidden = !pastas.length;
+    }
+
+    function camposNovoPrazo() {
+      const principal = data.lawyers[data.user.id] ? data.user.id : Object.keys(data.lawyers)[0];
+      const parceiros = Object.entries(data.lawyers).map(([id, nome]) =>
+        `<label class="check" ${id === principal ? 'hidden' : ''}><input type="checkbox" name="co_lawyer" value="${esc(id)}" ${id === principal ? 'disabled' : ''}>${esc(nome)}</label>`).join('');
+      return `<label>Responsável principal<select name="lawyer" required>${options(principal, false)}</select></label>
+        <fieldset class="ngp-parceiros"><legend>Corresponsáveis (opcional)</legend>${parceiros}</fieldset>
+        <label>Contagem do prazo<select name="contagem">
+          <option value="">Informar data fatal manualmente</option>
+          ${[5,10,15,30].map(d => `<option value="${d}">${d} dias</option>`).join('')}
+          <option value="outro">Outra quantidade de dias</option></select></label>
+        <label hidden>Quantidade de dias<input name="quantidade" type="number" min="1" max="3650" step="1" disabled></label>
+        <label hidden>Data inicial (excluída da contagem)<input name="inicio" type="date" disabled></label>
+        <label hidden class="check"><input type="checkbox" name="uteis" checked disabled>Contar somente dias úteis</label>
+        <small class="muted" data-calendario hidden></small>
+        <label>Data fatal<input name="final_due" type="date"></label>
+        <label>Data interna<input name="due" type="date" required></label>`;
+    }
+
+    function atualizarContagem(form) {
+      const {contagem, quantidade, inicio, uteis, final_due, due} = form.elements;
+      const automatica = Boolean(contagem.value);
+      for (const [campo, mostrar] of [[inicio, automatica], [uteis, automatica], [quantidade, contagem.value === 'outro']]) {
+        campo.disabled = !mostrar;
+        campo.parentElement.hidden = !mostrar;
+        campo.required = mostrar && campo !== uteis;
+      }
+      final_due.readOnly = automatica;
+      const nota = form.querySelector('[data-calendario]');
+      nota.hidden = !automatica;
+      if (automatica) {
+        nota.textContent = uteis.checked
+          ? 'Calendário nacional com recesso forense. Para feriados locais ou suspensões da vara, confira e use a data manual.'
+          : 'Dias corridos, incluindo fins de semana e feriados.';
+        final_due.value = window.PrazoJuridico.vencimentoManual(inicio.value, contagem.value === 'outro' ? quantidade.value : contagem.value, uteis.checked);
+      }
+      inicio.setCustomValidity(automatica && inicio.value && (contagem.value !== 'outro' || quantidade.validity.valid) && !final_due.value ? 'Confira a data inicial e a quantidade de dias.' : '');
+      due.max = final_due.value || '';
     }
 
     function manualTaskForm() {
@@ -495,7 +540,7 @@
       $('#ngp-detail').hidden = false;
       $('#ngp-workspace').classList.add('has-detail');
       $('#ngp-detail').innerHTML =
-        `<div class="detail-top"><h2>Novo prazo</h2><button data-close aria-label="Fechar detalhes">✕</button></div><form id="manual-task-form"><label>Cliente<input name="client" list="ngp-clientes" autocomplete="off"></label><datalist id="ngp-clientes">${[...new Set(state.pastas.filter(p=>p.cliente).map(p=>p.cliente))].map(nome=>`<option value="${esc(nome)}"></option>`).join('')}</datalist><label hidden>Pasta do cliente (opcional)<select name="folder_id"><option value="">Sem vínculo</option></select></label><label>Processo (opcional)<input name="cnj" placeholder="0000000-00.0000.0.00.0000"></label><label>Providência<input name="title" placeholder="Ex.: Apresentar manifestação urgente" required maxlength="400"></label><label>Advogado responsável<select name="lawyer" required>${options(data.user.id, false)}</select></label><label>Data interna<input name="due" type="date" value="${actualToday()}" required></label><label>Prazo final (se houver)<input name="final_due" type="date"></label><label>Observações (opcional)<textarea name="reason" maxlength="1000"></textarea></label><button class="action">Salvar novo prazo</button></form>`;
+        `<div class="detail-top"><h2>Novo prazo</h2><button data-close aria-label="Fechar detalhes">✕</button></div><form id="manual-task-form"><label>Cliente<input name="client" list="ngp-clientes" autocomplete="off"></label><datalist id="ngp-clientes">${[...new Set(state.pastas.filter(p=>p.cliente).map(p=>p.cliente))].map(nome=>`<option value="${esc(nome)}"></option>`).join('')}</datalist><label hidden>Pasta do cliente (opcional)<select name="folder_id"><option value="">Sem vínculo</option></select></label><label>Processo (opcional)<input name="cnj" maxlength="200" placeholder="Número CNJ ou administrativo da pasta"></label><label>Providência<input name="title" placeholder="Ex.: Apresentar manifestação urgente" required maxlength="400"></label>${camposNovoPrazo()}<label>Observações (opcional)<textarea name="reason" maxlength="1000"></textarea></label><button class="action">Salvar novo prazo</button></form>`;
     }
 
     function distributionForm() {
@@ -504,7 +549,7 @@
       editing = true;
       selected = null;
       $('#ngp-detail').innerHTML =
-        `<div class="detail-top"><h2>Registrar distribuição</h2><button data-close aria-label="Fechar detalhes">✕</button></div><form id="distribution-form"><label>Cliente<input name="client" required></label><label>Quem protocolou a inicial<select name="lawyer" required>${options(data.user.id, false)}</select></label><label>Número do processo<input name="cnj" placeholder="0000000-00.0000.0.00.0000" required></label><label>Data da distribuição<input name="filed_on" type="date" max="${actualToday()}" value="${actualToday()}" required></label><label>Protocolo ou referência do comprovante<textarea name="evidence" required></textarea></label><label>Observação<textarea name="note"></textarea></label><label class="check"><input name="confirmed" type="checkbox" required>Confirmei a distribuição no tribunal.</label><button class="action">Registrar distribuição</button></form>`;
+        `<div class="detail-top"><h2>Registrar distribuição</h2><button data-close aria-label="Fechar detalhes">✕</button></div><form id="distribution-form"><label>Cliente<input name="client" required></label><label>Quem protocolou a inicial<select name="lawyer" required>${options(data.user.id, false)}</select></label><label>Número do processo<input name="cnj" maxlength="200" placeholder="Número CNJ ou administrativo da pasta" required></label><label>Data da distribuição<input name="filed_on" type="date" max="${actualToday()}" value="${actualToday()}" required></label><label>Protocolo ou referência do comprovante<textarea name="evidence" required></textarea></label><label>Observação<textarea name="note"></textarea></label><label class="check"><input name="confirmed" type="checkbox" required>Confirmei a distribuição no tribunal.</label><button class="action">Registrar distribuição</button></form>`;
     }
     const tabelaArquivo = 'publicacoes_arquivadas_usuario';
     async function lerArquivo() {
@@ -586,16 +631,28 @@
       }
     }
     root.addEventListener('input', (e) => {
+      if (['contagem','quantidade','inicio','uteis','final_due'].includes(e.target.name) && e.target.form?.elements.contagem) atualizarContagem(e.target.form);
       if (e.target.matches('#manual-task-form input[name=client]')) atualizarPastasDoCliente(e.target.form);
       if (e.target.closest('#ngp-detail')) editing = true;
     }, {signal:listeners.signal});
     root.addEventListener('change', (e) => {
+      const form = e.target.form;
+      if (form?.elements.contagem && ['contagem','quantidade','inicio','uteis','final_due'].includes(e.target.name)) atualizarContagem(form);
+      if (form?.elements.contagem && e.target.name === 'lawyer') {
+        for (const box of form.querySelectorAll('[name=co_lawyer]')) {
+          box.disabled = box.value === e.target.value;
+          box.parentElement.hidden = box.disabled;
+          if (box.disabled) box.checked = false;
+        }
+      }
       if (e.target.matches('#manual-task-form select[name=folder_id]')) {
         const pasta = state.pastas.find(p=>p.id===e.target.value);
-        if (pasta) {
-          e.target.form.elements.client.value = pasta.cliente;
-          if (!e.target.form.elements.cnj.value && pasta.processo) e.target.form.elements.cnj.value = pasta.processo;
+        const processo = form.elements.cnj;
+        if (!processo.value || processo.value === processo.dataset.daPasta) {
+          processo.value = pasta?.processo || '';
+          processo.dataset.daPasta = processo.value;
         }
+        if (pasta) form.elements.client.value = pasta.cliente;
       }
       if (e.target.closest('#ngp-detail')) editing = true;
     }, {signal:listeners.signal});
@@ -731,7 +788,7 @@
       } else if (b.hasAttribute('data-create-task')) {
         editing = true;
         $('#new-task').innerHTML =
-          `<form id="new-task-form" class="field"><h3>Novo prazo desta intimação</h3><label>Cliente<input name="client"></label><label>Providência<input name="title" required></label><label>Advogado<select name="lawyer" required>${options(data.user.id, false)}</select></label><label>Data interna<input type="date" name="due" required></label><label>Prazo final<input type="date" name="final_due"></label>${data.publications.find((p) => p.id === selected)?.communication_count > 1 ? '<label class="check"><input name="confirmed_group" type="checkbox" required>Conferi que as comunicações agrupadas correspondem ao mesmo ato.</label>' : ''}<button class="action">Cadastrar prazo conferido</button></form>`;
+          `<form id="new-task-form" class="field"><h3>Novo prazo desta intimação</h3><label>Cliente<input name="client"></label><label>Providência<input name="title" required></label>${camposNovoPrazo()}${data.publications.find((p) => p.id === selected)?.communication_count > 1 ? '<label class="check"><input name="confirmed_group" type="checkbox" required>Conferi que as comunicações agrupadas correspondem ao mesmo ato.</label>' : ''}<button class="action">Cadastrar prazo conferido</button></form>`;
       } else if (b.hasAttribute('data-resolve')) {
         const r = data.tasks.find((t) => t.id === selected);
         if (
@@ -776,7 +833,12 @@
       e.preventDefault();
       if (busy) return;
       const f = e.target,
-        v = Object.fromEntries(new FormData(f));
+        campos = new FormData(f),
+        v = Object.fromEntries(campos);
+      if (f.id === 'manual-task-form' || f.id === 'new-task-form') {
+        v.co_lawyers = campos.getAll('co_lawyer').filter(id => id !== v.lawyer);
+        for (const campo of ['co_lawyer','contagem','quantidade','inicio','uteis']) delete v[campo];
+      }
       let path, payload;
       const r = data.tasks.find((x) => x.id === selected);
       if (f.id === 'agenda-review-form') {
@@ -856,7 +918,7 @@
         if (f.id === 'manual-task-form') {
           $('#ngp-week').value = v.due === actualToday() ? 'hoje' : 'dia';
           $('#ngp-day').value = v.due;
-          $('#ngp-lawyer').value = v.lawyer === data.user.id ? 'meu' : v.lawyer;
+          $('#ngp-lawyer').value = [v.lawyer,...v.co_lawyers].includes(data.user.id) ? 'meu' : v.lawyer;
           $('#ngp-search').value = '';
           page = 0;
           selected = result.id;

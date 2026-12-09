@@ -24,3 +24,18 @@ test('Lucca seleciona pasta ativa e salva sem observação, com recibo e data vi
   assert.equal(s.el('#ngp-week').value,'dia');
   assert.equal(s.el('#ngp-lawyer').value,'meu');
 });
+
+test('data fatal civil exclui a base e distingue calendário nacional de dias corridos', () => {
+  const vm = require('node:vm'), fs = require('node:fs');
+  const ctx = {window:{}};
+  vm.runInNewContext(fs.readFileSync('js/prazo-calculo.js','utf8'),ctx);
+  const calcular = ctx.window.PrazoJuridico.vencimentoManual;
+  assert.equal(calcular('2026-12-09',5,true),'2026-12-16');
+  assert.equal(calcular('2026-12-09',5,false),'2026-12-14');
+  assert.equal(calcular('2026-12-18',1,true),'2027-01-21');
+  assert.equal(calcular('2026-12-18',1,false),'2026-12-19');
+  assert.equal(calcular('2026-11-19',1,true),'2026-11-23');
+  assert.equal(calcular('2028-02-28',1,false),'2028-02-29');
+  for (const dias of ['',-1,1.5,Infinity,999999]) assert.equal(calcular('2026-12-09',dias,true),'');
+  assert.equal(calcular('2026-02-31',5,true),'');
+});

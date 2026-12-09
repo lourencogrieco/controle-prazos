@@ -1872,7 +1872,7 @@
                     <path d="M8 4v4l3 1.5M2.5 8a5.5 5.5 0 1011 0 5.5 5.5 0 00-11 0z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
                   </svg>
                 </button>
-                <button class="btn-primary">+ Nova instância</button>
+                <button type="button" id="btnNovaInstancia" class="btn-primary">+ Nova instância</button>
                 <button class="btn-outline" id="btnLancarAndamento" onclick="abrirAndamentoManual()">+ Lançar andamento</button>
                 <button class="btn-outline" id="btnSyncCNJ" onclick="sincronizarAndamentos()">↻ Sincronizar CNJ</button>
               </div>
@@ -1886,6 +1886,7 @@
                   <strong class="instancia-label">1ª INSTÂNCIA</strong>
                   <span id="cnjTribunalBadge" style="font-size:9px;letter-spacing:1px;text-transform:uppercase;padding:2px 8px;border-radius:2px;background:var(--s2);color:var(--mu)"></span>
                   <span id="cnjSyncInfo" style="font-size:11px;color:var(--mu);margin-left:auto"></span>
+                  <span id="cadastroInstanciaG1" hidden></span>
                   <button type="button" class="btn-outline btn-sm" data-vinculo-grau="G1">+ Novo incidente/recurso</button>
                 </div>
 
@@ -1922,6 +1923,7 @@
               <div class="instancia-section" id="instanciaSection2">
                 <div class="instancia-head">
                   <strong class="instancia-label">2ª INSTÂNCIA / RECURSAL</strong>
+                  <span id="cadastroInstanciaG2" hidden></span>
                   <button type="button" class="btn-outline btn-sm" data-vinculo-grau="G2">+ Novo incidente/recurso</button>
                 </div>
                 <div id="instancia2Body">
@@ -1955,6 +1957,7 @@
               <div class="instancia-section" id="instanciaSectionSTJ">
                 <div class="instancia-head">
                   <strong class="instancia-label">SUPERIOR TRIBUNAL DE JUSTIÇA</strong>
+                  <span id="cadastroInstanciaSTJ" hidden></span>
                   <button type="button" class="btn-outline btn-sm" data-vinculo-grau="STJ">+ Novo incidente/recurso</button>
                 </div>
                 <div id="instanciaSTJBody">
@@ -1988,6 +1991,7 @@
               <div class="instancia-section" id="instanciaSectionSTF">
                 <div class="instancia-head">
                   <strong class="instancia-label">SUPREMO TRIBUNAL FEDERAL</strong>
+                  <span id="cadastroInstanciaSTF" hidden></span>
                   <button type="button" class="btn-outline btn-sm" data-vinculo-grau="STF">+ Novo incidente/recurso</button>
                 </div>
                 <div id="instanciaSTFBody">
@@ -3160,9 +3164,18 @@
     </div>
     <form class="modal-body" id="formVinculoProcesso">
       <p class="pane-count" id="contextoVinculoProcesso"></p>
-      <label class="field"><span>Tipo</span><select name="tipo"><option>Incidente</option><option>Recurso</option></select></label>
-      <label class="field"><span>Classe ou descrição</span><input name="classe" required maxlength="200" placeholder="Ex.: Cumprimento de sentença"></label>
-      <label class="field"><span>Número do processo (CNJ)</span><input name="numero" required maxlength="25" placeholder="0000000-00.0000.0.00.0000"></label>
+      <div id="camposInstancia" hidden>
+        <label class="field"><span>Grau</span><select name="grau" required disabled>
+          <option value="">Selecione a instância</option><option value="G1">1ª instância</option>
+          <option value="G2">2ª instância / Recursal</option><option value="STJ">STJ</option><option value="STF">STF</option>
+        </select></label>
+        <label class="field"><span>Órgão julgador (opcional)</span><input name="orgao" maxlength="200" disabled></label>
+      </div>
+      <div id="camposIncidenteRecurso">
+        <label class="field"><span>Tipo</span><select name="tipo"><option>Incidente</option><option>Recurso</option></select></label>
+        <label class="field"><span>Classe ou descrição</span><input name="classe" required maxlength="200" placeholder="Ex.: Cumprimento de sentença"></label>
+        <label class="field"><span>Número do processo (CNJ)</span><input name="numero" required maxlength="25" placeholder="0000000-00.0000.0.00.0000"></label>
+      </div>
       <p role="alert" id="erroVinculoProcesso" hidden></p>
       <div class="form-foot"><button type="button" class="btn-outline" data-fechar-vinculo>Cancelar</button>
         <button type="submit" class="btn-primary">Salvar vínculo</button></div>
@@ -3312,10 +3325,10 @@
 <script src="js/pastas/lista.js?v=5"></script>
 <script src="js/pastas/atendimento.js?v=1"></script>
 <script src="js/pastas/solicitacoes.js?v=1"></script>
-<script src="js/pastas.js?v=83"></script>
+<script src="js/pastas.js?v=84"></script>
 <script src="js/relatorio.js?v=53"></script>
-<script src="js/andamentos.js?v=82"></script>
-<script src="js/andamentos/vinculos.js?v=1"></script>
+<script src="js/andamentos.js?v=83"></script>
+<script src="js/andamentos/vinculos.js?v=2"></script>
 <script src="js/andamentos/datajud.js?v=2"></script>
 <script src="js/documentos.js?v=59"></script>
 <script src="js/financeiro/parcelas.js?v=2"></script>

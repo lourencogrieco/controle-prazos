@@ -196,6 +196,17 @@ function gruposComVinculos(movimentos, vinculos) {
   return grupos;
 }
 
+function mostrarCadastroInstancias(pasta) {
+  const vinculos = pasta?.processosVinculados || [];
+  for (const grau of ['G1','G2','STJ','STF']) {
+    const campo = document.getElementById('cadastroInstancia' + grau);
+    if (!campo) continue;
+    const registro = vinculos.find(v => v?.tipo === 'Instância' && v.grau === grau);
+    campo.textContent = registro ? ['Instância cadastrada', registro.orgao].filter(Boolean).join(' · ') : '';
+    campo.hidden = !registro;
+  }
+}
+
 function renderAndamentosNasInstancias(andamentos) {
   const body1   = document.getElementById('andamentosBody1');
   const body2   = document.getElementById('andamentosBody2');
@@ -208,6 +219,7 @@ function renderAndamentosNasInstancias(andamentos) {
   if (!body1) return;
 
   const pastaPrincipal = state.pastas.find(p => p.id === state.currentPastaId);
+  mostrarCadastroInstancias(pastaPrincipal);
   const vinculados = (pastaPrincipal?.processosVinculados || []).filter(v => v?.tipo === 'Incidente' || v?.tipo === 'Recurso');
   const incidentes = vinculados.filter(v => grauDoVinculo(v) === 'G1');
   const recursos = vinculados.filter(v => grauDoVinculo(v) === 'G2');

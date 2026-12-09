@@ -20,6 +20,7 @@ testar(() => {
         if (JSON.stringify(banco[filtros.id])!==filtros.processos_vinculados) return {data:null};
         if (Object.keys(alteracao).join()!=='processos_vinculados') throw Error('Coluna inesperada');
         banco[filtros.id]=structuredClone(alteracao.processos_vinculados);gravacoes++;
+        if (window.perderResposta) {window.perderResposta=false;throw Error('Confirmação perdida');}
         return {data:consultar()};
       }};
   }})};
@@ -68,7 +69,58 @@ testar(() => {
   assert.match(await page.locator('#incidentesDaPasta').textContent(),/Legado simultâneo/);
   assert.match(await page.locator('#andamentosBody1').textContent(),/Sentença de teste/);
   assert.doesNotMatch(await page.locator('#instancia2Body').textContent(),/Sentença de teste/);
+  const abrirInstancia = () => page.getByRole('button',{name:'+ Nova instância',exact:true}).click();
+  await abrirInstancia();
+  const formulario = page.getByRole('dialog',{name:'Nova instância'});
+  assert.equal(await formulario.isVisible(),true,'O botão deve abrir o cadastro da pasta atual');
+  const salvarInstancia = () => formulario.getByRole('button',{name:'Salvar instância'}).click();
+  await formulario.getByLabel('Grau').selectOption('G2');
+  await formulario.getByLabel('Órgão julgador').fill('Turma fictícia');
+  await page.evaluate(()=>{window.falhar=true;});
+  await salvarInstancia();
+  await formulario.getByRole('alert').getByText('Falha simulada').waitFor();
+  assert.equal(await page.evaluate(()=>banco.A.length),6);
+  await page.evaluate(()=>{window.concorrente={tipo:'Incidente',grau:'G1',classe:'Concorrente B',numero:'9999999-99.2099.8.26.0001'};});
+  await salvarInstancia();
+  await formulario.waitFor({state:'hidden'});
+  const grau2 = page.locator('#instanciaSection2');
+  assert.match(await grau2.textContent(),/Turma fictícia/);
+  assert.equal(await page.evaluate(()=>banco.A.filter(v=>v.tipo==='Instância').length),1);
+  await abrirInstancia();
+  await formulario.getByLabel('Grau').selectOption('G2');
+  await formulario.getByLabel('Órgão julgador').fill('Turma fictícia');
+  await salvarInstancia();await formulario.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>gravacoes),6);
+  await page.locator('#btnVoltarPastas').click();
+  await page.evaluate(()=>reabrir('B'));
+  assert.doesNotMatch(await page.locator('#ptab-andamentos').textContent(),/Turma fictícia/);
+  await page.evaluate(async()=>{
+    state.pastas=[];
+    for (const id of ['B','A']) {
+      const {data}=await db.from('pastas').select('*').eq('empresa_id','teste').eq('id',id).single();
+      state.pastas.push(dbParaPasta({...data,id,numero:'10/2099-1',cliente:'Cliente de teste'}));
+    }
+    abrirTeste('A','andamentos');
+  });
+  assert.match(await grau2.textContent(),/Turma fictícia/);
+  assert.doesNotMatch(await page.locator('#instanciaSection1').textContent(),/Turma fictícia/);
+  assert.match(await page.locator('#incidentesDaPasta').textContent(),/Concorrente B/);
+  assert.equal(await page.evaluate(()=>banco.B.length),0);
+  for (const grau of ['G1','STJ','STF']) {
+    await abrirInstancia();
+    await formulario.getByLabel('Grau').selectOption(grau);
+    if (grau==='STJ') {
+      await page.evaluate(()=>{window.perderResposta=true;});
+      await salvarInstancia();await formulario.getByText('Confirmação perdida').waitFor();
+    }
+    await salvarInstancia();await formulario.waitFor({state:'hidden'});
+    assert.equal(await page.locator('#cadastroInstancia'+grau).textContent(),'Instância cadastrada');
+  }
+  assert.deepEqual(await page.evaluate(()=>banco.A.filter(v=>v.tipo==='Instância').map(v=>v.grau).sort()),['G1','G2','STF','STJ']);
+  assert.equal(await page.evaluate(()=>gravacoes),9);
   await page.evaluate(()=>{state.meuPerfil.perfil='estagiario';});await abrir('G1');
   assert.equal(await page.locator('#modalVinculoProcesso').evaluate(e=>e.classList.contains('open')),false);
+  await abrirInstancia();assert.equal(await formulario.isVisible(),false);
+  console.log('Nova instância aprovada: cadastro G2, falha e reenvio, concorrência, reabertura a partir do banco e isolamento entre pastas.');
   console.log('Quatro instâncias aprovadas. Vínculos persistiram, reenvios sem duplicação, pasta B isolada e inclusão concorrente preservada.');
 }).catch(e=>{console.error(e);process.exitCode=1;});

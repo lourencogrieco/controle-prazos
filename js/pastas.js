@@ -505,6 +505,7 @@ function abrirPasta(numero, pastaId) {
 
   AtendimentoPasta.limpar();
   state.currentPastaId = p.id;
+  mostrarCadastroInstancias(p);
 
   document.getElementById('pastas-list').classList.add('hidden');
   document.getElementById('pastas-detail').classList.remove('hidden');

@@ -112,6 +112,19 @@ test('vínculos cadastrais aparecem sem inventar atos nem repetir recursos com a
   assert.doesNotMatch(el('andamentosBody1').innerHTML,/Ato do incidente/);
   assert.match(el('incidentesDaPasta').innerHTML,/Ato do incidente/);
   assert.equal((el('instancia2Body').innerHTML.match(/id="recursal-card-\d+-toggle"/g)||[]).length,1);
+  // A primeira intimação pode chegar antes de existir qualquer movimento no incidente.
+  const mapper = fs.readFileSync('js/mappers.js','utf8');
+  vm.runInContext(mapper.slice(mapper.indexOf('function dbParaIntimacao('),mapper.indexOf('function dbParaArea(')),c);
+  c.state.intimacoes = [c.dbParaIntimacao({id:91,pasta_id_efetiva:p.id,
+    numero_processo:p.processosVinculados[1].numero.replace(/\D/g,''),
+    tipo_documento:'Intimação do cumprimento',texto:'Referência ao processo principal '+p.processo})];
+  for (let leitura=0; leitura<2; leitura++) {
+    c.renderAndamentosNasInstancias(c.montarAndamentosComIntimacoesVinculadas(movimentos.slice(0,2),p.id));
+    assert.equal((el('incidentesDaPasta').innerHTML.match(/intimacao-91/g)||[]).length,1);
+    assert.doesNotMatch(el('andamentosBody1').innerHTML,/intimacao-91/);
+    assert.doesNotMatch(el('instancia2Body').innerHTML,/intimacao-91/);
+    assert.match(el('andamentosBody1').innerHTML,/Sentença principal/);
+  }
   c.renderAndamentosNasInstancias([]);
   assert.match(el('instancia2Body').innerHTML,/Recurso inominado/);
   assert.match(el('incidentesDaPasta').innerHTML,/Cumprimento de sentença/);

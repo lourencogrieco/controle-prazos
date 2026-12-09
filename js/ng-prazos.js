@@ -109,6 +109,9 @@
       size = 10,
       busy = false,
       reviewOnly = false,
+      mostrarArquivadas = false,
+      arquivadas = new Set(),
+      arquivoDisponivel = false,
       refreshError = '';
     const options = (value, blank = true) =>
       `${blank ? '<option value="">Não informado</option>' : ''}${Object.entries(
@@ -247,7 +250,7 @@
       ).length;
       const reviews = (data.deadline_decisions || []).filter(
         (x) =>
-          x.status === 'review' &&
+          x.status === 'review' && !arquivadas.has(x.publication_id) &&
           !data.tasks.some(
             (t) =>
               t.publication_id === x.publication_id &&
@@ -299,10 +302,15 @@
         rows = tasks.filter(r => fase ? r.phase === fase : !['Concluído','Cancelado'].includes(r.phase))
           .sort((a,b) => (a.due || '').localeCompare(b.due || ''));
       }
+      const botaoArquivo = $('#ngp-archive-filter');
+      botaoArquivo.hidden = view !== 'intimacoes';
+      botaoArquivo.disabled = !arquivoDisponivel;
+      botaoArquivo.textContent = mostrarArquivadas ? 'Voltar às recebidas' : 'Minhas arquivadas';
+      if (view === 'intimacoes' && mostrarArquivadas) $('#ngp-list-title').textContent = 'Publicações arquivadas por mim';
       if (view === 'intimacoes')
         rows = data.publications.filter(
           (r) =>
-            inPeriod(r, 'published') &&
+            arquivadas.has(r.id) === mostrarArquivadas && inPeriod(r, 'published') &&
             (!reviewOnly || reviews.some((x) => x.publication_id === r.id)),
         );
       if (view === 'iniciais')
@@ -374,6 +382,10 @@
         area.innerHTML =
           header +
           `${decision ? `<div class="notice">${esc(decision.reason)}${decision.status === 'created' ? ` Meta interna: ${day(JSON.parse(decision.plan_json).due)}. Prazo final: ${JSON.parse(decision.plan_json).final_due ? day(JSON.parse(decision.plan_json).final_due) : 'não inferido; conferir'}. Comarca: ${esc(JSON.parse(decision.plan_json).city)}.` : ''}</div>` : ''}<p class="process">${esc(r.cnj)}</p><p class="small muted">Disponibilização DJEN: ${day(r.published)}</p><p class="pubtext">${esc(r.text)}</p><details><summary>Comunicações originais (${r.communication_count})</summary><div id="originals">Carregando…</div></details>${linked ? `<p class="data">Prazo vinculado: ${esc(linked.title)} · ${day(linked.due)}</p>` : `<form id="link-form"><label class="field">Vincular a prazo existente<select name="task_id" required><option value="">Selecione um prazo do processo</option>${matches.map((t) => `<option value="${t.id}">${esc(t.title)} · ${day(t.due)}</option>`).join('')}</select></label>${r.communication_count > 1 ? '<label class="check"><input name="confirmed_group" type="checkbox" required>Conferi que as comunicações agrupadas correspondem ao mesmo ato.</label>' : ''}<div class="actions"><button class="action" ${matches.length ? '' : 'disabled'}>Confirmar vínculo</button><button class="secondary" type="button" data-create-task>Cadastrar novo prazo</button></div></form><div id="new-task"></div>`}`;
+        if (mostrarArquivadas) {
+          area.querySelector('#link-form')?.remove();
+        }
+        area.insertAdjacentHTML('beforeend', `<button type="button" class="secondary" data-arquivar-publicacao="${esc(r.id)}" ${arquivoDisponivel ? '' : 'disabled'}>${mostrarArquivadas ? 'Restaurar na minha lista' : 'Arquivar na minha lista'}</button>`);
         try {
           const source = await api('/api/originals/' + r.id);
           if (!disposed && selected === r.id && $('#originals'))
@@ -491,12 +503,38 @@
       $('#ngp-detail').innerHTML =
         `<div class="detail-top"><h2>Registrar distribuição</h2><button data-close aria-label="Fechar detalhes">✕</button></div><form id="distribution-form"><label>Cliente<input name="client" required></label><label>Quem protocolou a inicial<select name="lawyer" required>${options(data.user.id, false)}</select></label><label>Número do processo<input name="cnj" placeholder="0000000-00.0000.0.00.0000" required></label><label>Data da distribuição<input name="filed_on" type="date" max="${actualToday()}" value="${actualToday()}" required></label><label>Protocolo ou referência do comprovante<textarea name="evidence" required></textarea></label><label>Observação<textarea name="note"></textarea></label><label class="check"><input name="confirmed" type="checkbox" required>Confirmei a distribuição no tribunal.</label><button class="action">Registrar distribuição</button></form>`;
     }
+    const tabelaArquivo = 'publicacoes_arquivadas_usuario';
+    async function lerArquivo() {
+      const ids = new Set();
+      let ultimo;
+      do {
+        let query = db.from(tabelaArquivo).select('publicacao_id').eq('empresa_id', OFFICE)
+          .eq('usuario_id', state.user.id).order('publicacao_id').limit(500);
+        if (ultimo) query = query.gt('publicacao_id', ultimo);
+        const {data: linhas, error} = await query;
+        if (error) throw error;
+        for (const linha of linhas) ids.add(linha.publicacao_id);
+        ultimo = linhas.length === 500 && linhas.at(-1).publicacao_id;
+      } while (ultimo);
+      return ids;
+    }
     let refreshSequence = 0;
     async function refresh() {
       const seq = ++refreshSequence;
       try {
         const next = await api('/api/state');
         if (disposed || seq !== refreshSequence) return;
+        let erroArquivo = false;
+        try {
+          const ids = next.publications.length || next.deadline_decisions?.length ? await lerArquivo() : new Set();
+          if (disposed || seq !== refreshSequence) return;
+          arquivadas = ids;
+        } catch {
+          if (disposed || seq !== refreshSequence) return;
+          erroArquivo = true;
+        }
+        arquivoDisponivel = !erroArquivo;
+        $('#ngp-archive-error').hidden = !erroArquivo;
         data = next;
         const aviso = $('#distribution-warning');
         aviso.textContent = next.distribution_warning || '';
@@ -536,6 +574,7 @@
     }, {signal:listeners.signal});
     function abrirLista(destino) {
       view = destino;
+      mostrarArquivadas = false;
       reviewOnly = false;
       selected = null;
       editing = false;
@@ -549,6 +588,43 @@
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('button, tr[data-open]');
       if (!b || b.disabled) return;
+      if (b.id === 'ngp-archive-filter') {
+        mostrarArquivadas = !mostrarArquivadas;
+        reviewOnly = false;
+        selected = null;
+        editing = false;
+        page = 0;
+        render();
+        return;
+      }
+      if (b.dataset.arquivarPublicacao) {
+        const id = b.dataset.arquivarPublicacao;
+        if (busy || !arquivoDisponivel || view !== 'intimacoes' || selected !== id) return;
+        const restaurar = arquivadas.has(id);
+        busy = true;
+        b.disabled = true;
+        ++refreshSequence;
+        try {
+          const chave = {empresa_id: OFFICE, usuario_id: state.user.id, publicacao_id: id};
+          const tabela = db.from(tabelaArquivo);
+          const {error} = restaurar ? await tabela.delete().match(chave)
+            : await tabela.upsert(chave, {ignoreDuplicates:true});
+          if (error) throw error;
+          if (disposed) return;
+          if (restaurar) arquivadas.delete(id);
+          else arquivadas.add(id);
+          selected = null;
+          editing = false;
+          render();
+          say(restaurar ? 'Publicação restaurada na sua lista.' : 'Publicação arquivada na sua lista.');
+        } catch {
+          if (!disposed) say('Não foi possível salvar a alteração no seu arquivo. Tente novamente.', true);
+          b.disabled = false;
+        } finally {
+          busy = false;
+        }
+        return;
+      }
       if (b.id === 'export-tasks') {
         const campos = ['Pasta','Processo','Cliente','Parte contrária','Providência','Data interna','Prazo final','Responsável','Situação'];
         const registros = population.map(r => {
@@ -564,6 +640,7 @@
       if (b.hasAttribute('data-review-only')) {
         view = 'intimacoes';
         reviewOnly = true;
+        mostrarArquivadas = false;
         $('#ngp-week').value = 'all';
         selected = null;
         editing = false;

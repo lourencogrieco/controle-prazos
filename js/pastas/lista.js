@@ -176,6 +176,13 @@ document.getElementById('filtroClassificacaoPasta').addEventListener('input', ()
   pastaPagAtual = 1; renderPastaList();
 });
 
+document.getElementById('limparFiltrosPastas').addEventListener('click', () => {
+  document.getElementById('buscaPasta').value = '';
+  document.getElementById('filtroClassificacaoPasta').value = '';
+  pastaPagAtual = 1;
+  return renderPastaList();
+});
+
 async function gerarRelatorioPastas() {
   const botao = document.getElementById('btnRelatorioPastas');
   if (botao.disabled) return;

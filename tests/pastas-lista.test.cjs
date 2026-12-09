@@ -75,6 +75,20 @@ test('busca e quantidade por página reiniciam a paginação',async()=>{
   await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(s.calls.at(-1).range,[0,49]);
 });
 
+test('limpar filtros volta à primeira página sem busca nem classificação', async () => {
+  const s = setup();
+  s.el('buscaPasta').value = 'cliente';
+  s.el('filtroClassificacaoPasta').value = '13';
+  s.set('pastaPagAtual=2; pastaLinhas=25');
+  await s.el('limparFiltrosPastas').events.click();
+  assert.equal(s.el('buscaPasta').value, '');
+  assert.equal(s.el('filtroClassificacaoPasta').value, '');
+  assert.equal(s.set('pastaPagAtual'), 1);
+  assert.equal(s.calls.length, 1);
+  assert.equal(s.calls[0].filters, undefined);
+  assert.deepEqual(s.calls[0].range, [0, 24]);
+});
+
 test('resposta antiga não sobrescreve nem a tela nem a pasta em memória',async()=>{
   const pending=[];const s=setup(()=>new Promise(resolve=>pending.push(resolve)));
   const old=s.ctx.renderPastaList(),recent=s.ctx.renderPastaList();

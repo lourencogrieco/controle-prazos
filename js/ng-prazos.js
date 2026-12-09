@@ -6,6 +6,7 @@
     dashboardData = null,
     dashboardError = '',
     dashboardUpdatedAt = '',
+    abrirNovoPrazo = null,
     openTask = null,
     showPeriod = null,
     refreshNative = null,
@@ -26,6 +27,10 @@
         tasks: dashboardData ? consultaTasks(dashboardData) : [],
         lawyers: dashboardData?.lawyers || {},
       };
+    },
+    novoPrazo(pasta = null) {
+      if (abrirNovoPrazo) abrirNovoPrazo(pasta);
+      else toast('Aguarde o carregamento do controle de prazos.', 'error');
     },
     open(id) {
       if (!dashboardData || !consultaTasks(dashboardData, true).some(t => t.id === id)) return false;
@@ -66,6 +71,7 @@
       dashboardError = '';
       dashboardUpdatedAt = '';
       openTask = null;
+      abrirNovoPrazo = null;
       showPeriod = null;
       refreshNative = null;
       atualizarDistribuicoes = null;
@@ -210,7 +216,7 @@
         const dataInterna = r.native ? r.internalDate : r.due;
         const vencido = dataInterna && dataInterna < actualToday() && r.phase !== 'Concluído';
         return `<tr data-open="${id}" class="${selected === r.id ? 'selecionado' : ''}">
-          <td>${r.folderNumber ? `<button type="button" class="table-link" data-folder="${esc(r.folderNumber)}" aria-label="Abrir pasta ${esc(r.folderNumber)}">${esc(r.folderNumber)}</button>` : '—'}</td>
+          <td>${r.folderNumber ? `<button type="button" class="table-link" data-folder="${esc(r.folderNumber)}" data-folder-id="${esc(r.folder_id)}" aria-label="Abrir pasta ${esc(r.folderNumber)}">${esc(r.folderNumber)}</button>` : '—'}</td>
           <td class="ngp-numero">${esc(processo || '—')}</td>
           <td><strong>${esc(r.client || '—')}</strong>${r.opposingParty && r.opposingParty !== '-' ? `<small>Contra ${esc(r.opposingParty)}</small>` : ''}</td>
           <td><button type="button" class="ngp-providencia" data-open="${id}" aria-expanded="${selected === r.id}" aria-controls="ngp-detail">${esc(r.title || 'Abrir prazo')}</button></td>
@@ -419,7 +425,7 @@
       if (r.folder_id || r.observations) {
         const pasta = state.pastas.find(p=>p.id===r.folder_id);
         area.querySelector('.process').insertAdjacentHTML('afterend',
-          (pasta ? `<button class="secondary" data-folder="${esc(pasta.numero)}">Abrir pasta ${esc(pasta.numero)}</button>` : '') +
+          (pasta ? `<button class="secondary" data-folder="${esc(pasta.numero)}" data-folder-id="${esc(pasta.id)}">Abrir pasta ${esc(pasta.numero)}</button>` : '') +
           (r.observations ? `<p class="data"><strong>Observações</strong><br>${esc(r.observations)}</p>` : ''));
       }
       const parceiros = (r.responsibleIds || []).filter(id => id !== r.lawyer);
@@ -480,10 +486,10 @@
           )}</select></label><label>Motivo da conferência<textarea name="reason" required minlength="3"></textarea></label><label class="check"><input name="confirmed" type="checkbox" required>Conferi o ato e a providência.</label><button class="action">Confirmar comparação</button></form>`;
     }
 
-    function atualizarPastasDoCliente(form) {
+    function atualizarPastasDoCliente(form, origem = null) {
       const normalizar = (valor) => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
       const consulta = normalizar(form.elements.client.value);
-      const pastas = consulta ? state.pastas.filter(p => ['ativo','ativa'].includes(normalizar(p.status)) && normalizar(p.cliente).includes(consulta)) : [];
+      const pastas = origem ? [origem] : consulta ? state.pastas.filter(p => ['ativo','ativa'].includes(normalizar(p.status)) && normalizar(p.cliente).includes(consulta)) : [];
       const processo = form.elements.cnj;
       if (processo && processo.value === processo.dataset.daPasta) processo.value = '';
       if (processo) delete processo.dataset.daPasta;
@@ -532,7 +538,7 @@
       due.max = final_due.value || '';
     }
 
-    function manualTaskForm() {
+    function manualTaskForm(pasta) {
       view = 'prazos';
       selected = null;
       editing = true;
@@ -541,6 +547,14 @@
       $('#ngp-workspace').classList.add('has-detail');
       $('#ngp-detail').innerHTML =
         `<div class="detail-top"><h2>Novo prazo</h2><button data-close aria-label="Fechar detalhes">✕</button></div><form id="manual-task-form"><label>Cliente<input name="client" list="ngp-clientes" autocomplete="off"></label><datalist id="ngp-clientes">${[...new Set(state.pastas.filter(p=>p.cliente).map(p=>p.cliente))].map(nome=>`<option value="${esc(nome)}"></option>`).join('')}</datalist><label hidden>Pasta do cliente (opcional)<select name="folder_id"><option value="">Sem vínculo</option></select></label><label>Processo (opcional)<input name="cnj" maxlength="200" placeholder="Número CNJ ou administrativo da pasta"></label><label>Providência<input name="title" placeholder="Ex.: Apresentar manifestação urgente" required maxlength="400"></label>${camposNovoPrazo()}<label>Observações (opcional)<textarea name="reason" maxlength="1000"></textarea></label><button class="action">Salvar novo prazo</button></form>`;
+      if (pasta) {
+        const form = $('#manual-task-form');
+        form.elements.client.value = pasta.cliente || '';
+        atualizarPastasDoCliente(form, pasta);
+        form.elements.folder_id.value = pasta.id;
+        form.elements.cnj.value = pasta.processo || '';
+        form.elements.cnj.dataset.daPasta = form.elements.cnj.value;
+      }
     }
 
     function distributionForm() {
@@ -596,7 +610,10 @@
         refreshError = '';
         render();
         window.renderDashboard?.();
-        if (typeof state !== 'undefined' && state.currentPastaId) window.renderPrazosNaPasta?.();
+        if (typeof state !== 'undefined' && state.currentPastaId) {
+          window.renderPrazosNaPasta?.();
+          window.renderSolicitacoesNaPasta?.();
+        }
         window.renderNavBadges?.();
         if (typeof consultarDestinosDJEN === 'function') {
           try {
@@ -759,11 +776,7 @@
         render();
       } else if (b.dataset.agendaReview)
         agendaReviewForm(b.dataset.agendaReview);
-      else if (b.id === 'add-task') {
-        if (!integrado) abrirModalNovoPrazo(null);
-        else if (data) manualTaskForm();
-        else say('Aguarde a conexão com o controle de prazos.', true);
-      }
+      else if (b.id === 'add-task') window.NGPrazos.novoPrazo();
       else if (b.dataset.view) {
         abrirLista(b.dataset.view);
       } else if (b.dataset.folder) {
@@ -968,6 +981,19 @@
       render();
     });
 
+    abrirNovoPrazo = pasta => {
+      if (!integrado) {
+        abrirModalNovoPrazo(null);
+        if (pasta) {
+          const seletor = document.getElementById('prazoPastaSelect');
+          seletor.value = pasta.id;
+          seletor.dispatchEvent(new Event('change'));
+        }
+      } else if (!data) say('Aguarde a conexão com o controle de prazos.', true);
+      else if (pasta && !['ativa','ativo'].includes(String(pasta.status).trim().toLowerCase())) {
+        say('A pasta precisa estar ativa para receber um novo prazo.', true);
+      } else manualTaskForm(pasta);
+    };
     refreshNative = () => { if (!disposed && !editing) render(); };
     showPeriod = (period, todos) => {
       view = 'prazos';

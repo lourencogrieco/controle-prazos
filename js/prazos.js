@@ -311,6 +311,7 @@ async function excluirPrazo(id) {
 // RENDER PRAZOS ABA — lê state.prazos
 // ──────────────────────────────────────────────────────────────────────
 function diasRestantesHtml(iso) {
+  if (!iso) return '—';
   const diff = daysUntil(iso);
   if (diff < 0)   return `<span class="dias-vencido">Vencido (${Math.abs(diff)}d)</span>`;
   if (diff === 0) return `<span class="dias-urgente">Hoje!</span>`;

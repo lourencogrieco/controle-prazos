@@ -360,7 +360,7 @@ function renderIntimacoesAba() {
         const destinatarios = (i.oabsDestinatarias || []).map(oab => ADVOGADOS_INTIMACOES[oab]?.nome).filter(Boolean);
         const pasta = pastaDaIntimacao(i);
         const pastaCell = pasta
-          ? `<button class="btn-link-sm int-link" data-action="abrir-pasta" data-pasta-numero="${escAttr(pasta.numero)}" title="Abrir pasta">${escHtml(pasta.numero)}</button>`
+          ? `<button class="btn-link-sm int-link" data-action="abrir-pasta" data-pasta-numero="${escAttr(pasta.numero)}" data-pasta-id="${escAttr(pasta.id)}" title="Abrir pasta">${escHtml(pasta.numero)}</button>`
           : `<button class="btn-link-sm" data-action="vincular" data-id="${idAttr}" title="Vincular esta intimação a uma pasta">Vincular</button>`;
         const destino = destinoDaIntimacao(i);
         return `<tr data-intimacao-id="${idAttr}" style="cursor:default">
@@ -402,9 +402,8 @@ function renderIntimacoesAba() {
     btn.addEventListener('click', e => {
       const action = e.currentTarget.dataset.action;
       if (action === 'abrir-pasta') {
-        navegarPara('pastas');
-        const numero = e.currentTarget.dataset.pastaNumero || '';
-        setTimeout(() => abrirPasta(numero), 100);
+        const {pastaNumero, pastaId} = e.currentTarget.dataset;
+        if (navegarPara('pastas')) abrirPasta(pastaNumero, pastaId);
         return;
       }
       const intim = intimacaoPorId(e.currentTarget.dataset.id);
@@ -665,7 +664,10 @@ function criarPrazoDaIntimacao(intim) {
       toast('Aguarde a conferência dos prazos já vinculados antes de lançar.', 'error'); return;
     }
     const id = intim.publicacaoVps || intimacaoPorId(intim.id)?.publicacaoVps;
-    if (id && window.NGPrazos.abrirPublicacao(id)) return;
+    if (id) {
+      if (!window.NGPrazos.abrirPublicacao(id)) toast('Publicação indisponível. Atualize as intimações antes de lançar o prazo.', 'error');
+      return;
+    }
   }
   // Abre o modal via função oficial (configura pickers, permissões, etc.)
   abrirModalNovoPrazo(null);

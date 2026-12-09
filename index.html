@@ -2122,6 +2122,7 @@
                   <thead>
                     <tr>
                       <th>Tipo</th>
+                      <th>Data interna</th>
                       <th>Prazo fatal</th>
                       <th>Dias</th>
                       <th style="max-width:200px">Descrição</th>
@@ -2131,7 +2132,7 @@
                     </tr>
                   </thead>
                   <tbody id="ptabPrazosBody">
-                    <tr><td colspan="7" class="tbl-empty">Nenhum prazo vinculado a esta pasta.</td></tr>
+                    <tr><td colspan="8" class="tbl-empty">Nenhum prazo vinculado a esta pasta.</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -2148,7 +2149,7 @@
                 </label>
                 <button class="btn-outline">Adicionar filtro ▾</button>
                 <label class="select-field"><select><option>Todos os usuários</option></select></label>
-                <button class="btn-primary" onclick="abrirMenuSolicitacao()">+ Adicionar solicitação</button>
+                <button class="btn-primary" onclick="abrirMenuSolicitacao(state.currentPastaId)">+ Adicionar solicitação</button>
               </div>
               <div class="board board--3col">
                 <article class="board-col">

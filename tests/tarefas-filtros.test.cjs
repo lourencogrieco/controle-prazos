@@ -51,7 +51,7 @@ test('opções incluem responsáveis antigos e escapam rótulos sem alterar cada
 
 test('atalho de tarefas em aberto exclui concluídas e respeita o escopo do painel',()=>{
   const s=setup();
-  s.ctx.navegarPara=()=>{};
+  s.ctx.navegarPara=(view, contexto)=>{assert.equal(view,"atividades");assert.equal(contexto.aba,"tarefas");contexto.renderizar();};
   vm.runInContext(fs.readFileSync('js/dashboard.js','utf8'),s.ctx);
   s.ctx._dashboardMostrarTodos=()=>true;
   s.ctx.navegarParaTarefasDoPainel();

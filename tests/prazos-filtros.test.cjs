@@ -156,13 +156,15 @@ test('pasta exibe espelho uma vez e preserva outro ato do mesmo processo e cance
   const c=helpers(), body={}, count={};
   const rows=['vinculado','distinto','cancelado'].map(id=>({id,pastaId:'teste',tipoPrazo:id,status:id==='cancelado'?'Cancelado':'Pendente'}));
   Object.assign(c,{state:{currentPastaId:'teste',prazos:rows},atividadePertenceAPasta:(p,id)=>p.pastaId===id,
-    window:{NGPrazos:{getDashboard:()=>({lawyers:{},tasks:[{id:'integrado',source_id:'native:vinculado',folder_id:'teste',title:'Espelho'}]})}},
+    window:{NGPrazos:{getDashboard:()=>({lawyers:{},tasks:[{id:'integrado',source_id:'native:vinculado',folder_id:'teste',title:'Espelho',due:'2026-12-09',final_due:'2026-12-16',responsibleLabel:'Pessoa A e Pessoa B'}]})}},
     document:{getElementById:id=>id==='ptabPrazosCount'?count:body},escHtml:String,escAttr:String,formatDate:String,
     diasRestantesHtml:String,rowClassPrazo:String,avatarGroup:String,statusClass:String,podeEditarRegistro:()=>false});
   const source=fs.readFileSync('js/pastas.js','utf8');
-  vm.runInContext(source.slice(source.indexOf('function renderPrazosNaPasta()'),source.indexOf('function renderSolicitacoesNaPasta()')),c);
+  vm.runInContext(source.slice(source.indexOf('function prazosDaPasta('),source.indexOf('function renderSolicitacoesNaPasta()')),c);
   c.renderPrazosNaPasta();
   assert.equal(count.textContent,'3 prazo(s)');
+  assert.match(body.innerHTML, /2026-12-09<\/td><td>2026-12-16<\/td><td>2026-12-16/);
+  assert.match(body.innerHTML, /Pessoa A e Pessoa B/);
   assert.match(body.innerHTML,/Espelho/);assert.match(body.innerHTML,/distinto/);
   assert.match(body.innerHTML,/cancelado/);assert.doesNotMatch(body.innerHTML,/vinculado/);
 });

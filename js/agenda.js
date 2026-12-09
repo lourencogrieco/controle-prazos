@@ -317,7 +317,7 @@ document.getElementById('calHoje').addEventListener('click', () => {
   selecionarDia(iso);
 });
 
-document.getElementById('btnNovoEvento').addEventListener('click', abrirModalEvento);
+document.getElementById('btnNovoEvento').addEventListener('click', () => abrirModalEvento(null));
 
 ['modalClose','modalCancelar'].forEach(id => {
   document.getElementById(id).addEventListener('click', () => {

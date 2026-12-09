@@ -81,105 +81,71 @@ function renderNavBadges() {
 // NAVEGAR PARA PRAZO ESPECÍFICO
 // ──────────────────────────────────────────────────────────────────────
 function navegarParaPrazo(prazoId) {
-  navegarPara('atividades');
-  document.querySelector('.subtab[data-subtab="prazos"]')?.click();
-  const painel = window.NGPrazos;
-  if (!painel?.open(prazoId)) painel?.open('native:' + prazoId);
+  navegarPara('atividades', {aba: 'prazos', renderizar() {
+    const painel = window.NGPrazos;
+    if (!painel?.open(prazoId) && !painel?.open('native:' + prazoId)) {
+      painel?.showToday(_dashboardMostrarTodos());
+      toast('Prazo indisponível nesta consulta.', 'error');
+    }
+  }});
+}
+
+function destacarItemDoPainel(item) {
+  if (!item) return;
+  item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  item.classList.add('highlight-row');
+  setTimeout(() => item.classList.remove('highlight-row'), 2000);
 }
 
 function navegarParaTarefa(tarefaId) {
-  navegarPara('atividades');
-  setTimeout(() => {
-    const btnTarefas = document.querySelector('.subtab[data-subtab="tarefas"]');
-    if (btnTarefas) btnTarefas.click();
-    const filtroStatus = document.getElementById('filtroTarefasStatus');
-    const filtroTipo = document.getElementById('filtroTarefasTipo');
-    const busca = document.getElementById('buscaTarefas');
-    if (filtroStatus) filtroStatus.value = '';
-    if (filtroTipo) filtroTipo.value = '';
-    if (busca) busca.value = '';
-    if (typeof atualizarFiltroResponsaveisTarefas === 'function') atualizarFiltroResponsaveisTarefas();
-    const responsavel = document.getElementById('filtroTarefasResponsavel');
-    if (responsavel) responsavel.value = _dashboardMostrarTodos() ? '' : 'meu';
-    if (typeof renderTarefasAba === 'function') renderTarefasAba();
-    setTimeout(() => {
-      const card = document.querySelector(`.tarefa-card[data-id="${CSS.escape(tarefaId)}"]`);
-      if (card) {
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        card.classList.add('highlight-row');
-        setTimeout(() => card.classList.remove('highlight-row'), 2000);
-      }
-    }, 200);
-  }, 100);
+  navegarParaTarefasDoPainel(false, tarefaId);
 }
 
 function navegarParaPrazosDeHoje() {
-  navegarPara('atividades');
-  document.querySelector('.subtab[data-subtab="prazos"]')?.click();
-  window.NGPrazos?.showToday?.(_dashboardMostrarTodos());
+  navegarPara('atividades', {aba: 'prazos', renderizar: () => window.NGPrazos?.showToday(_dashboardMostrarTodos())});
 }
 
-function navegarParaTarefasDoPainel(semResponsavel = false) {
-  navegarPara('atividades');
-  document.querySelector('.subtab[data-subtab="tarefas"]')?.click();
-  if (typeof atualizarFiltroResponsaveisTarefas === 'function') atualizarFiltroResponsaveisTarefas();
-  const responsavel = document.getElementById('filtroTarefasResponsavel');
-  if (responsavel) responsavel.value = semResponsavel ? 'sem-responsavel' : _dashboardMostrarTodos() ? '' : 'meu';
-  for (const id of ['buscaTarefas','filtroTarefasTipo']) {
-    const el = document.getElementById(id); if (el) el.value = '';
-  }
-  document.getElementById('filtroTarefasStatus').value = 'abertas';
-  if (typeof renderTarefasAba === 'function') renderTarefasAba();
+function navegarParaTarefasDoPainel(semResponsavel = false, tarefaId = null) {
+  navegarPara('atividades', {aba: 'tarefas', renderizar() {
+    atualizarFiltroResponsaveisTarefas();
+    const responsavel = document.getElementById('filtroTarefasResponsavel');
+    responsavel.value = semResponsavel ? 'sem-responsavel' : _dashboardMostrarTodos() ? '' : 'meu';
+    document.getElementById('buscaTarefas').value = '';
+    document.getElementById('filtroTarefasTipo').value = '';
+    document.getElementById('filtroTarefasStatus').value = tarefaId ? '' : 'abertas';
+    renderTarefasAba();
+    if (tarefaId) destacarItemDoPainel(document.querySelector(`#subtab-tarefas .tarefa-card[data-id="${CSS.escape(tarefaId)}"]`));
+  }});
 }
 
 function navegarParaEvento(eventoId) {
   const evento = agendaEventos.find(e => e.id === eventoId);
-  navegarPara('agenda');
-  setTimeout(() => {
-    if (evento?.data) {
-      const [ano, mes] = evento.data.split('-').map(Number);
-      calAno = ano;
-      calMes = mes - 1;
-      calDataSelecionada = evento.data;
-      renderCalendario();
-      selecionarDia(evento.data);
-    }
-    setTimeout(() => {
-      const item = document.querySelector(`.ev-item[data-evento-id="${CSS.escape(eventoId)}"]`);
-      if (item) {
-        item.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        item.classList.add('highlight-row');
-        setTimeout(() => item.classList.remove('highlight-row'), 2000);
-      }
-    }, 160);
-  }, 100);
+  if (!evento?.data) return;
+  aplicarEscopoAgenda(_dashboardMostrarTodos() ? 'todos' : 'minha');
+  document.getElementById('agendaBusca').value = '';
+  const [ano, mes] = evento.data.split('-').map(Number);
+  calAno = ano;
+  calMes = mes - 1;
+  calDataSelecionada = evento.data;
+  if (navegarPara('agenda')) {
+    destacarItemDoPainel(document.querySelector(`#agendaDiaLista .ev-item[data-evento-id="${CSS.escape(eventoId)}"]`));
+  }
 }
 
 function abrirRisco(tipo) {
   if (tipo === 'prazos_vencidos') {
-    navegarPara('atividades');
-    document.querySelector('[data-subtab=prazos]')?.click();
-    window.NGPrazos?.showPeriod?.('anteriores', _dashboardMostrarTodos());
+    navegarPara('atividades', {aba: 'prazos', renderizar: () => window.NGPrazos?.showPeriod('anteriores', _dashboardMostrarTodos())});
     return;
   }
   if (tipo === 'intimacoes_pendentes') {
-    navegarPara('atividades');
-    setTimeout(() => {
-      document.querySelector('[data-subtab=intimacoes]')?.click();
-      const st = document.getElementById('filtroIntimacoesStatus');
-      const de = document.getElementById('filtroIntimacoesDe');
-      const ate = document.getElementById('filtroIntimacoesAte');
-      if (st) st.value = 'pendente';
-      const advogado = document.getElementById('filtroDestinatarioIntimacoes');
-      if (advogado) advogado.value = _dashboardMostrarTodos() ? 'todos' : 'meu';
-      const busca = document.getElementById('buscaIntimacoes');
-      const vinculo = document.getElementById('filtroIntimacoesVinculo');
-      if (busca) busca.value = '';
-      if (vinculo) vinculo.value = '';
-      if (de) de.value = '';
-      if (ate) ate.value = '';
+    navegarPara('atividades', {aba: 'intimacoes', renderizar() {
+      document.getElementById('filtroIntimacoesStatus').value = 'pendente';
+      document.getElementById('filtroDestinatarioIntimacoes').value = _dashboardMostrarTodos() ? 'todos' : 'meu';
+      for (const id of ['buscaIntimacoes','filtroIntimacoesVinculo','filtroIntimacoesDe','filtroIntimacoesAte']) {
+        document.getElementById(id).value = '';
+      }
       renderIntimacoesAba();
-    }, 80);
+    }});
     return;
   }
   if (tipo === 'tarefas_sem_responsavel') {

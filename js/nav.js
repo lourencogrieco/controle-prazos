@@ -1,80 +1,72 @@
-// ──────────────────────────────────────────────────────────────────────
-// SUBTAB SWITCHING
-// ──────────────────────────────────────────────────────────────────────
-document.querySelectorAll('.subtab[data-subtab]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.subtab').forEach(b => b.classList.remove('is-active'));
-    document.querySelectorAll('.subtab-panel').forEach(p => p.classList.add('hidden'));
-    btn.classList.add('is-active');
-    document.getElementById(`subtab-${btn.dataset.subtab}`)?.classList.remove('hidden');
-    if (btn.dataset.subtab === 'prazos') window.NGPrazos?.showToday();
-    if (btn.dataset.subtab === 'tarefas')    { renderTarefasAba(); initMobileKanbanNav(); }
-    if (btn.dataset.subtab === 'intimacoes') {
-      const advogado = document.getElementById('filtroDestinatarioIntimacoes');
-      if (advogado) advogado.value = 'meu';
-      renderIntimacoesAba();
-    }
+function mostrarAbaAtividades(aba, renderizar) {
+  const painel = document.getElementById('subtab-' + aba);
+  if (!painel) return;
+  document.querySelectorAll('.subtab[data-subtab]').forEach(btn => {
+    if (btn.dataset.subtab === aba) btn.classList.add('is-active');
+    else btn.classList.remove('is-active');
   });
-});
-
-// ──────────────────────────────────────────────────────────────────────
-// NAVEGAÇÃO GERAL
-// ──────────────────────────────────────────────────────────────────────
-function navegarPara(view, semana = null) {
-  if (['financeiro','configuracoes'].includes(view) && !podeAcessar(view)) return;
-  if (view==='atividades' && document.querySelector('.subtab.is-active')?.dataset.subtab==='prazos') window.NGPrazos?.showToday();
-  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
-  const tab = document.querySelector(`.nav-tab[data-view="${view}"]`);
-  if (tab) tab.classList.add('active');
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('is-active'));
-  const el = document.getElementById(`view-${view}`);
-  if (el) el.classList.add('is-active');
-  if (view === 'configuracoes') renderConfiguracoes();
-  if (view === 'pipeline')      { renderPipeline();   initMobileKanbanNav(); }
-  if (view === 'agenda') {
-    periodoSemanaAgenda = semana;
-    renderCalendario();
+  document.querySelectorAll('.subtab-panel').forEach(p => p.classList.add('hidden'));
+  painel.classList.remove('hidden');
+  if (renderizar) renderizar();
+  else if (aba === 'prazos') window.NGPrazos?.showToday();
+  else if (aba === 'tarefas') renderTarefasAba();
+  else if (aba === 'intimacoes') {
+    const advogado = document.getElementById('filtroDestinatarioIntimacoes');
+    if (advogado) advogado.value = 'meu';
+    renderIntimacoesAba();
   }
+  if (aba === 'tarefas') initMobileKanbanNav();
 }
 
-// TOP NAV TABS
-// ──────────────────────────────────────────────────────────────────────
-document.querySelectorAll('.nav-tab[data-view]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    if (btn.dataset.view === 'atividades') {
-      const prazos = document.querySelector('.subtab[data-subtab="prazos"]');
-      if (prazos && !prazos.classList.contains('is-active')) prazos.click();
-    }
-    navegarPara(btn.dataset.view);
-  });
+document.querySelectorAll('.subtab[data-subtab]').forEach(btn => {
+  btn.addEventListener('click', () => navegarPara('atividades', {aba: btn.dataset.subtab}));
 });
 
-// ──────────────────────────────────────────────────────────────────────
-// DASHBOARD CLOCK
-// ──────────────────────────────────────────────────────────────────────
-// PICKER — TIPO DE SOLICITAÇÃO
-// ──────────────────────────────────────────────────────────────────────
-function abrirMenuSolicitacao() {
-  document.getElementById('modalSolicitacaoTipo').classList.add('open');
+function navegarPara(view, contexto = null) {
+  const el = document.getElementById('view-' + view);
+  if (!el || !podeAcessar(view)) return false;
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.nav-tab[data-view="${view}"]`)?.classList.add('active');
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('is-active'));
+  el.classList.add('is-active');
+  if (view === 'atividades') mostrarAbaAtividades(contexto?.aba || 'prazos', contexto?.renderizar);
+  if (view === 'configuracoes') renderConfiguracoes();
+  if (view === 'pipeline') { renderPipeline(); initMobileKanbanNav(); }
+  if (view === 'agenda') {
+    periodoSemanaAgenda = contexto;
+    renderCalendario();
+  }
+  return true;
+}
+
+document.querySelectorAll('.nav-tab[data-view]').forEach(btn => {
+  btn.addEventListener('click', () => navegarPara(btn.dataset.view));
+});
+
+function abrirMenuSolicitacao(pastaId = '') {
+  const modal = document.getElementById('modalSolicitacaoTipo');
+  modal.dataset.pastaId = pastaId;
+  modal.classList.add('open');
 }
 
 function fecharMenuSolicitacao() {
-  document.getElementById('modalSolicitacaoTipo').classList.remove('open');
+  const modal = document.getElementById('modalSolicitacaoTipo');
+  modal.classList.remove('open');
+  delete modal.dataset.pastaId;
 }
 
 function escolherSolicitacao(tipo) {
+  const pastaId = document.getElementById('modalSolicitacaoTipo').dataset.pastaId;
   fecharMenuSolicitacao();
   if (tipo === 'prazo') {
-    navegarPara('atividades');
-    document.querySelector('.subtab[data-subtab="prazos"]').click();
-    document.getElementById('add-task')?.click();
-    return;
-  }
-  if (tipo === 'tarefa') { abrirModalNovaTarefa(null); return; }
-  if (tipo === 'evento') { document.getElementById('modalEvento').classList.add('open'); }
+    if (pastaId) abrirModalNovoPrazoNaPasta(pastaId);
+    else navegarPara('atividades', {aba: 'prazos', renderizar: () => window.NGPrazos.novoPrazo()});
+  } else if (tipo === 'tarefa') {
+    if (pastaId) abrirModalNovaTarefaNaPasta(pastaId);
+    else abrirModalNovaTarefa(null);
+  } else if (tipo === 'evento') abrirModalEvento(null);
 }
 
-// ──────────────────────────────────────────────────────────────────────
 function updateClock() {
   const t = currentTime();
   document.querySelectorAll('.dash-time').forEach(el => {

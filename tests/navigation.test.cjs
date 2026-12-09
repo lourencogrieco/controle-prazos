@@ -39,7 +39,7 @@ test('todos os menus mantêm uma única tela ativa e executam a renderização c
     assert.deepEqual(s.buttons.filter(b => b.classList.contains('active')), [btn]);
     assert.equal([...s.views.values()].filter(v => v.classList.contains('is-active')).length, 1);
     assert.equal(s.views.get('view-'+btn.dataset.view).classList.contains('is-active'), true);
-    const expected = {agenda:['renderCalendario'], pipeline:['renderPipeline','initMobileKanbanNav']}[btn.dataset.view] || [];
+    const expected = {atividades:['showToday'], agenda:['renderCalendario'], pipeline:['renderPipeline','initMobileKanbanNav']}[btn.dataset.view] || [];
     assert.deepEqual(s.calls, expected);
   }
   s.ctx.navegarPara('configuracoes'); assert.equal(s.calls.at(-1),'renderConfiguracoes');
@@ -55,4 +55,13 @@ test('abas de prazos, tarefas e intimações preservam renderizações, filtros 
     assert.deepEqual(s.calls, expected);
   }
   assert.equal(s.filters.get('filtroIntimacoesDe').value, '');
+});
+
+test('uma rota negada ou desconhecida preserva a tela atual e não executa o destino', () => {
+  const s = setup();
+  s.ctx.navegarPara('agenda');
+  s.ctx.podeAcessar = view => view !== 'pipeline';
+  for (const view of ['pipeline', 'inexistente']) assert.equal(s.ctx.navegarPara(view), false);
+  assert.ok(s.views.get('view-agenda').classList.contains('is-active'));
+  assert.deepEqual(s.calls, ['renderCalendario']);
 });

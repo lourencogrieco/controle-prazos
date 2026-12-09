@@ -127,7 +127,7 @@ async function renderPastaList() {
   const inicio  = (pastaPagAtual - 1) * pastaLinhas;
 
   body.innerHTML = lista.map(p => `
-    <tr data-pasta="${escAttr(p.numero)}">
+    <tr data-pasta="${escAttr(p.numero)}" data-pasta-id="${escAttr(p.id)}">
       <td><input type="checkbox" onclick="event.stopPropagation()"></td>
       <td><span class="pasta-link">${escHtml(p.numero)}</span><small class="pasta-classificacao">${escHtml(classificacaoDaPasta(p))}</small></td>
       <td class="pasta-client">${escHtml(p.cliente)}</td>
@@ -150,7 +150,7 @@ async function renderPastaList() {
   document.getElementById('pastaPgProxima').disabled  = pastaPagAtual >= pages;
 
   document.querySelectorAll('#tabelaPastasBody tr[data-pasta]').forEach(tr => {
-    tr.addEventListener('click', () => abrirPasta(tr.dataset.pasta));
+    tr.addEventListener('click', () => abrirPasta(tr.dataset.pasta, tr.dataset.pastaId));
   });
 }
 

@@ -107,8 +107,9 @@ function prepararDistribuicaoPasta(pasta) {
   exibirCamposDistribuicaoPasta();
 }
 
-function abrirModalNovaPasta(numero) {
-  const p = numero ? state.pastas.find(x => x.numero === numero) : null;
+function abrirModalNovaPasta(numero, pastaId) {
+  const p = pastaId ? state.pastas.find(x => x.id === pastaId) : numero ? state.pastas.find(x => x.numero === numero) : null;
+  if ((pastaId || numero) && !p) return toast('Pasta indisponível. Atualize a lista de pastas.', 'error');
   prepararDistribuicaoPasta(p);
   document.getElementById('tituloPastaModal').textContent = p ? 'Editar Pasta' : 'Nova Pasta';
   document.getElementById('pastaId').value = p?.id || '';
@@ -534,7 +535,7 @@ function abrirPasta(numero, pastaId) {
   document.getElementById('ptab-andamentos').classList.add('is-active');
 
   const btnEditar = document.getElementById('pastaEditarBtn');
-  if (btnEditar) btnEditar.onclick = () => abrirModalNovaPasta(p.numero);
+  if (btnEditar) btnEditar.onclick = () => abrirModalNovaPasta(p.numero, p.id);
 
   carregarAndamentosCNJ(p.id);
   renderPrazosNaPasta();
@@ -545,25 +546,31 @@ function abrirPasta(numero, pastaId) {
 // ──────────────────────────────────────────────────────────────────────
 // RENDER ESPELHO — Prazos, Solicitações e Tarefas da pasta
 // ──────────────────────────────────────────────────────────────────────
+function prazosDaPasta(id) {
+  const painel = window.NGPrazos?.getDashboard();
+  const integrados = (painel?.tasks || []).filter(t => !t.native && t.folder_id === id);
+  const nativos = prazosSemEspelhoIntegrado(state.prazos.filter(p => atividadePertenceAPasta(p, id)), integrados);
+  return {nativos, integrados, advogados: painel?.lawyers || {}};
+}
+
 function renderPrazosNaPasta() {
   const id = state.currentPastaId;
   if (!id) return;
   const tbody = document.getElementById('ptabPrazosBody');
   const count = document.getElementById('ptabPrazosCount');
   if (!tbody) return;
-  const painelPrazos = window.NGPrazos?.getDashboard();
-  const integrados = (painelPrazos?.tasks || []).filter(t=>!t.native && t.folder_id===id);
-  const lista = prazosSemEspelhoIntegrado(state.prazos.filter(p => atividadePertenceAPasta(p, id)), integrados);
+  const {nativos: lista, integrados, advogados} = prazosDaPasta(id);
   if (count) count.textContent = `${lista.length+integrados.length} prazo(s)`;
   const linhasIntegradas = integrados.map(t => `<tr>
-    <td>${escHtml(t.title)}</td><td>${formatDate(t.due)}</td><td>${diasRestantesHtml(t.due)}</td>
-    <td>${escHtml(t.observations || '—')}</td><td>${escHtml(painelPrazos.lawyers[t.lawyer] || '—')}</td>
+    <td>${escHtml(t.title)}</td><td>${formatDate(t.due)}</td><td>${formatDate(t.final_due)}</td><td>${diasRestantesHtml(t.final_due)}</td>
+    <td>${escHtml(t.observations || '—')}</td><td>${escHtml(t.responsibleLabel || advogados[t.lawyer] || '—')}</td>
     <td>${escHtml(t.phase)}</td><td><button class="btn-link-sm" onclick="navegarParaPrazo('${escAttr(t.id)}')">Abrir prazo</button></td></tr>`).join('');
   tbody.innerHTML = lista.length || integrados.length
     ? linhasIntegradas + lista.map(p => {
       const id = escAttr(p.id);
       return `<tr class="${rowClassPrazo(p.prazoFatal)}">
         <td>${escHtml(p.tipoPrazo)}</td>
+        <td>${formatDate(p.dataInterna)}</td>
         <td>${formatDate(p.prazoFatal)}</td>
         <td>${diasRestantesHtml(p.prazoFatal)}</td>
         <td style="max-width:200px;font-size:.76rem">${escHtml(p.descricao || '—')}</td>
@@ -579,28 +586,32 @@ function renderPrazosNaPasta() {
         </div>` : ''}</td>
       </tr>`;
     }).join('')
-    : `<tr><td colspan="7" class="tbl-empty">Nenhum prazo vinculado a esta pasta.</td></tr>`;
+    : `<tr><td colspan="8" class="tbl-empty">Nenhum prazo vinculado a esta pasta.</td></tr>`;
 }
 
 function renderSolicitacoesNaPasta() {
   const id = state.currentPastaId;
   if (!id) return;
-  const lista = state.prazos.filter(p => atividadePertenceAPasta(p, id));
+  const {nativos, integrados, advogados} = prazosDaPasta(id);
+  const lista = nativos.concat(integrados.map(t => ({
+    id: t.id, tipoPrazo: t.title, cliente: t.client, prazoFatal: t.final_due,
+    responsavel: t.responsibleLabel || advogados[t.lawyer], status: t.phase
+  })));
   const pendentes  = lista.filter(p => p.status === 'Pendente' || p.status === 'Atrasado');
-  const andamento  = lista.filter(p => p.status === 'Em andamento');
+  const andamento  = lista.filter(p => ['Em andamento', 'Em elaboração', 'Aguardando protocolo', 'Baixa em conferência'].includes(p.status));
   const concluidos = lista.filter(p => p.status === 'Concluído');
   const empty = label => `<div class="empty-state">${label}</div>`;
 
   const makeCard = p => {
     const diff = p.prazoFatal ? daysUntil(p.prazoFatal) : 99;
     const daysCls = diff < 0 ? 'req-days--vencido' : diff <= 3 ? 'req-days--urgente' : diff <= 10 ? 'req-days--aviso' : 'req-days--ok';
-    return `<article class="req-card${diff <= 3 ? ' req-card--urgent' : ''}" draggable="true" data-id="${escAttr(p.id)}">
+    return `<article class="req-card${diff <= 3 ? ' req-card--urgent' : ''}" data-id="${escAttr(p.id)}">
       <div class="req-row-top">
         <div class="req-tags-inline">
           <span class="tag tag--area">Prazo</span>
           <span class="tag tag--type">${escHtml(p.tipoPrazo)}</span>
         </div>
-        <span class="req-drag-handle">⠿</span>
+        <button type="button" class="btn-link-sm" onclick="navegarParaPrazo('${escAttr(p.id)}')">Abrir prazo</button>
       </div>
       <div class="req-row-main"><span class="req-client">${escHtml(p.cliente)}</span></div>
       <div class="req-row-foot">
@@ -638,23 +649,16 @@ function renderTarefasNaPasta() {
   if (el('ptabTarefCountConc'))  el('ptabTarefCountConc').textContent  = concluidas.length;
 }
 
-function abrirModalNovoPrazoNaPasta() {
-  abrirModalNovoPrazo(null);
-  setTimeout(() => {
-    const sel = document.getElementById('prazoPastaSelect');
-    if (sel && state.currentPastaId) {
-      sel.value = state.currentPastaId;
-      sel.dispatchEvent(new Event('change'));
-    }
-  }, 50);
+function abrirModalNovoPrazoNaPasta(pastaId = state.currentPastaId) {
+  const pasta = state.pastas.find(p => p.id === pastaId);
+  if (!pasta) return toast('Pasta indisponível. Atualize a lista de pastas.', 'error');
+  navegarPara('atividades', {aba: 'prazos', renderizar: () => window.NGPrazos.novoPrazo(pasta)});
 }
 
-function abrirModalNovaTarefaNaPasta() {
+function abrirModalNovaTarefaNaPasta(pastaId = state.currentPastaId) {
+  if (!state.pastas.some(p => p.id === pastaId)) return toast('Pasta indisponível. Atualize a lista de pastas.', 'error');
   abrirModalNovaTarefa(null);
-  setTimeout(() => {
-    const sel = document.getElementById('tarefaPastaSelect');
-    if (sel && state.currentPastaId) sel.value = state.currentPastaId;
-  }, 50);
+  document.getElementById('tarefaPastaSelect').value = pastaId;
 }
 
 document.getElementById('btnVoltarPastas').addEventListener('click', () => {

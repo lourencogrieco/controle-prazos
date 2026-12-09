@@ -118,6 +118,28 @@ testar(() => {
   }
   assert.deepEqual(await page.evaluate(()=>banco.A.filter(v=>v.tipo==='Instância').map(v=>v.grau).sort()),['G1','G2','STF','STJ']);
   assert.equal(await page.evaluate(()=>gravacoes),9);
+  await page.evaluate(()=>{
+    const cumprimento = banco.A.find(v => v.classe === 'Cumprimento fictício');
+    const numero = '9876543-21.2099.8.26.0000';
+    banco.A.push({tipo:'Recurso', grau:'G2', classe:'Agravo do cumprimento', numero, numeroPai:cumprimento.numero});
+    reabrir('A');
+    state.intimacoes = [{id:'notice-test', pastaId:'A', grau:'G2', processo:numero,
+      dataPublicacao:'2099-11-23', tipoDocumento:'Despacho de teste'}];
+    renderAndamentosNasInstancias(montarAndamentosComIntimacoesVinculadas(state.andamentosCNJ,'A'));
+  });
+  const incidente = page.locator('#instanciaCard1 #incidentesDaPasta .instancia-card').filter({
+    has:page.getByText('Cumprimento fictício',{exact:true})
+  });
+  const agravo = incidente.locator('.instancia-card--recursal');
+  assert.equal(await agravo.getByText('Agravo do cumprimento',{exact:true}).count(),1);
+  await agravo.getByRole('button').click();
+  assert.equal(await agravo.getByText('Despacho de teste',{exact:true}).isVisible(),true);
+  assert.equal(await page.locator('#instancia2Body').getByText('Recurso fictício · Segundo recurso fictício',{exact:true}).count(),1);
+  assert.equal(await page.getByText('Despacho de teste',{exact:true}).count(),1);
+  await page.evaluate(()=>reabrir('B'));
+  assert.equal(await page.getByText('Agravo do cumprimento',{exact:true}).count(),0);
+  await page.evaluate(()=>reabrir('A'));
+  assert.equal(await agravo.count(),1);
   await page.evaluate(()=>{state.meuPerfil.perfil='estagiario';});await abrir('G1');
   assert.equal(await page.locator('#modalVinculoProcesso').evaluate(e=>e.classList.contains('open')),false);
   await abrirInstancia();assert.equal(await formulario.isVisible(),false);

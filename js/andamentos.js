@@ -347,6 +347,66 @@ function renderAndamentosNasInstancias(andamentos) {
     card1El?.querySelector('.recursal-chevron')?.remove();
   }
 
+  function cardRecursal(grupo, cardId, rotulo) {
+    // Extrair classe do primeiro andamento que tenha (ex: "AGRAVO DE INSTRUMENTO")
+    const classeRaw = grupo.classe || grupo.andamentos.find(a => a._intimacao?.nomeClasse)
+      ?._intimacao?.nomeClasse
+      || grupo.andamentos.find(a => a.complemento && a.complemento.includes('Classe:'))
+        ?.complemento?.match(/Classe:\s*([^\n]+)/)?.[1]?.trim()
+      || '';
+    const classeHtml = classeRaw
+      ? `<span style="font-size:.72rem;color:var(--mu);margin-left:8px">${escAndamento(classeRaw)}</span>`
+      : '';
+    const orgao = grupo.andamentos.find(a => a._intimacao?.orgao)?._intimacao.orgao
+      || (orgaoAtualRecursal && normalizarNumeroProcesso(grupo.numero) === normalizarNumeroProcesso(pastaPrincipal?.processo)
+        ? pastaPrincipal.comarca : '');
+    return `
+    <div class="instancia-card instancia-card--recursal">
+      <div class="instancia-content">
+        <button type="button" id="${cardId}-toggle" class="instancia-row instancia-row--recursal" style="cursor:pointer;background:transparent;border:0;color:inherit;padding:0;width:100%;text-align:left" aria-expanded="false" aria-controls="${cardId}" onclick="toggleRecursalCard('${cardId}')">
+          <span class="instancia-name" style="display:flex;align-items:center;gap:6px">
+            <span class="recursal-chevron" id="${cardId}-chevron" style="transition:transform .2s;display:inline-block">▸</span>
+            ${rotulo}
+            ${classeHtml}
+          </span>
+        </button>
+        <p class="instancia-num" style="cursor:pointer" onclick="toggleRecursalCard('${cardId}')">${escAndamento(grupo.numero || '—')}</p>
+        ${orgao ? `<p class="instancia-comarca">Órgão julgador: ${escAndamento(orgao)}</p>` : ''}
+        <div class="andamento-table-wrap" id="${cardId}" style="display:none">
+          <table class="andamento-table">
+            <thead>
+              <tr>
+                <th style="width:110px">Data</th>
+                <th>Andamento</th>
+                <th style="width:90px">Tipo</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${grupo.andamentos.length ? grupo.andamentos.map(rowHtmlCompacto).join('') : '<tr><td colspan="3" class="tbl-empty">Nenhum andamento recursal disponível nesta consulta. Histórico de origem preservado em 1ª instância.</td></tr>'}
+            </tbody>
+          </table>
+          <p class="tbl-count">${grupo.andamentos.length} movimentação(ões) recursal(is)</p>
+        </div>
+      </div>
+    </div>
+  `;
+  }
+
+  const gruposRecursais = [];
+  const filhosPorIncidente = new Map();
+  const paisValidos = new Set(incidentes.filter(v => v.tipo === 'Incidente').map(v => normalizarNumeroProcesso(v.numero)));
+  paisValidos.delete(normalizarNumeroProcesso(pastaPrincipal?.processo));
+  for (const grupo of gruposComVinculos(g2, recursos)) {
+    const vinculos = recursos.filter(v => normalizarNumeroProcesso(v.numero) === grupo.chave);
+    const pai = normalizarNumeroProcesso(vinculos[0]?.numeroPai);
+    if (pai && pai !== grupo.chave && paisValidos.has(pai) &&
+        vinculos.every(v => v.tipo === 'Recurso' && normalizarNumeroProcesso(v.numeroPai) === pai)) {
+      if (!filhosPorIncidente.has(pai)) filhosPorIncidente.set(pai, []);
+      filhosPorIncidente.get(pai).push(grupo);
+    } else {
+      gruposRecursais.push(grupo);
+    }
+  }
   const secaoIncidentes = document.getElementById('incidentesDaPasta');
   if (secaoIncidentes) {
     secaoIncidentes.hidden = !incidentes.length;
@@ -354,16 +414,18 @@ function renderAndamentosNasInstancias(andamentos) {
       ? '<div class="instancia-head"><strong class="instancia-label">Incidentes e recursos de 1ª instância</strong></div>' +
         gruposComVinculos(origem.filter(a => numerosIncidentes.has(normalizarNumeroProcesso(a.numero_processo))), incidentes).map(v => {
           const movimentos = v.andamentos;
+          const filhos = filhosPorIncidente.get(v.chave) || [];
+          const arvoreRecursal = filhos.map(g => cardRecursal(g, 'recurso-filho-' + g.chave, 'Recurso · 2ª instância')).join('');
           return `<div class="instancia-card"><div class="instancia-content">
             <strong class="instancia-name">${escAndamento(v.classe || v.tipo)}</strong>
             <p class="instancia-num">${escAndamento(v.numero)}</p>
             ${movimentos.length ? '<table class="andamento-table"><thead><tr><th>Data</th><th>Andamento</th><th>Tipo</th></tr></thead><tbody>' + movimentos.map(rowHtmlCompacto).join('') + '</tbody></table>' : ''}
+            ${arvoreRecursal}
           </div></div>`;
         }).join('') : '';
   }
 
-  if ((g2.length || orgaoAtualRecursal || recursos.length) && body2Wrap) {
-    const gruposRecursais = gruposComVinculos(g2, recursos);
+  if ((gruposRecursais.length || orgaoAtualRecursal) && body2Wrap) {
     // A pasta pode identificar o órgão atual antes de haver atos recursais
     // disponíveis. Mostrar a árvore sem inventar nem copiar movimentos G1.
     if (orgaoAtualRecursal && !gruposRecursais.some(g =>
@@ -371,50 +433,11 @@ function renderAndamentosNasInstancias(andamentos) {
       gruposRecursais.push({numero:pastaPrincipal?.processo || '',andamentos:[]});
     }
     body2Wrap.innerHTML = gruposRecursais.map((grupo, index) => {
-      // Extrair classe do primeiro andamento que tenha (ex: "AGRAVO DE INSTRUMENTO")
-      const classeRaw = grupo.classe || grupo.andamentos.find(a => a._intimacao?.nomeClasse)
-        ?._intimacao?.nomeClasse
-        || grupo.andamentos.find(a => a.complemento && a.complemento.includes('Classe:'))
-          ?.complemento?.match(/Classe:\s*([^\n]+)/)?.[1]?.trim()
-        || '';
-      const classeHtml = classeRaw
-        ? `<span style="font-size:.72rem;color:var(--mu);margin-left:8px">${escAndamento(classeRaw)}</span>`
-        : '';
-      const cardId = `recursal-card-${index}`;
-      const orgao = grupo.andamentos.find(a => a._intimacao?.orgao)?._intimacao.orgao
-        || (orgaoAtualRecursal && normalizarNumeroProcesso(grupo.numero) === normalizarNumeroProcesso(pastaPrincipal?.processo)
-          ? pastaPrincipal.comarca : '');
-      return `
-      <div class="instancia-card instancia-card--recursal">
-        <div class="instancia-content">
-          <button type="button" id="${cardId}-toggle" class="instancia-row instancia-row--recursal" style="cursor:pointer;background:transparent;border:0;color:inherit;padding:0;width:100%;text-align:left" aria-expanded="false" aria-controls="${cardId}" onclick="toggleRecursalCard('${cardId}')">
-            <span class="instancia-name" style="display:flex;align-items:center;gap:6px">
-              <span class="recursal-chevron" id="${cardId}-chevron" style="transition:transform .2s;display:inline-block">▸</span>
-              ${grupo.tipo === 'Incidente' ? 'Incidente' : 'Processo recursal'}${gruposRecursais.length > 1 ? ` ${index + 1}` : ''}
-              ${classeHtml}
-            </span>
-          </button>
-          <p class="instancia-num" style="cursor:pointer" onclick="toggleRecursalCard('${cardId}')">${escAndamento(grupo.numero || '—')}</p>
-          ${orgao ? `<p class="instancia-comarca">Órgão julgador: ${escAndamento(orgao)}</p>` : ''}
-          <div class="andamento-table-wrap" id="${cardId}" style="display:none">
-            <table class="andamento-table">
-              <thead>
-                <tr>
-                  <th style="width:110px">Data</th>
-                  <th>Andamento</th>
-                  <th style="width:90px">Tipo</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${grupo.andamentos.length ? grupo.andamentos.map(rowHtmlCompacto).join('') : '<tr><td colspan="3" class="tbl-empty">Nenhum andamento recursal disponível nesta consulta. Histórico de origem preservado em 1ª instância.</td></tr>'}
-              </tbody>
-            </table>
-            <p class="tbl-count">${grupo.andamentos.length} movimentação(ões) recursal(is)</p>
-          </div>
-        </div>
-      </div>
-    `;
+      const nome = grupo.tipo === 'Incidente' ? 'Incidente' : 'Processo recursal';
+      return cardRecursal(grupo, 'recursal-card-' + index, gruposRecursais.length > 1 ? nome + ' ' + (index + 1) : nome);
     }).join('');
+  } else if (filhosPorIncidente.size && body2Wrap) {
+    body2Wrap.innerHTML = '<p class="tbl-empty">Os recursos dos incidentes aparecem junto ao respectivo incidente na árvore da ação principal.</p>';
   } else {
     if (body2Wrap) {
       body2Wrap.innerHTML = `

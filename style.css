@@ -4423,3 +4423,9 @@ tbody td {
 #ptab-atendimento [hidden] { display: none; }
 #atMensagem:not(:empty) { margin: 12px 0; }
 #atLinhas td:nth-child(3) { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+#incidentesDaPasta, #incidentesDaPasta .instancia-card--recursal {
+  margin-block-start: 12px;
+  margin-inline-start: clamp(4px, 1vw, 16px);
+  border-inline-start: 2px solid var(--br);
+}

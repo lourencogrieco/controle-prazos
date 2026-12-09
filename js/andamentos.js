@@ -175,6 +175,27 @@ function montarAndamentosComIntimacoesVinculadas(andamentos, pastaId) {
     .sort((a, b) => String(b.data_hora || '').localeCompare(String(a.data_hora || '')));
 }
 
+function grauDoVinculo(v) {
+  return ['G1','G2','STJ','STF'].includes(v.grau) ? v.grau : v.tipo === 'Incidente' ? 'G1' : 'G2';
+}
+
+function gruposComVinculos(movimentos, vinculos) {
+  const grupos = agruparAndamentosPorProcesso(movimentos);
+  for (const v of vinculos) {
+    const chave = normalizarNumeroProcesso(v.numero);
+    let grupo = grupos.find(g => g.chave === chave);
+    if (!grupo) {
+      grupo = {chave, numero:v.numero, andamentos:[]};
+      grupos.push(grupo);
+    }
+    if (!grupo.classes) grupo.classes = new Set();
+    grupo.classes.add(v.classe || v.tipo);
+    grupo.classe = [...grupo.classes].join(' · ');
+    grupo.tipo = v.tipo;
+  }
+  return grupos;
+}
+
 function renderAndamentosNasInstancias(andamentos) {
   const body1   = document.getElementById('andamentosBody1');
   const body2   = document.getElementById('andamentosBody2');
@@ -187,10 +208,11 @@ function renderAndamentosNasInstancias(andamentos) {
   if (!body1) return;
 
   const pastaPrincipal = state.pastas.find(p => p.id === state.currentPastaId);
-  const vinculados = pastaPrincipal?.processosVinculados || [];
-  const incidentes = vinculados.filter(v => v.tipo === 'Incidente');
-  const recursos = vinculados.filter(v => v.tipo === 'Recurso');
+  const vinculados = (pastaPrincipal?.processosVinculados || []).filter(v => v?.tipo === 'Incidente' || v?.tipo === 'Recurso');
+  const incidentes = vinculados.filter(v => grauDoVinculo(v) === 'G1');
+  const recursos = vinculados.filter(v => grauDoVinculo(v) === 'G2');
   const numerosIncidentes = new Set(incidentes.map(v => normalizarNumeroProcesso(v.numero)));
+  numerosIncidentes.delete(normalizarNumeroProcesso(pastaPrincipal?.processo));
   const origem = andamentos.filter(a => !a.grau || a.grau === 'G1' || a.grau === 'JE');
   const g1 = incidentes.length
     ? origem.filter(a => !numerosIncidentes.has(normalizarNumeroProcesso(a.numero_processo)))
@@ -317,12 +339,11 @@ function renderAndamentosNasInstancias(andamentos) {
   if (secaoIncidentes) {
     secaoIncidentes.hidden = !incidentes.length;
     secaoIncidentes.innerHTML = incidentes.length
-      ? '<div class="instancia-head"><strong class="instancia-label">Incidentes</strong></div>' +
-        incidentes.map(v => {
-          const movimentos = origem.filter(a =>
-            normalizarNumeroProcesso(a.numero_processo) === normalizarNumeroProcesso(v.numero));
+      ? '<div class="instancia-head"><strong class="instancia-label">Incidentes e recursos de 1ª instância</strong></div>' +
+        gruposComVinculos(origem.filter(a => numerosIncidentes.has(normalizarNumeroProcesso(a.numero_processo))), incidentes).map(v => {
+          const movimentos = v.andamentos;
           return `<div class="instancia-card"><div class="instancia-content">
-            <strong class="instancia-name">${escAndamento(v.classe || 'Incidente')}</strong>
+            <strong class="instancia-name">${escAndamento(v.classe || v.tipo)}</strong>
             <p class="instancia-num">${escAndamento(v.numero)}</p>
             ${movimentos.length ? '<table class="andamento-table"><thead><tr><th>Data</th><th>Andamento</th><th>Tipo</th></tr></thead><tbody>' + movimentos.map(rowHtmlCompacto).join('') + '</tbody></table>' : ''}
           </div></div>`;
@@ -330,13 +351,7 @@ function renderAndamentosNasInstancias(andamentos) {
   }
 
   if ((g2.length || orgaoAtualRecursal || recursos.length) && body2Wrap) {
-    const gruposRecursais = agruparAndamentosPorProcesso(g2);
-    for (const recurso of recursos) {
-      const chave = normalizarNumeroProcesso(recurso.numero);
-      const grupo = gruposRecursais.find(g => g.chave === chave);
-      if (grupo) grupo.classe = recurso.classe;
-      else gruposRecursais.push({chave, numero:recurso.numero, classe:recurso.classe, andamentos:[]});
-    }
+    const gruposRecursais = gruposComVinculos(g2, recursos);
     // A pasta pode identificar o órgão atual antes de haver atos recursais
     // disponíveis. Mostrar a árvore sem inventar nem copiar movimentos G1.
     if (orgaoAtualRecursal && !gruposRecursais.some(g =>
@@ -345,11 +360,11 @@ function renderAndamentosNasInstancias(andamentos) {
     }
     body2Wrap.innerHTML = gruposRecursais.map((grupo, index) => {
       // Extrair classe do primeiro andamento que tenha (ex: "AGRAVO DE INSTRUMENTO")
-      const classeRaw = grupo.andamentos.find(a => a._intimacao?.nomeClasse)
+      const classeRaw = grupo.classe || grupo.andamentos.find(a => a._intimacao?.nomeClasse)
         ?._intimacao?.nomeClasse
         || grupo.andamentos.find(a => a.complemento && a.complemento.includes('Classe:'))
           ?.complemento?.match(/Classe:\s*([^\n]+)/)?.[1]?.trim()
-        || grupo.classe || '';
+        || '';
       const classeHtml = classeRaw
         ? `<span style="font-size:.72rem;color:var(--mu);margin-left:8px">${escAndamento(classeRaw)}</span>`
         : '';
@@ -363,7 +378,7 @@ function renderAndamentosNasInstancias(andamentos) {
           <button type="button" id="${cardId}-toggle" class="instancia-row instancia-row--recursal" style="cursor:pointer;background:transparent;border:0;color:inherit;padding:0;width:100%;text-align:left" aria-expanded="false" aria-controls="${cardId}" onclick="toggleRecursalCard('${cardId}')">
             <span class="instancia-name" style="display:flex;align-items:center;gap:6px">
               <span class="recursal-chevron" id="${cardId}-chevron" style="transition:transform .2s;display:inline-block">▸</span>
-              Processo recursal${gruposRecursais.length > 1 ? ` ${index + 1}` : ''}
+              ${grupo.tipo === 'Incidente' ? 'Incidente' : 'Processo recursal'}${gruposRecursais.length > 1 ? ` ${index + 1}` : ''}
               ${classeHtml}
             </span>
           </button>
@@ -424,23 +439,23 @@ function renderAndamentosNasInstancias(andamentos) {
   if (num2El && !body2Wrap) num2El.textContent = g2.find(a => a.numero_processo)?.numero_processo || '—';
 
   // STJ
-  _renderInstanciaSuperior(stj, 'instanciaSTJBody', 'andamentosBodySTJ', 'andamentosCountSTJ', 'instanciaNumeroSTJ', 'Recurso ao STJ', 'STJ', rowHtmlCompacto);
+  _renderInstanciaSuperior(stj, 'instanciaSTJBody', 'andamentosBodySTJ', 'andamentosCountSTJ', 'instanciaNumeroSTJ', 'Recurso ao STJ', 'STJ', rowHtmlCompacto, vinculados.filter(v => grauDoVinculo(v) === 'STJ'));
 
   // STF
-  _renderInstanciaSuperior(stf, 'instanciaSTFBody', 'andamentosBodySTF', 'andamentosCountSTF', 'instanciaNumeroSTF', 'Recurso ao STF', 'STF', rowHtmlCompacto);
+  _renderInstanciaSuperior(stf, 'instanciaSTFBody', 'andamentosBodySTF', 'andamentosCountSTF', 'instanciaNumeroSTF', 'Recurso ao STF', 'STF', rowHtmlCompacto, vinculados.filter(v => grauDoVinculo(v) === 'STF'));
 }
 
-function _renderInstanciaSuperior(lista, bodyWrapId, bodyId, countId, numId, label, sigla, rowHtml) {
+function _renderInstanciaSuperior(lista, bodyWrapId, bodyId, countId, numId, label, sigla, rowHtml, vinculos = []) {
   const bodyWrap = document.getElementById(bodyWrapId);
   if (!bodyWrap) return;
 
-  if (lista.length) {
-    const grupos = agruparAndamentosPorProcesso(lista);
+  if (lista.length || vinculos.length) {
+    const grupos = gruposComVinculos(lista, vinculos);
     bodyWrap.innerHTML = grupos.map((grupo, index) => `
       <div class="instancia-card instancia-card--recursal">
         <div class="instancia-content">
           <div class="instancia-row instancia-row--recursal">
-            <span class="instancia-name">${label}${grupos.length > 1 ? ` ${index + 1}` : ''}</span>
+            <span class="instancia-name">${escAndamento(grupo.classe || grupo.tipo || label)}${grupos.length > 1 ? ` ${index + 1}` : ''}</span>
           </div>
           <p class="instancia-num">${escAndamento(grupo.numero || '—')}</p>
           <div class="andamento-table-wrap">

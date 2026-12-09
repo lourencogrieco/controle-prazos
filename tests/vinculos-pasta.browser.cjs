@@ -1,0 +1,74 @@
+const assert = require('node:assert/strict');
+const testar = require('./pasta-laboratorio.cjs');
+
+testar(() => {
+  window.banco = {A:[],B:[]};
+  window.gravacoes = 0;
+  window.supabase = {createClient:()=>({from(tabela) {
+    if (tabela !== 'pastas') throw Error('Tabela inesperada ' + tabela);
+    let alteracao;
+    const filtros = {};
+    function consultar() {
+      if (filtros.empresa_id !== 'teste' || !banco[filtros.id]) throw Error('Consulta sem escopo');
+      return {processos_vinculados:structuredClone(banco[filtros.id])};
+    }
+    return {eq(k,v){filtros[k]=v;return this;},select(){return this;},update(v){alteracao=v;return this;},
+      async single(){return {data:consultar()};},async maybeSingle(){
+        consultar();
+        if (window.falhar) {window.falhar=false;return {error:{message:'Falha simulada'}};}
+        if (window.concorrente) { banco.A.push(window.concorrente);window.concorrente=null;}
+        if (JSON.stringify(banco[filtros.id])!==filtros.processos_vinculados) return {data:null};
+        if (Object.keys(alteracao).join()!=='processos_vinculados') throw Error('Coluna inesperada');
+        banco[filtros.id]=structuredClone(alteracao.processos_vinculados);gravacoes++;
+        return {data:consultar()};
+      }};
+  }})};
+}, async page => {
+  await page.evaluate(()=>{
+    window.reabrir = id => {
+      state.pastas.forEach(p=>{p.processo='1111111-11.2099.8.26.0001';p.processosVinculados=structuredClone(banco[p.id]);});
+      state.andamentosCNJ = id==='A' ? [{id:'principal',pasta_id:'A',numero_processo:state.pastas[0].processo,nome:'Sentença de teste',grau:'G1'}] : [];
+      carregarAndamentosCNJ=()=>renderAndamentosNasInstancias(state.andamentosCNJ);
+      abrirTeste(id,'andamentos');
+    };
+    reabrir('A');
+    window.concorrente={tipo:'Incidente',numero:'3333333-00.2099.8.26.0001',classe:'Legado simultâneo'};
+  });
+  const abrir = grau => page.locator('[data-vinculo-grau='+grau+']').click();
+  const enviar = (tipo,classe,numero)=>page.evaluate(([t,c,n])=>{
+    const f=formVinculoProcesso;f.elements.tipo.value=t;f.elements.classe.value=c;f.elements.numero.value=n;f.requestSubmit();
+  },[tipo,classe,numero]);
+  const fechado=()=>page.waitForFunction(()=>!modalVinculoProcesso.classList.contains('open'));
+  const principal='11111111120998260001';
+  for (const [grau,tipo,classe,num,corpo] of [
+    ['G1','Incidente','Cumprimento fictício','22222222220998260001','incidentesDaPasta'],
+    ['G2','Recurso','Recurso fictício',principal,'instancia2Body'],
+    ['STJ','Recurso','Especial fictício',principal,'instanciaSTJBody'],
+    ['STF','Incidente','Incidente fictício',principal,'instanciaSTFBody']
+  ]) {
+    await abrir(grau);
+    if (grau==='G1') {
+      await enviar(tipo,classe,'123');assert.match(await page.locator('#erroVinculoProcesso').textContent(),/20 dígitos/);
+      await page.evaluate(()=>{window.falhar=true;});
+      await enviar(tipo,classe,num);await page.waitForFunction(()=>erroVinculoProcesso.textContent.includes('Falha simulada'));
+    }
+    await enviar(tipo,classe,num);await fechado();
+    assert.match(await page.locator('#'+corpo).textContent(),new RegExp(classe));
+    await abrir(grau);await enviar(tipo,classe,num);await fechado();
+    assert.equal(await page.locator('#'+corpo).getByText(classe,{exact:true}).count(),1);
+  }
+  await abrir('G2');await enviar('Recurso','Segundo recurso fictício',principal);await fechado();
+  assert.match(await page.locator('#instancia2Body').textContent(),/Recurso fictício · Segundo recurso fictício/);
+  await page.evaluate(()=>reabrir('B'));
+  assert.doesNotMatch(await page.locator('#ptab-andamentos').textContent(),/fictício|simultâneo/);
+  await page.evaluate(()=>reabrir('A'));
+  assert.equal(await page.evaluate(()=>gravacoes),5);
+  assert.equal(await page.evaluate(()=>banco.A.length),6);
+  assert.equal(await page.evaluate(()=>banco.B.length),0);
+  assert.match(await page.locator('#incidentesDaPasta').textContent(),/Legado simultâneo/);
+  assert.match(await page.locator('#andamentosBody1').textContent(),/Sentença de teste/);
+  assert.doesNotMatch(await page.locator('#instancia2Body').textContent(),/Sentença de teste/);
+  await page.evaluate(()=>{state.meuPerfil.perfil='estagiario';});await abrir('G1');
+  assert.equal(await page.locator('#modalVinculoProcesso').evaluate(e=>e.classList.contains('open')),false);
+  console.log('Quatro instâncias aprovadas. Vínculos persistiram, reenvios sem duplicação, pasta B isolada e inclusão concorrente preservada.');
+}).catch(e=>{console.error(e);process.exitCode=1;});

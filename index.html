@@ -1886,7 +1886,7 @@
                   <strong class="instancia-label">1ª INSTÂNCIA</strong>
                   <span id="cnjTribunalBadge" style="font-size:9px;letter-spacing:1px;text-transform:uppercase;padding:2px 8px;border-radius:2px;background:var(--s2);color:var(--mu)"></span>
                   <span id="cnjSyncInfo" style="font-size:11px;color:var(--mu);margin-left:auto"></span>
-                  <button class="btn-outline btn-sm">+ Novo incidente/recurso</button>
+                  <button type="button" class="btn-outline btn-sm" data-vinculo-grau="G1">+ Novo incidente/recurso</button>
                 </div>
 
                 <div class="instancia-card instancia-card--recursal" id="instanciaCard1">
@@ -1922,7 +1922,7 @@
               <div class="instancia-section" id="instanciaSection2">
                 <div class="instancia-head">
                   <strong class="instancia-label">2ª INSTÂNCIA / RECURSAL</strong>
-                  <button class="btn-outline btn-sm">+ Novo incidente/recurso</button>
+                  <button type="button" class="btn-outline btn-sm" data-vinculo-grau="G2">+ Novo incidente/recurso</button>
                 </div>
                 <div id="instancia2Body">
                   <div class="instancia-card">
@@ -1955,7 +1955,7 @@
               <div class="instancia-section" id="instanciaSectionSTJ">
                 <div class="instancia-head">
                   <strong class="instancia-label">SUPERIOR TRIBUNAL DE JUSTIÇA</strong>
-                  <button class="btn-outline btn-sm">+ Novo incidente/recurso</button>
+                  <button type="button" class="btn-outline btn-sm" data-vinculo-grau="STJ">+ Novo incidente/recurso</button>
                 </div>
                 <div id="instanciaSTJBody">
                   <div class="instancia-card">
@@ -1988,7 +1988,7 @@
               <div class="instancia-section" id="instanciaSectionSTF">
                 <div class="instancia-head">
                   <strong class="instancia-label">SUPREMO TRIBUNAL FEDERAL</strong>
-                  <button class="btn-outline btn-sm">+ Novo incidente/recurso</button>
+                  <button type="button" class="btn-outline btn-sm" data-vinculo-grau="STF">+ Novo incidente/recurso</button>
                 </div>
                 <div id="instanciaSTFBody">
                   <div class="instancia-card">
@@ -3153,6 +3153,23 @@
   </div>
 </div>
 
+<div id="modalVinculoProcesso" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tituloVinculoProcesso">
+  <div class="modal" style="max-width:500px">
+    <div class="modal-head"><h3 id="tituloVinculoProcesso">Novo incidente/recurso</h3>
+      <button type="button" class="modal-close" aria-label="Fechar" data-fechar-vinculo>✕</button>
+    </div>
+    <form class="modal-body" id="formVinculoProcesso">
+      <p class="pane-count" id="contextoVinculoProcesso"></p>
+      <label class="field"><span>Tipo</span><select name="tipo"><option>Incidente</option><option>Recurso</option></select></label>
+      <label class="field"><span>Classe ou descrição</span><input name="classe" required maxlength="200" placeholder="Ex.: Cumprimento de sentença"></label>
+      <label class="field"><span>Número do processo (CNJ)</span><input name="numero" required maxlength="25" placeholder="0000000-00.0000.0.00.0000"></label>
+      <p role="alert" id="erroVinculoProcesso" hidden></p>
+      <div class="form-foot"><button type="button" class="btn-outline" data-fechar-vinculo>Cancelar</button>
+        <button type="submit" class="btn-primary">Salvar vínculo</button></div>
+    </form>
+  </div>
+</div>
+
 <!-- Modal: Lançar andamento manual -->
 <div id="modalAndamentoManual" class="modal-overlay" role="dialog" aria-modal="true">
   <div class="modal" style="max-width:500px">
@@ -3297,7 +3314,8 @@
 <script src="js/pastas/solicitacoes.js?v=1"></script>
 <script src="js/pastas.js?v=83"></script>
 <script src="js/relatorio.js?v=53"></script>
-<script src="js/andamentos.js?v=81"></script>
+<script src="js/andamentos.js?v=82"></script>
+<script src="js/andamentos/vinculos.js?v=1"></script>
 <script src="js/andamentos/datajud.js?v=2"></script>
 <script src="js/documentos.js?v=59"></script>
 <script src="js/financeiro/parcelas.js?v=2"></script>

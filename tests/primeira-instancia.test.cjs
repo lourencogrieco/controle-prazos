@@ -1,9 +1,9 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
 const source=fs.readFileSync('js/andamentos.js','utf8');
-const render=source.slice(source.indexOf('function renderAndamentosNasInstancias('),source.indexOf('function _renderInstanciaSuperior('));
+const render=source.slice(source.indexOf('function normalizarNumeroProcesso('),source.indexOf('function _renderInstanciaSuperior('));
 const elements=new Map();const el=id=>{if(!elements.has(id))elements.set(id,{textContent:'',innerHTML:'',style:{},querySelector:()=>null});return elements.get(id)};
 const state={currentPastaId:'paula',pastas:[{id:'paula',processo:'6100602-54.2026.8.26.0625',comarca:'TAUBATÉ'},{id:'pendente',processo:'',comarca:''}]};
-const ctx={document:{getElementById:el},state,escAndamento:String,_renderInstanciaSuperior(){},agruparAndamentosPorProcesso(){return []},Date};vm.createContext(ctx);vm.runInContext(fs.readFileSync('js/grau-processual.js','utf8'),ctx);vm.runInContext(render,ctx);
+const ctx={document:{getElementById:el},state,escAndamento:String,_renderInstanciaSuperior(){},Date};vm.createContext(ctx);vm.runInContext(fs.readFileSync('js/grau-processual.js','utf8'),ctx);vm.runInContext(render,ctx);
 ctx.renderAndamentosNasInstancias([]);assert.equal(el('instanciaNumero1').textContent,'6100602-54.2026.8.26.0625');assert.equal(el('instanciaComarca1').textContent,'Comarca: TAUBATÉ');assert.match(el('andamentosBody1').innerHTML,/Nenhum andamento/);
 state.currentPastaId='pendente';ctx.renderAndamentosNasInstancias([]);assert.equal(el('instanciaNumero1').textContent,'—');assert.equal(el('instanciaComarca1').textContent,'Comarca: —');
 state.currentPastaId='paula';ctx.renderAndamentosNasInstancias([{grau:'G1',numero_processo:state.pastas[0].processo,nome:'Distribuído',data_hora:'2026-12-01T12:00:00Z',tribunal:'manual'}]);assert.equal(el('instanciaNumero1').textContent,state.pastas[0].processo);assert.match(el('andamentosBody1').innerHTML,/Distribuído/);

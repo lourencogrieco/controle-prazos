@@ -503,6 +503,7 @@ function abrirPasta(numero, pastaId) {
   const p = state.pastas.find(x => pastaId ? x.id === pastaId : x.numero === numero);
   if (!p) return;
 
+  AtendimentoPasta.limpar();
   state.currentPastaId = p.id;
 
   document.getElementById('pastas-list').classList.add('hidden');
@@ -662,6 +663,7 @@ function abrirModalNovaTarefaNaPasta(pastaId = state.currentPastaId) {
 }
 
 document.getElementById('btnVoltarPastas').addEventListener('click', () => {
+  AtendimentoPasta.limpar();
   document.getElementById('pastas-detail').classList.add('hidden');
   document.getElementById('pastas-list').classList.remove('hidden');
 });
@@ -673,6 +675,7 @@ document.querySelectorAll('.pasta-tab[data-ptab]').forEach(btn => {
     btn.classList.add('is-active');
     btn.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
     document.getElementById(`ptab-${btn.dataset.ptab}`)?.classList.add('is-active');
+    if (btn.dataset.ptab === 'atendimento') AtendimentoPasta.abrir();
     if (btn.dataset.ptab === 'documentos')    carregarDocumentos(state.currentPastaId);
     if (btn.dataset.ptab === 'prazos')        renderPrazosNaPasta();
     if (btn.dataset.ptab === 'solicitacoes')  renderSolicitacoesNaPasta();

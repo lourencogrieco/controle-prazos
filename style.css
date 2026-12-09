@@ -4396,3 +4396,19 @@ tbody td {
 @media (max-width: 640px) {
   .cal-mais { font-size: .6rem; padding: 2px 0; }
 }
+
+.at-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 12px;
+  border: 1px solid var(--br);
+  border-radius: var(--r-sm);
+  padding: 16px;
+  margin: 0 0 16px;
+}
+.at-campos legend { padding: 0 6px; font-weight: 600; }
+.at-linha { grid-column: 1 / -1; }
+.at-campos .pane-toolbar { margin: 0; }
+#ptab-atendimento [hidden] { display: none; }
+#atMensagem:not(:empty) { margin: 12px 0; }
+#atLinhas td:nth-child(3) { white-space: pre-wrap; overflow-wrap: anywhere; }

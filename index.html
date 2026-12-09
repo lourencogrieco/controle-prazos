@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=74">
+  <link rel="stylesheet" href="style.css?v=75">
 <link rel="stylesheet" href="ng-prazos.css?v=11">
 </head>
 <body>
@@ -2075,38 +2075,50 @@
             <!-- ATENDIMENTO -->
             <div id="ptab-atendimento" class="pasta-pane">
               <div class="pane-toolbar">
-                <label class="search-field">
-                  <svg class="search-ico" width="14" height="14" viewBox="0 0 14 14" fill="none">
-                    <circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.5"/>
-                    <path d="M9.5 9.5l2.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                  </svg>
-                  <input type="text" placeholder="Pesquisar">
-                </label>
-                <button class="btn-outline">Adicionar filtro ▾</button>
-                <button class="btn-primary">+ Cadastrar atendimento</button>
-                <button class="btn-outline">↓ Gerar Relatório</button>
+                <label class="search-field"><input id="atBusca" type="search" aria-label="Pesquisar atendimentos por cliente ou assunto" placeholder="Pesquisar cliente ou assunto"></label>
+                <button type="button" class="btn-outline" id="atFiltrar" aria-expanded="false" aria-controls="atFiltros">Filtros ▾</button>
+                <button type="button" class="btn-primary" id="atNovo" hidden>+ Cadastrar atendimento</button>
+                <button type="button" class="btn-outline" id="atExportar" disabled>↓ Gerar relatório</button>
               </div>
+              <div id="atFiltros" hidden>
+                <div class="pane-toolbar">
+                  <label class="field"><span>Tipo</span><select id="atFiltroTipo"><option value="">Todos</option></select></label>
+                  <label class="field"><span>De</span><input type="date" id="atDe"></label>
+                  <label class="field"><span>Até</span><input type="date" id="atAte"></label>
+                  <button type="button" id="atLimpar" class="btn-outline">Limpar filtros</button>
+                </div>
+              </div>
+              <div id="atCadastro" hidden>
+                <form id="atFormulario">
+                  <fieldset class="at-campos">
+                    <legend>Novo atendimento</legend>
+                    <label class="field"><span>Data e hora (Brasília)</span><input type="datetime-local" name="ocorrido_em" required></label>
+                    <label class="field"><span>Cliente</span><input name="cliente" list="atClientes" required maxlength="500"></label>
+                    <datalist id="atClientes"></datalist>
+                    <label class="field"><span>Tipo</span><select name="tipo" required></select></label>
+                    <label class="field"><span>Duração em minutos (opcional)</span><input type="number" min="1" max="1440" step="1" name="duracao_minutos"></label>
+                    <label class="field at-linha"><span>Assunto</span><textarea name="assunto" required maxlength="2000" rows="2"></textarea></label>
+                    <div class="at-linha pane-toolbar">
+                      <button type="submit" class="btn-primary">Salvar atendimento</button>
+                      <button type="button" id="atCancelar" class="btn-outline">Cancelar</button>
+                    </div>
+                  </fieldset>
+                </form>
+              </div>
+              <div id="atMensagem" role="status" aria-live="polite"></div>
+              <button type="button" id="atRecarregar" class="btn-outline" hidden>Tentar carregar novamente</button>
               <div class="table-scroll">
                 <table>
-                  <thead>
-                    <tr>
-                      <th>Data/Hora</th>
-                      <th>Cliente</th>
-                      <th>Assunto</th>
-                      <th>Tipo</th>
-                      <th>Duração/Timesheet</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr><td colspan="5" class="tbl-empty">Nenhum atendimento encontrado</td></tr>
-                  </tbody>
+                  <thead><tr><th>Data e hora</th><th>Cliente</th><th>Assunto</th><th>Tipo</th><th>Duração</th></tr></thead>
+                  <tbody id="atLinhas"></tbody>
                 </table>
               </div>
               <div class="tbl-pagination">
-                <div class="tbl-pg-left"><span>Linhas por páginas:</span>
-                  <label class="select-field"><select><option>10</option></select></label>
+                <span id="atTotal"></span>
+                <div class="tbl-pg-right">
+                  <button type="button" class="btn-outline" id="atAnterior" disabled>Anterior</button>
+                  <button type="button" class="btn-outline" id="atProxima" disabled>Próxima</button>
                 </div>
-                <div class="tbl-pg-right">Exibindo 0 de 0</div>
               </div>
             </div>
 
@@ -3266,7 +3278,8 @@
 <script src="js/prazos.js?v=72"></script>
 <script src="js/tarefas.js?v=69"></script>
 <script src="js/pastas/lista.js?v=5"></script>
-<script src="js/pastas.js?v=80"></script>
+<script src="js/pastas/atendimento.js?v=1"></script>
+<script src="js/pastas.js?v=81"></script>
 <script src="js/relatorio.js?v=53"></script>
 <script src="js/andamentos.js?v=81"></script>
 <script src="js/andamentos/datajud.js?v=2"></script>

@@ -520,47 +520,48 @@ function _renderInstanciaSuperior(lista, bodyWrapId, bodyId, countId, numId, lab
 
 // ── ANDAMENTO MANUAL ─────────────────────────────────────────────────────────
 
-function _buildProcessoDestinoOptions(pasta, preselectGrau, preselectProcesso) {
+const nomesGrausAndamento = { G1: '1ª instância', G2: '2ª instância / recursal', STJ: 'STJ', STF: 'STF' };
+
+function prepararDestinosAndamento(pasta, grauDaSecao, movimento) {
   const sel = document.getElementById('andManualProcessoDestino');
-  if (!sel) return;
-  sel.innerHTML = '';
-
-  // 1ª Instância — processo principal da pasta
-  const proc1 = pasta?.processo || '';
-  const opt1 = document.createElement('option');
-  opt1.value = `G1|${proc1}`;
-  opt1.textContent = `1ª Instância${proc1 ? ' — ' + proc1 : ''}`;
-  sel.appendChild(opt1);
-
-  // Processos recursais existentes (G2, STJ, STF) extraídos dos andamentos atuais
-  const seen = new Set();
-  (state.andamentosCNJ || []).forEach(a => {
-    if (!a.numero_processo || a.grau === 'G1' || a.grau === 'JE') return;
-    const chave = `${a.grau || 'G2'}|${a.numero_processo}`;
-    if (seen.has(chave)) return;
-    seen.add(chave);
-    const grauLabel = { G2: '2ª Inst.', STJ: 'STJ', STF: 'STF', SUP: 'STJ' }[a.grau] || a.grau;
-    const opt = document.createElement('option');
-    opt.value = chave;
-    opt.textContent = `${grauLabel} — ${a.numero_processo}`;
-    sel.appendChild(opt);
-  });
-
-  // Opções para novo processo
-  ['G2|__novo__', 'STJ|__novo__', 'STF|__novo__'].forEach(val => {
-    const [g] = val.split('|');
-    const label = { G2: '2ª Instância', STJ: 'STJ', STF: 'STF' }[g];
-    const opt = document.createElement('option');
-    opt.value = val;
-    opt.textContent = `+ Novo processo — ${label}`;
-    sel.appendChild(opt);
-  });
-
-  // Preselecionar
-  if (preselectProcesso && preselectGrau) {
-    const target = `${preselectGrau}|${preselectProcesso}`;
-    if ([...sel.options].some(o => o.value === target)) sel.value = target;
+  sel.replaceChildren();
+  const grauCanonico = grau => ({ JE: 'G1', SUP: 'STJ' }[grau] || grau || 'G1');
+  const opcoes = new Map();
+  function adicionar(grau, numero) {
+    grau = grauCanonico(grau);
+    if (grauDaSecao && grau !== grauDaSecao) return;
+    const chave = grau + '|' + (normalizarNumeroProcesso(numero) || numero || '');
+    if (!opcoes.has(chave)) {
+      const valor = grau + '|' + (numero || '');
+      sel.add(new Option([nomesGrausAndamento[grau] || grau, numero].filter(Boolean).join(' — '), valor));
+      opcoes.set(chave, valor);
+    }
+    return opcoes.get(chave);
   }
+
+  adicionar('G1', pasta.processo);
+  for (const v of pasta.processosVinculados || []) {
+    if (v?.numero && ['Incidente', 'Recurso'].includes(v.tipo)) adicionar(grauDoVinculo(v), v.numero);
+  }
+  for (const a of state.andamentosCNJ || []) {
+    if (a.pasta_id === pasta.id && a.numero_processo) adicionar(a.grau, a.numero_processo);
+  }
+  if (movimento) {
+    const atual = adicionar(movimento.grau, movimento.numero_processo);
+    for (const grau of ['G2', 'STJ', 'STF']) {
+      sel.add(new Option('+ Novo processo — ' + nomesGrausAndamento[grau], grau + '|__novo__'));
+    }
+    sel.value = atual;
+    // Uma edição de texto deve preservar o grau e o número originais dos cadastros antigos.
+    sel.selectedOptions[0].value = (movimento.grau || 'G1') + '|' + (movimento.numero_processo || '');
+  } else if (!sel.length) {
+    adicionar(grauDaSecao, '');
+  } else if (sel.length > 1) {
+    sel.insertBefore(new Option('Selecione o processo', ''), sel.firstChild);
+    sel.value = '';
+  }
+  sel.required = true;
+  document.getElementById('andManualDestinoWrap').hidden = sel.length === 1;
   toggleNovoProcessoInput();
 }
 
@@ -571,7 +572,13 @@ function toggleNovoProcessoInput() {
   wrap.style.display = sel.value.includes('__novo__') ? '' : 'none';
 }
 
-function abrirAndamentoManual(grau, numeroProcesso) {
+document.querySelectorAll('[data-andamento-grau]').forEach(botao => {
+  botao.addEventListener('click', () => abrirAndamentoManual(botao.dataset.andamentoGrau));
+});
+
+function abrirAndamentoManual(grau) {
+  if (!podeEditarRegistro()) return toast('Seu perfil permite apenas consultar esta pasta.', 'error');
+  if (!nomesGrausAndamento[grau]) return;
   const pasta = state.pastas.find(p => p.id === state.currentPastaId);
   if (!pasta) { toast('Abra uma pasta primeiro.', 'error'); return; }
   document.getElementById('andManualId').value      = '';
@@ -580,15 +587,16 @@ function abrirAndamentoManual(grau, numeroProcesso) {
   document.getElementById('andManualTipo').value    = '';
   document.getElementById('andManualDesc').value    = '';
   document.getElementById('andManualNovoProcesso').value = '';
-  document.getElementById('andManualModalTitle').textContent = 'Lançar Andamento';
+  document.getElementById('andManualModalTitle').textContent = 'Lançar andamento · ' + nomesGrausAndamento[grau];
   document.getElementById('btnSalvarAndManual').textContent  = 'Salvar';
-  _buildProcessoDestinoOptions(pasta, grau || 'G1', numeroProcesso || pasta?.processo);
+  prepararDestinosAndamento(pasta, grau);
   document.getElementById('modalAndamentoManual').classList.add('open');
 }
 
 document.getElementById('formAndamentoManual').addEventListener('submit', async e => {
   e.preventDefault();
   const btn = document.getElementById('btnSalvarAndManual');
+  if (btn.disabled || !podeEditarRegistro()) return;
   const andId   = document.getElementById('andManualId').value;
   const isEdit  = !!andId;
   btn.disabled = true; btn.textContent = 'Salvando…';
@@ -600,17 +608,18 @@ document.getElementById('formAndamentoManual').addEventListener('submit', async 
     const desc    = document.getElementById('andManualDesc').value.trim();
 
     // Extrair grau e numero_processo do dropdown de processo destino
-    const destino = document.getElementById('andManualProcessoDestino').value || 'G1|';
+    const destino = document.getElementById('andManualProcessoDestino').value;
+    if (!destino) { toast('Selecione o processo de destino.', 'error'); return; }
     const [grau, processoDestino] = destino.split('|');
     let numeroProcesso;
     if (processoDestino === '__novo__') {
       numeroProcesso = (document.getElementById('andManualNovoProcesso').value || '').trim();
       if (!numeroProcesso) { toast('Informe o número do novo processo.', 'error'); return; }
     } else {
-      numeroProcesso = processoDestino || (pasta?.processo || pasta?.numero || '').trim();
+      numeroProcesso = processoDestino;
     }
 
-    if (!pasta) { toast('Pasta não encontrada. Reabra a pasta e tente novamente.', 'error'); return; }
+    if (!pasta || pasta.id !== state.currentPastaId) { toast('Reabra a pasta e tente novamente.', 'error'); return; }
     if (!data || !tipo || !desc) { toast('Preencha data, tipo e descrição do andamento.', 'error'); return; }
 
     if (isEdit) {
@@ -791,13 +800,14 @@ function editarAndamentoAtual() {
   document.getElementById('modalDetalheAndamento').classList.remove('open');
 
   const pasta = state.pastas.find(p => p.id === a.pasta_id);
+  if (!pasta || pasta.id !== state.currentPastaId) return;
   document.getElementById('andManualId').value      = a.id;
   document.getElementById('andManualPastaId').value = a.pasta_id;
   document.getElementById('andManualData').value    = a.data_hora?.slice(0, 10) || '';
   document.getElementById('andManualTipo').value    = a.nome || '';
   document.getElementById('andManualDesc').value    = a.complemento || '';
   document.getElementById('andManualNovoProcesso').value = '';
-  _buildProcessoDestinoOptions(pasta, a.grau || 'G1', a.numero_processo);
+  prepararDestinosAndamento(pasta, null, a);
   document.getElementById('andManualModalTitle').textContent = 'Editar Andamento';
   document.getElementById('btnSalvarAndManual').textContent  = 'Atualizar';
   document.getElementById('modalAndamentoManual').classList.add('open');

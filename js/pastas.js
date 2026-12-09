@@ -594,10 +594,39 @@ function renderSolicitacoesNaPasta() {
   SolicitacoesPasta.atualizar();
 }
 
+const camposTarefasPasta = ['pastaTarefaBusca','pastaTarefaResp','pastaTarefaTipo','pastaTarefaStatus']
+  .map(id => document.getElementById(id));
+let contextoTarefasPasta;
+for (const campo of camposTarefasPasta) {
+  campo.addEventListener(campo.type === 'search' ? 'input' : 'change', renderTarefasNaPasta);
+}
+
+function opcoesTarefasPasta(select, valores, titulo) {
+  const anterior = select.value;
+  const nomes = new Map();
+  for (const nome of valores) if (nome) nomes.set(normalizarResponsavelTarefa(nome), nome);
+  if (anterior && !nomes.has(anterior)) nomes.set(anterior, select.selectedOptions[0].textContent);
+  select.replaceChildren(new Option(titulo, ''));
+  for (const [chave, nome] of [...nomes].sort((a,b) => a[1].localeCompare(b[1], 'pt-BR'))) {
+    select.add(new Option(nome, chave));
+  }
+  select.value = anterior;
+}
+
 function renderTarefasNaPasta() {
   const id = state.currentPastaId;
-  if (!id) return;
-  const lista      = state.tarefas.filter(t => atividadePertenceAPasta(t, id));
+  const contexto = JSON.stringify([state.empresaId, state.user?.id, id]);
+  if (contexto !== contextoTarefasPasta) {
+    for (const campo of camposTarefasPasta) campo.value = '';
+    contextoTarefasPasta = contexto;
+  }
+  const [busca, responsavel, tipo, status] = camposTarefasPasta;
+  const itens = state.empresaId && state.user && state.pastas.some(p => p.id === id)
+    ? state.tarefas.filter(t => atividadePertenceAPasta(t, id)) : [];
+  opcoesTarefasPasta(responsavel, itens.flatMap(responsaveisDaTarefa), 'Todos os responsáveis');
+  opcoesTarefasPasta(tipo, itens.map(t => t.tipo), 'Todos os tipos');
+  const lista = filtrarListaTarefas(itens, busca.value, tipo.value, status.value,
+    responsavel.value ? 'pessoa:' + responsavel.value : '');
   const pendentes  = lista.filter(t => t.status === 'Pendente');
   const andamento  = lista.filter(t => t.status === 'Em andamento');
   const concluidas = lista.filter(t => t.status === 'Concluída');
@@ -611,6 +640,7 @@ function renderTarefasNaPasta() {
   if (el('ptabTarefCountPend'))  el('ptabTarefCountPend').textContent  = pendentes.length;
   if (el('ptabTarefCountAnd'))   el('ptabTarefCountAnd').textContent   = andamento.length;
   if (el('ptabTarefCountConc'))  el('ptabTarefCountConc').textContent  = concluidas.length;
+  updateMobileKanbanCounts();
 }
 
 function abrirModalNovoPrazoNaPasta(pastaId = state.currentPastaId) {

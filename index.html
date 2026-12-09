@@ -2191,6 +2191,12 @@
             <!-- TAREFAS -->
             <div id="ptab-tarefas" class="pasta-pane">
               <div class="pane-toolbar">
+                <label class="search-field"><input id="pastaTarefaBusca" type="search" aria-label="Pesquisar tarefas da pasta" placeholder="Pesquisar tarefa"></label>
+                <label class="select-field"><select id="pastaTarefaResp" aria-label="Responsável"><option value="">Todos os responsáveis</option></select></label>
+                <label class="select-field"><select id="pastaTarefaTipo" aria-label="Tipo de tarefa"><option value="">Todos os tipos</option></select></label>
+                <label class="select-field"><select id="pastaTarefaStatus" aria-label="Situação da tarefa">
+                  <option value="">Todas as situações</option><option value="abertas">Em aberto</option><option>Pendente</option><option>Em andamento</option><option>Concluída</option>
+                </select></label>
                 <span class="pane-count" id="ptabTarefasCount">0 tarefas</span>
                 <button class="btn-primary" onclick="abrirModalNovaTarefaNaPasta()">+ Nova tarefa</button>
               </div>
@@ -3285,11 +3291,11 @@
 <script src="js/intimacoes-unificadas.js?v=2"></script>
 <script src="js/intimacoes.js?v=83"></script>
 <script src="js/prazos.js?v=72"></script>
-<script src="js/tarefas.js?v=69"></script>
+<script src="js/tarefas.js?v=70"></script>
 <script src="js/pastas/lista.js?v=5"></script>
 <script src="js/pastas/atendimento.js?v=1"></script>
 <script src="js/pastas/solicitacoes.js?v=1"></script>
-<script src="js/pastas.js?v=82"></script>
+<script src="js/pastas.js?v=83"></script>
 <script src="js/relatorio.js?v=53"></script>
 <script src="js/andamentos.js?v=81"></script>
 <script src="js/andamentos/datajud.js?v=2"></script>
@@ -3300,7 +3306,7 @@
 <script src="js/financeiro/despesas-baixas.js?v=2"></script>
 <script src="js/financeiro/relatorios.js?v=2"></script>
 <script src="js/financeiro.js?v=73"></script>
-<script src="js/realtime.js?v=75"></script>
+<script src="js/realtime.js?v=76"></script>
 <script src="js/ng-prazos/template.js?v=11"></script>
 <script src="js/ng-prazos/filtros.js?v=9"></script>
 <script src="js/ng-prazos.js?v=27"></script>

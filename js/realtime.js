@@ -63,7 +63,11 @@ function _iniciarRealtime() {
       } else if (eventType === 'DELETE') {
         _stateRemove(state.tarefas, antigo.id);
       }
-      _rtRender('tarefas', () => { renderTarefasAba(); renderDashboard(); window.NGPrazos?.refreshNative(); });
+      _rtRender('tarefas', () => {
+        renderTarefasAba();
+        if (state.currentPastaId) renderTarefasNaPasta();
+        renderDashboard(); window.NGPrazos?.refreshNative();
+      });
     })
 
     // ── Oportunidades (Pipeline CRM) ───────────────────────────────────

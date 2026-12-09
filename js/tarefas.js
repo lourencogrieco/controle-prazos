@@ -43,6 +43,7 @@ document.getElementById('modalNovaTarefa').addEventListener('click', e => {
 document.getElementById('novaTarefaForm').addEventListener('submit', async e => {
   e.preventDefault();
   const btn = document.getElementById('btnSalvarTarefa');
+  if (btn.disabled) return;
   btn.disabled = true; btn.textContent = 'Salvando…';
 
   try {
@@ -62,16 +63,18 @@ document.getElementById('novaTarefaForm').addEventListener('submit', async e => 
       status:      document.getElementById('tStatus').value || 'pendente',
     };
 
+    if (!obj.titulo) { toast('Informe o título da tarefa.', 'error'); return; }
     if (!obj.responsavel) { toast('Selecione o responsável pela tarefa.', 'error'); return; }
     const saveReq = tarefaId
       ? db.from('tarefas_lhub').update(obj).eq('id', tarefaId).eq('empresa_id', state.empresaId)
       : db.from('tarefas_lhub').insert(obj);
     const tOut    = new Promise((_, r) => setTimeout(() => r(new Error('Sem resposta do banco em 12s. Verifique as políticas RLS.')), 12000));
     let { data: salva, error } = await Promise.race([saveReq.select('*').single(), tOut]);
-    if (!tarefaId && obj.intimacao_id && error?.code === '23505') {
-      // Uma resposta perdida pode chegar depois de a criação ter sido confirmada.
-      ({data: salva, error} = await db.from('tarefas_lhub').select('*')
-        .eq('id', obj.id).eq('empresa_id', obj.empresa_id).eq('intimacao_id', obj.intimacao_id).single());
+    if (!tarefaId && error?.code === '23505') {
+      // Reenvio da mesma tentativa após perda da confirmação. Nunca deduplicar pelo título.
+      let consulta = db.from('tarefas_lhub').select('*').eq('id', obj.id).eq('empresa_id', obj.empresa_id);
+      if (obj.intimacao_id) consulta = consulta.eq('intimacao_id', obj.intimacao_id);
+      ({data: salva, error} = await consulta.single());
     }
     if (error) { toast('Erro: ' + error.message, 'error'); return; }
     const nova = dbParaTarefa(salva || obj);
@@ -102,16 +105,17 @@ async function excluirTarefa(id) {
 }
 
 async function alterarStatusTarefa(id, novoStatus) {
-  const { data: salva, error } = await db.from('tarefas_lhub')
-    .update({ status: novoStatus })
-    .eq('id', id)
-    .eq('empresa_id', state.empresaId).select('*').single();
-  if (error) { toast('Erro: ' + error.message, 'error'); return; }
-  const t = state.tarefas.find(x => x.id === id);
-  if (salva) _stateUpsert(state.tarefas, dbParaTarefa(salva));
-  else if (t) {
-    t.status = novoStatus === 'concluida' ? 'Concluída'
-             : novoStatus === 'em_andamento' ? 'Em andamento' : 'Pendente';
+  const empresa = state.empresaId;
+  const usuario = state.user?.id;
+  try {
+    const {data: salva, error} = await db.from('tarefas_lhub').update({status:novoStatus})
+      .eq('id', id).eq('empresa_id', empresa).select('*').single();
+    if (empresa !== state.empresaId || usuario !== state.user?.id) return;
+    if (error || !salva) throw new Error(error?.message || 'Tarefa indisponível.');
+    _stateUpsert(state.tarefas, dbParaTarefa(salva));
+  } catch (erro) {
+    if (empresa !== state.empresaId || usuario !== state.user?.id) return;
+    toast('Não foi possível confirmar a alteração. ' + erro.message, 'error');
   }
   renderTarefasAba(); renderDashboard(); globalThis.NGPrazos?.refreshNative();
   // Se o usuário está na aba de tarefas de uma pasta, atualiza aquele kanban também
@@ -158,7 +162,7 @@ function tarefaCard(t) {
       </button>` : ''}
     </div>` : '';
 
-  return `<article class="tarefa-card ${priorCls}" draggable="true" data-id="${id}" data-status="${escAttr(statusVal)}">
+  return `<article class="tarefa-card ${priorCls}" draggable="${podeEditarRegistro()}" data-id="${id}" data-status="${escAttr(statusVal)}">
     <div class="tarefa-card-header">
       <div class="tarefa-tags">
         <span class="tag ${escAttr(tagInfo.cls)}">${escHtml(tagInfo.label)}</span>
@@ -247,14 +251,20 @@ function tarefasFiltradas() {
   const tipo   = document.getElementById('filtroTarefasTipo')?.value ?? '';
   const status = document.getElementById('filtroTarefasStatus')?.value ?? '';
   const filtro = document.getElementById('filtroTarefasResponsavel')?.value ?? 'meu';
+  return filtrarListaTarefas(state.tarefas, busca, tipo, status, filtro);
+}
+
+function filtrarListaTarefas(tarefas, busca, tipo, status, filtro) {
+  const termo = normalizarResponsavelTarefa(busca);
+  const tipoNormalizado = normalizarResponsavelTarefa(tipo);
   const alvo = filtro === 'meu' ? normalizarResponsavelTarefa(state.meuPerfil?.nome)
     : filtro.startsWith('pessoa:') ? filtro.slice(7) : '';
-  return state.tarefas.filter(t => {
+  return tarefas.filter(t => {
     const nomes = responsaveisDaTarefa(t).map(normalizarResponsavelTarefa);
     const responsavel = filtro === '' || (filtro === 'sem-responsavel' ? !nomes.length : !!alvo && nomes.includes(alvo));
-    const m = !busca || String(t.titulo || '').toLowerCase().includes(busca) || String(t.descricao || '').toLowerCase().includes(busca);
+    const m = !termo || [t.titulo, t.descricao].some(v => normalizarResponsavelTarefa(v).includes(termo));
     const situacao = status === 'abertas' ? t.status !== 'Concluída' : !status || t.status === status;
-    return responsavel && m && (!tipo || t.tipo === tipo) && situacao;
+    return responsavel && m && (!tipoNormalizado || normalizarResponsavelTarefa(t.tipo) === tipoNormalizado) && situacao;
   });
 }
 
@@ -352,13 +362,14 @@ function initTarefaKanbanDrag(containerSelector) {
   // delegação em vez de re-bind a cada re-render
   container.addEventListener('dragstart', e => {
     const card = e.target.closest('.tarefa-card[data-id]');
-    if (!card) return;
+    if (!card || !podeEditarRegistro()) return;
     _dragId = card.dataset.id;
     setTimeout(() => card.classList.add('is-dragging'), 0);
     e.dataTransfer.effectAllowed = 'move';
   });
 
   container.addEventListener('dragend', e => {
+    _dragId = null;
     const card = e.target.closest('.tarefa-card[data-id]');
     if (card) card.classList.remove('is-dragging');
     container.querySelectorAll('.board-col-body.drag-over')
@@ -390,7 +401,7 @@ function initTarefaKanbanDrag(containerSelector) {
     _dragId = null;
     // Não mover se já está na mesma coluna
     const card = container.querySelector(`.tarefa-card[data-id="${id}"]`);
-    if (card?.dataset.status === novoStatus) return;
+    if (!card || card.dataset.status === novoStatus) return;
     await alterarStatusTarefa(id, novoStatus);
   });
 }
@@ -406,7 +417,7 @@ registerTouchKanban('#subtab-tarefas', {
   colTarefasConcluidas: 'concluida',
 }, async (id, novoStatus) => {
   const card = document.querySelector(`#subtab-tarefas .tarefa-card[data-id="${id}"]`);
-  if (card?.dataset.status !== novoStatus) await alterarStatusTarefa(id, novoStatus);
+  if (podeEditarRegistro() && card && card.dataset.status !== novoStatus) await alterarStatusTarefa(id, novoStatus);
 });
 
 registerTouchKanban('#ptab-tarefas', {
@@ -415,5 +426,5 @@ registerTouchKanban('#ptab-tarefas', {
   ptabTarefConcluidas: 'concluida',
 }, async (id, novoStatus) => {
   const card = document.querySelector(`#ptab-tarefas .tarefa-card[data-id="${id}"]`);
-  if (card?.dataset.status !== novoStatus) await alterarStatusTarefa(id, novoStatus);
+  if (podeEditarRegistro() && card && card.dataset.status !== novoStatus) await alterarStatusTarefa(id, novoStatus);
 });

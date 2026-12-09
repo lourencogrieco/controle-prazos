@@ -178,3 +178,21 @@ test('consulta lenta anterior não reabre no painel uma baixa mais recente',asyn
   assert.equal(s.el('#ngp-open').textContent,0);
   assert.equal(s.el('#ngp-done').textContent,2);
 });
+
+test('distribuição de hoje abre a pasta pelo CNJ e omite o atalho se houver ambiguidade', async () => {
+  const s = await setup();
+  const cnj = '0000001-00.2026.8.26.0000';
+  s.data.distributions.push({id:'inicial', cnj, client:'Cliente exemplo', lawyer:'lourenco', filed_on:'2026-12-07'});
+  s.ctx.state = {prazos:[], usuarios:[], pastas:[{id:'p1', numero:'10/2026-1', processo:cnj}]};
+  s.timers[0]();
+  await s.settle();
+  const click = dataset => s.el('ng-prazos-preview').events.click({target:{closest:()=>({dataset,hasAttribute:()=>false})}});
+  await click({view:'iniciais'});
+  assert.equal(s.el('#ngp-distributed').textContent, 1);
+  assert.match(s.el('#ngp-rows').innerHTML, /data-open="inicial"/);
+  await click({open:'inicial'});
+  assert.match(s.el('#ngp-detail').innerHTML, /data-folder="10\/2026-1" data-folder-id="p1"/);
+  s.ctx.state.pastas.push({id:'p2', numero:'10/2026-2', processo:cnj});
+  await click({open:'inicial'});
+  assert.doesNotMatch(s.el('#ngp-detail').innerHTML, /data-folder=/);
+});

@@ -381,9 +381,13 @@
         return;
       }
       if (view === 'iniciais') {
+        const [distribuicao] = prazosComPastaParaConsulta([r], state.pastas);
+        const linkPasta = distribuicao.folderNumber
+          ? `<button type="button" class="secondary" data-folder="${esc(distribuicao.folderNumber)}" data-folder-id="${esc(distribuicao.folder_id)}">Abrir pasta ${esc(distribuicao.folderNumber)}</button>`
+          : '';
         area.innerHTML =
           header +
-          `<h3>${esc(r.client)}</h3><p class="process">${esc(r.cnj)}</p><p class="data">Distribuída em ${day(r.filed_on)}<br>${esc(data.lawyers[r.lawyer])}</p><p class="data">${esc(r.evidence)}</p><p>${esc(r.note)}</p><p class="small muted">Registrado por ${esc(data.lawyers[r.actor] || r.actor)} · ${stamp(r.created)}</p>`;
+          `<h3>${esc(r.client)}</h3><p class="process">${esc(r.cnj)}</p>${linkPasta}<p class="data">Distribuída em ${day(r.filed_on)}<br>${esc(data.lawyers[r.lawyer])}</p><p class="data">${esc(r.evidence)}</p><p>${esc(r.note)}</p><p class="small muted">Registrado por ${esc(data.lawyers[r.actor] || r.actor)} · ${stamp(r.created)}</p>`;
         return;
       }
       area.innerHTML =
@@ -565,7 +569,7 @@
         abrirLista(b.dataset.view);
       } else if (b.dataset.folder) {
         navegarPara('pastas');
-        abrirPasta(b.dataset.folder);
+        abrirPasta(b.dataset.folder, b.dataset.folderId);
       } else if (b.dataset.editNative) {
         abrirModalNovoPrazo(b.dataset.editNative);
       } else if (b.dataset.open) {

@@ -456,8 +456,8 @@ async function excluirPasta(id) {
 // ──────────────────────────────────────────────────────────────────────
 // PASTA DETAIL
 // ──────────────────────────────────────────────────────────────────────
-function abrirPasta(numero) {
-  const p = state.pastas.find(x => x.numero === numero);
+function abrirPasta(numero, pastaId) {
+  const p = state.pastas.find(x => pastaId ? x.id === pastaId : x.numero === numero);
   if (!p) return;
 
   state.currentPastaId = p.id;

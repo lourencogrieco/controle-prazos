@@ -111,6 +111,8 @@ function dbParaPrazo(row) {
 function dbParaIntimacao(row) {
   return {
     id:               row.id,
+    destinatariosConferidos:Array.isArray(row.oabs_destinatarias),
+    oabsDestinatarias:row.oabs_destinatarias || [],
     pastaId:          row.pasta_id_efetiva || row.pasta_id || null,
     dataPublicacao:   row.data_disponibilizacao,
     tribunal:         row.sigla_tribunal || '',
@@ -352,7 +354,7 @@ async function carregarDados() {
     cachedTipos ? Promise.resolve({ data: null }) : db.from('tipos_pasta').select('*').eq('empresa_id', eid).order('codigo'),
     lerPaginasPorId(() => db.from('clientes_lhub').select('*').eq('empresa_id', eid), 'nome'),
     cachedAreas ? Promise.resolve({ data: null }) : db.from('areas_juridicas').select('*').eq('empresa_id', eid).order('ordem'),
-    lerPaginasPorId(() => db.from('intimacoes_com_pasta').select('*').eq('empresa_id', eid), 'data_disponibilizacao', true),
+    lerPaginasPorId(() => db.from('intimacoes_da_caixa').select('*').eq('empresa_id', eid), 'data_disponibilizacao', true),
     db.from('pje_config').select('*').eq('empresa_id', eid).maybeSingle(),
     carregarEventosAgenda(eid),
     db.from('usuarios_empresa').select('id,user_id,nome,email,perfil,area_id').eq('empresa_id', eid).order('nome'),

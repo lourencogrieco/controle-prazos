@@ -20,7 +20,7 @@ let _leituraIntimacoes = 0;
 function atualizarIntimacoesEmTempoReal(eid) {
   const seq = ++_leituraIntimacoes;
   _rtRender('intimacoes', async () => {
-    const {data, error} = await lerPaginasPorId(() => db.from('intimacoes_com_pasta').select('*')
+    const {data, error} = await lerPaginasPorId(() => db.from('intimacoes_da_caixa').select('*')
       .eq('empresa_id', eid), 'data_disponibilizacao', true);
     if (error || seq !== _leituraIntimacoes || state.empresaId !== eid) return;
     state.intimacoes = data.map(dbParaIntimacao);

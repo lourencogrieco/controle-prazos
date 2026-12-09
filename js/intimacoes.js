@@ -107,7 +107,7 @@ function resumoUltimaSyncPJe() {
   const quando = log.created_at ? new Date(log.created_at).toLocaleString('pt-BR') : '—';
   const status = log.ok ? 'ok' : 'com erro';
   const erros = Array.isArray(log.erros) && log.erros.length ? ` · ${log.erros.length} erro(s)` : '';
-  return `Última importação: ${quando} · ${status} · ${log.inseridas || 0} nova(s), ${log.atualizadas || 0} atualizada(s), ${log.ignoradas_arquivadas || 0} preservada(s)${erros}`;
+  return `Última tentativa PJe: ${quando} · ${status} · ${log.inseridas || 0} nova(s), ${log.atualizadas || 0} atualizada(s), ${log.ignoradas_arquivadas || 0} preservada(s)${erros}`;
 }
 
 function pjeOrigemLabel(origem) {
@@ -268,7 +268,16 @@ function textoLegivelIntimacao(texto) {
     .trim();
 }
 
-let paginaDaCaixa = 0, filtroDaCaixa = '';
+let paginaDaCaixa = 0, filtroDaCaixa = '', sessaoDaCaixa = '';
+function filtroDaCaixaPorAdvogado() {
+  const select = document.getElementById('filtroDestinatarioIntimacoes');
+  if (!select) return 'todos';
+  const local = state.empresaId === '12311f74-21af-4a72-9b60-6a06399e7f87';
+  select.closest('label').classList.toggle('hidden', !local);
+  const sessao = JSON.stringify([state.empresaId,state.user?.id]);
+  if (sessao !== sessaoDaCaixa) { select.value = 'meu'; sessaoDaCaixa = sessao; }
+  return local ? select.value : 'todos';
+}
 function mudarPaginaIntimacoes(delta) {
   paginaDaCaixa = Math.max(0, paginaDaCaixa + delta);
   renderIntimacoesAba();
@@ -286,7 +295,16 @@ function renderIntimacoesAba() {
     aviso.textContent = window.NGPrazos?.avisoIntimacoes?.() || '';
     aviso.hidden = !aviso.textContent;
   }
+  const escopo = filtroDaCaixaPorAdvogado();
+  const meuId = escopo === 'meu' ? escopoPessoalIntimacoes() : '';
+  const coleta = document.getElementById('recibosColetaIntimacoes');
+  if (coleta) {
+    const fonte = window.NGPrazos?.fonteIntimacoes?.();
+    coleta.hidden = !fonte;
+    if (fonte) coleta.querySelector('p').textContent = 'Último recibo por advogado (horário de Brasília) · ' + recibosDeColeta(fonte.dados);
+  }
   const base = caixa.filter(i => {
+    if (escopo !== 'todos' && !intimacaoNoEscopo(i, escopo, meuId)) return false;
     if (vinculo === 'vinculadas' && !i.pastaId || vinculo === 'sem_vinculo' && i.pastaId) return false;
     if (de && i.dataPublicacao < de || ate && i.dataPublicacao > ate) return false;
     return !busca || [i.processo,i.orgao,i.tribunal,i.nomeClasse,i.tipoDocumento].some(v => String(v || '').toLowerCase().includes(busca));
@@ -307,8 +325,8 @@ function renderIntimacoesAba() {
 
   const cfg = state.pjeConfig;
   const ultimaSync = cfg?.ultima_sync
-    ? `Última sync: ${new Date(cfg.ultima_sync).toLocaleString('pt-BR')}`
-    : 'Nenhuma sincronização realizada';
+    ? `Última consulta PJe: ${new Date(cfg.ultima_sync).toLocaleString('pt-BR')}`
+    : 'PJe sem consulta confirmada';
   const ultimaImportacao = resumoUltimaSyncPJe();
   const semVinculo = lista.filter(i => !i.pastaId).length;
   const arquivadas = base.filter(i => i.status === 'arquivada').length;
@@ -318,7 +336,7 @@ function renderIntimacoesAba() {
     btnArquivadas.classList.toggle('is-active', status === 'arquivada');
   }
 
-  const chave = JSON.stringify([state.empresaId,busca,status,vinculo,de,ate]);
+  const chave = JSON.stringify([state.empresaId,busca,status,vinculo,de,ate,escopo]);
   if (chave !== filtroDaCaixa) { paginaDaCaixa = 0; filtroDaCaixa = chave; }
   const tamanho = 25;
   paginaDaCaixa = Math.min(paginaDaCaixa, Math.max(0,Math.ceil(lista.length/tamanho)-1));
@@ -339,6 +357,7 @@ function renderIntimacoesAba() {
           .map(([v, t]) => `<option value="${escAttr(v)}"${v === st ? ' selected' : ''}>${escHtml(t)}</option>`)
           .join('');
         const idAttr = escAttr(i.id);
+        const destinatarios = (i.oabsDestinatarias || []).map(oab => ADVOGADOS_INTIMACOES[oab]?.nome).filter(Boolean);
         const pasta = pastaDaIntimacao(i);
         const pastaCell = pasta
           ? `<button class="btn-link-sm int-link" data-action="abrir-pasta" data-pasta-numero="${escAttr(pasta.numero)}" title="Abrir pasta">${escHtml(pasta.numero)}</button>`
@@ -347,6 +366,7 @@ function renderIntimacoesAba() {
         return `<tr data-intimacao-id="${idAttr}" style="cursor:default">
           <td style="font-family:'IBM Plex Mono',monospace;font-size:.7rem;white-space:nowrap">
             <button class="btn-link-sm" data-action="ler" data-id="${idAttr}" title="Ler intimação" style="font-family:inherit;text-align:left">${escHtml(i.processo || '—')}</button>
+            ${window.NGPrazos?.active ? '<small class="intim-destinatarios">' + escHtml(destinatarios.join(', ') || (i.destinatariosConferidos ? 'Outros destinatários' : 'Destinatário a identificar')) + '</small>' : ''}
           </td>
           <td style="font-size:.75rem">${pastaCell}</td>
           <td><span class="badge-tribunal">${escHtml(i.tribunal || '—')}</span></td>
@@ -707,6 +727,7 @@ function lerIntimacao(intim) {
 function linhaPJeParaDb(i) {
   return {
     id: String(i.id),
+    oabs_destinatarias:oabsDoAtoOficial(i),
     empresa_id: state.empresaId,
     data_disponibilizacao: i.data_disponibilizacao,
     sigla_tribunal: i.siglaTribunal,
@@ -726,7 +747,7 @@ function linhaPJeParaDb(i) {
 
 async function importarIntimacoesPJe(rows) {
   if (!rows.length) return { inseridas: 0, atualizadas: 0, ignoradas_arquivadas: 0 };
-  const { data, error } = await db.rpc('importar_intimacoes_pje', { p_rows: rows });
+  const { data, error } = await db.rpc('importar_intimacoes_com_destinatarios', { p_rows: rows });
   if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   return {
@@ -832,11 +853,12 @@ async function sincronizarPJe() {
     console.warn('[pje] Falha na sincronização:', e?.message || e);
     toast('PJe indisponível no momento. Tente novamente mais tarde.', 'error');
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '↻ Sincronizar'; }
+    if (btn) { btn.disabled = false; btn.textContent = '↻ Consultar PJe hoje'; }
   }
 }
 
 document.getElementById('buscaIntimacoes')?.addEventListener('input', renderIntimacoesAba);
+document.getElementById('filtroDestinatarioIntimacoes')?.addEventListener('change', renderIntimacoesAba);
 document.getElementById('filtroIntimacoesStatus')?.addEventListener('change', renderIntimacoesAba);
 document.getElementById('filtroIntimacoesVinculo')?.addEventListener('change', renderIntimacoesAba);
 document.getElementById('filtroIntimacoesDe')?.addEventListener('change', renderIntimacoesAba);

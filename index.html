@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=74">
-<link rel="stylesheet" href="ng-prazos.css?v=9">
+<link rel="stylesheet" href="ng-prazos.css?v=10">
 </head>
 <body>
 <div class="app">
@@ -307,6 +307,16 @@
             <input type="text" id="buscaIntimacoes" placeholder="Pesquisar por processo, órgão ou tribunal">
           </label>
           <label class="select-field">
+            <select id="filtroDestinatarioIntimacoes" aria-label="Advogado destinatário">
+              <option value="meu" selected>Minhas intimações</option>
+              <option value="todos">Todos os advogados</option>
+              <option value="lourenco">Lourenço</option>
+              <option value="lucca">Lucca</option>
+              <option value="jeronimo">Jerônimo</option>
+              <option value="sem_identificacao">Destinatário a identificar</option>
+            </select>
+          </label>
+          <label class="select-field">
             <select id="filtroIntimacoesStatus">
               <option value="">Todos os status</option>
               <option value="pendente">Pendente</option>
@@ -330,11 +340,12 @@
             até <input type="date" id="filtroIntimacoesAte" class="input-sm">
           </label>
 
-          <button class="btn-outline" id="btnSyncPJe" onclick="sincronizarPJe()">↻ Sincronizar</button>
+          <button class="btn-outline" id="btnSyncPJe" onclick="sincronizarPJe()">↻ Consultar PJe hoje</button>
           <button class="btn-outline" id="btnBuscarData" onclick="sincronizarPJeData()">↻ Buscar por data</button>
           <button class="btn-outline" id="btnHistoricoPJe" onclick="abrirModalHistoricoPJe()">Histórico PJe</button>
         </div>
 
+        <details id="recibosColetaIntimacoes" hidden><summary>Coleta automática do DJEN</summary><p></p></details>
         <p id="avisoFonteIntimacoes" role="status" hidden></p>
         <dialog id="detalhe-publicacao-djen" aria-label="Conferir publicação"></dialog>
         <div class="panel" style="padding:0;overflow:hidden">
@@ -3233,11 +3244,11 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/core.js?v=69"></script>
 <script src="js/auth.js?v=66"></script>
-<script src="js/mappers.js?v=80"></script>
+<script src="js/mappers.js?v=81"></script>
 <script src="js/produtividade.js?v=1"></script>
 <script src="js/agenda/filtro.js?v=2"></script>
-<script src="js/dashboard.js?v=74"></script>
-<script src="js/nav.js?v=66"></script>
+<script src="js/dashboard.js?v=75"></script>
+<script src="js/nav.js?v=67"></script>
 <script src="js/prospeccao.js?v=57"></script>
 <script src="js/configuracoes/cadastros.js?v=1"></script>
 <script src="js/configuracoes/clientes.js?v=1"></script>
@@ -3249,8 +3260,8 @@
 <script src="js/agenda.js?v=77"></script>
 <script src="js/prazo-calculo.js?v=2"></script>
 <script src="js/grau-processual.js?v=1"></script>
-<script src="js/intimacoes-unificadas.js"></script>
-<script src="js/intimacoes.js?v=81"></script>
+<script src="js/intimacoes-unificadas.js?v=2"></script>
+<script src="js/intimacoes.js?v=82"></script>
 <script src="js/prazos.js?v=71"></script>
 <script src="js/tarefas.js?v=68"></script>
 <script src="js/pastas/lista.js?v=4"></script>
@@ -3265,7 +3276,7 @@
 <script src="js/financeiro/despesas-baixas.js?v=1"></script>
 <script src="js/financeiro/relatorios.js?v=2"></script>
 <script src="js/financeiro.js?v=73"></script>
-<script src="js/realtime.js?v=74"></script>
+<script src="js/realtime.js?v=75"></script>
 <script src="js/ng-prazos/template.js?v=11"></script>
 <script src="js/ng-prazos/filtros.js?v=9"></script>
 <script src="js/ng-prazos.js?v=25"></script>

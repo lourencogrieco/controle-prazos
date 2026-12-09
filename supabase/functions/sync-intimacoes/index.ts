@@ -191,6 +191,10 @@ serve(async (req) => {
           if (novosItems.length) {
             const rows = novosItems.map((i) => ({
               id:                       i.id,
+              oabs_destinatarias:       Array.isArray(i.destinatarioadvogados) && i.destinatarioadvogados.some((d) => d?.advogado?.numero_oab && d?.advogado?.uf_oab)
+                ? i.destinatarioadvogados.map((d) => String(d?.advogado?.uf_oab ?? "").trim().toUpperCase() +
+                    String(d?.advogado?.numero_oab ?? "").replace(/\D/g, "").replace(/^0+/, ""))
+                    .filter((oab) => ["SP390928","SP487968","SP272305"].includes(oab)) : null,
               empresa_id:               cfg.empresa_id,
               data_disponibilizacao:    i.data_disponibilizacao,
               sigla_tribunal:           i.siglaTribunal,
@@ -208,7 +212,7 @@ serve(async (req) => {
             }));
 
             const { data: importResult, error: importErr } = await db.rpc(
-              "importar_intimacoes_pje",
+              "importar_intimacoes_com_destinatarios",
               { p_rows: rows },
             );
 

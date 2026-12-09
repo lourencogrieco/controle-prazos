@@ -29,3 +29,19 @@ test('outro ato no mesmo processo continua independente, arquivo pessoal preserv
   fonte.destinos.get('72').arquivado=true;
   assert.deepEqual(Array.from(ctx.unificarIntimacoes([outro],fonte),i=>i.id),['99']);
 });
+
+test('cada OAB vê só os seus atos; o ato de dois advogados aparece uma vez na equipe', () => {
+  const fonte=exemplo();
+  fonte.dados.publications[0].oabs_destinatarias=['SP487968','SP272305'];
+  const nativas=[{id:'99',oabsDestinatarias:['SP390928'],status:'pendente'}, {id:'100',status:'cumprida'}];
+  const caixa=ctx.unificarIntimacoes(nativas,fonte);
+  const filtrar=(filtro,perfil)=>caixa.filter(i=>ctx.intimacaoNoEscopo(i,filtro,perfil)).map(i=>i.id).join(',');
+  assert.equal(filtrar('meu','lourenco'),'99');
+  assert.equal(filtrar('meu','lucca'),'71'); assert.equal(filtrar('meu','jeronimo'),'71');
+  assert.equal(filtrar('lucca','lourenco'),'71');
+  assert.equal(caixa.filter(i=>ctx.intimacaoNoEscopo(i,'todos','lucca')).length,3);
+  assert.equal(filtrar('sem_identificacao','lucca'),'100');
+  assert.deepEqual(Array.from(ctx.oabsDoAtoOficial({destinatarioadvogados:[{advogado:{numero_oab:'0487.968',uf_oab:'sp'}},
+    {advogado:{numero_oab:'487968',uf_oab:'RJ'}}]})),['SP487968']);
+  assert.equal(ctx.oabsDoAtoOficial({}),null);
+});

@@ -54,6 +54,8 @@ function _dashboardResponsavelEhUsuario(responsaveis, todos = _dashboardMostrarT
 }
 
 function _dashboardIntimacaoDoUsuario(intimacao) {
+  if (window.NGPrazos?.active && typeof intimacaoNoEscopo === 'function')
+    return intimacaoNoEscopo(intimacao, _dashboardMostrarTodos() ? 'todos' : 'meu', escopoPessoalIntimacoes());
   if (_dashboardVisaoEmpresa()) return true;
   const pasta = state.pastas.find(p => p.id === intimacao?.pastaId);
   return !!pasta && _dashboardResponsavelEhUsuario(pasta.advogado, false);
@@ -168,6 +170,12 @@ function abrirRisco(tipo) {
       const de = document.getElementById('filtroIntimacoesDe');
       const ate = document.getElementById('filtroIntimacoesAte');
       if (st) st.value = 'pendente';
+      const advogado = document.getElementById('filtroDestinatarioIntimacoes');
+      if (advogado) advogado.value = _dashboardMostrarTodos() ? 'todos' : 'meu';
+      const busca = document.getElementById('buscaIntimacoes');
+      const vinculo = document.getElementById('filtroIntimacoesVinculo');
+      if (busca) busca.value = '';
+      if (vinculo) vinculo.value = '';
       if (de) de.value = '';
       if (ate) ate.value = '';
       renderIntimacoesAba();

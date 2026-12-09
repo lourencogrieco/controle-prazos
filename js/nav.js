@@ -9,7 +9,11 @@ document.querySelectorAll('.subtab[data-subtab]').forEach(btn => {
     document.getElementById(`subtab-${btn.dataset.subtab}`)?.classList.remove('hidden');
     if (btn.dataset.subtab === 'prazos') window.NGPrazos?.showToday();
     if (btn.dataset.subtab === 'tarefas')    { renderTarefasAba(); initMobileKanbanNav(); }
-    if (btn.dataset.subtab === 'intimacoes') renderIntimacoesAba();
+    if (btn.dataset.subtab === 'intimacoes') {
+      const advogado = document.getElementById('filtroDestinatarioIntimacoes');
+      if (advogado) advogado.value = 'meu';
+      renderIntimacoesAba();
+    }
   });
 });
 

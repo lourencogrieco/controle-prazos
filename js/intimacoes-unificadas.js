@@ -1,3 +1,39 @@
+const ADVOGADOS_INTIMACOES = {
+  SP390928:{id:'lourenco',nome:'Lourenço'},
+  SP487968:{id:'lucca',nome:'Lucca'},
+  SP272305:{id:'jeronimo',nome:'Jerônimo'}
+};
+
+function oabsDoAtoOficial(ato) {
+  if (!Array.isArray(ato.destinatarioadvogados) || !ato.destinatarioadvogados.some(item =>
+    item?.advogado?.numero_oab && item?.advogado?.uf_oab)) return null;
+  return [...new Set(ato.destinatarioadvogados.map(item => {
+    const a = item?.advogado || {};
+    return String(a.uf_oab || '').trim().toUpperCase() + String(a.numero_oab || '').replace(/\D/g,'').replace(/^0+/,'');
+  }).filter(oab => Object.hasOwn(ADVOGADOS_INTIMACOES,oab)))];
+}
+
+function intimacaoNoEscopo(item, filtro, meuId) {
+  if (filtro === 'todos') return true;
+  const advogados = (item.oabsDestinatarias || []).map(oab => ADVOGADOS_INTIMACOES[oab]?.id).filter(Boolean);
+  return filtro === 'sem_identificacao' ? !advogados.length && !item.destinatariosConferidos : advogados.includes(filtro === 'meu' ? meuId : filtro);
+}
+
+function escopoPessoalIntimacoes() {
+  const perfil = state.meuPerfil;
+  return window.NGPrazos?.fonteIntimacoes?.()?.dados.user.id ||
+    indiceResponsaveisPainel(state.usuarios)(perfil?.nome)[0] || '';
+}
+
+function recibosDeColeta(dados) {
+  const formato = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',
+    hour:'2-digit',minute:'2-digit', hour12:false});
+  return Object.values(ADVOGADOS_INTIMACOES).map(({id,nome}) => {
+    const data = new Date(dados?.meta?.['djen_report_' + id] || '');
+    return nome + ' ' + (Number.isFinite(data.getTime()) ? formato.format(data) : 'sem recibo');
+  }).join(' · ');
+}
+
 function explicarConferenciaPrazo(motivo) {
   if (motivo === 'Também encontrado pela Aia: aguardar/vincular o lançamento dela, sem duplicar.')
     return 'Lourenço está entre os destinatários. Confira se a Aia já lançou este prazo.';
@@ -58,7 +94,8 @@ function unificarIntimacoes(nativas, fonte, prazosNativos = []) {
         link:doc.link, tipoDocumento:doc.tipoDocumento, nomeClasse:doc.nomeClasse, status:'pendente'};
       for (const id of grupo) itens.delete(id);
       const status = linha.status === 'pendente' && (t || temPrazoNativo) ? 'prazo_agendado' : linha.status;
-      itens.set(String(linha.id), {...linha,...meta,status, conferirPrazo:meta.conferirPrazo && linha.status !== 'cumprida'});
+      const oabsDestinatarias = [...new Set([...(p.oabs_destinatarias || []),...(linha.oabsDestinatarias || [])])];
+      itens.set(String(linha.id), {...linha,...meta,status,oabsDestinatarias,destinatariosConferidos:linha.destinatariosConferidos || Array.isArray(p.oabs_destinatarias), conferirPrazo:meta.conferirPrazo && linha.status !== 'cumprida'});
     }
   }
   return [...itens.values()].sort((a,b) => String(b.dataPublicacao).localeCompare(String(a.dataPublicacao)));

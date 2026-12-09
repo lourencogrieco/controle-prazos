@@ -86,6 +86,7 @@ function renderModelosDocumentos() {
 
 function abrirModalModeloDocumento(id) {
   const m = id ? state.modelosDocumentos.find(x => x.id === id) : null;
+  if (id && !m) return toast('Modelo indisponível. Atualize a lista.', 'error');
   renderModeloVariaveisDisponiveis();
   document.getElementById('modeloModalTitulo').textContent = m ? 'Editar modelo' : 'Novo modelo';
   document.getElementById('modeloId').value = m?.id || '';

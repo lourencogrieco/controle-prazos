@@ -7,6 +7,7 @@ function popularSelectResponsaveisTarefa(valorAtual) {
 
 function abrirModalNovaTarefa(id) {
   const t = id ? state.tarefas.find(x => x.id === id) : null;
+  if (id && !t) return toast('Tarefa indisponível. Atualize a lista.', 'error');
   document.getElementById('tarefaIntimacaoId').value = t?.intimacaoId || '';
   document.getElementById('tarefaId').dataset.novoId = id || uid();
   document.querySelector('#modalNovaTarefa .modal-head h3').textContent = t ? 'Editar Tarefa' : 'Nova Tarefa';

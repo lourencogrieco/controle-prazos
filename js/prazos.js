@@ -19,6 +19,7 @@ function popularResponsaveisDatalist(areaId) {
 // Modal completo de prazo
 function abrirModalNovoPrazo(id) {
   const p = id ? state.prazos.find(x => x.id === id) : null;
+  if (id && !p) return toast('Prazo indisponível. Atualize a lista.', 'error');
   document.querySelector('#modalNovoPrazo .modal-head h3').textContent = p ? 'Editar Prazo' : 'Novo Prazo';
   popularSelectsPastas({ prazoPastaSelect: p?.pastaId || '' });
   const campoId = document.getElementById('prazoId');

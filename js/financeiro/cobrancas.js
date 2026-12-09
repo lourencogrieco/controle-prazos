@@ -2,6 +2,7 @@
 
 function abrirModalCobranca(id) {
   const c = id ? (state.cobrancas || []).find(x => x.id === id) : null;
+  if (id && !c) return toast('Cobrança indisponível. Atualize a lista.', 'error');
   document.getElementById('cobId').value           = c?.id || '';
   document.getElementById('cobDescricao').value    = c?.descricao || '';
   document.getElementById('cobClienteNome').value  = c?.clienteNome || '';

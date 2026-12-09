@@ -32,6 +32,20 @@ function destinoPublicacaoTJSP(intim) {
 
 function destinoDaIntimacao(intim) {
   if (String(intim.tribunal || '').toLowerCase().includes('tjsp')) return destinoPublicacaoTJSP(intim);
+  const tribunal = String(intim.tribunal || '').trim().toLowerCase();
+  if (tribunal.includes('trf') || tribunal === 'stj') {
+    // O destino vem do ato. Uma região federal não pode herdar o endereço de outra.
+    let link;
+    try { link = new URL(String(intim.link || '').replace(/&amp;/gi, '&')); }
+    catch { return null; }
+    const regiao = tribunal.match(/trf[ -]?([1-6])\b/);
+    const dominio = regiao ? 'trf' + regiao[1] + '.jus.br' : tribunal === 'stj' ? 'stj.jus.br' : '';
+    const doTribunal = dominio && (link.hostname === dominio || link.hostname.endsWith('.' + dominio));
+    if (link.protocol !== 'https:' || link.username || link.password || link.port ||
+        (!doTribunal && !['comunica.pje.jus.br','comunicaapi.pje.jus.br'].includes(link.hostname)) ||
+        link.pathname === '/' || link.pathname.startsWith('/SCON/')) return null;
+    return {url: link.href, rotulo: 'Ver publicação'};
+  }
   const url = safeExternalUrl(linkProcesso(intim.processo, intim.tribunal)) || safeExternalUrl(intim.link);
   return url ? {url, rotulo:'Ver processo'} : null;
 }
@@ -49,12 +63,6 @@ function linkProcesso(processo, tribunal) {
   }
   if (trib.includes('tjrs')) {
     return `https://www.tjrs.jus.br/site_php/consulta/consulta_processo.php?NUMPROC=${encodeURIComponent(processo)}`;
-  }
-  if (trib.includes('stj')) {
-    return `https://processo.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=${encodeURIComponent(processo)}`;
-  }
-  if (trib.includes('trf')) {
-    return `https://eproc.trf1.jus.br/eproc/externo_controlador.php?acao=processo_consulta_publica&num_processo=${encodeURIComponent(processo)}`;
   }
   return null;
 }

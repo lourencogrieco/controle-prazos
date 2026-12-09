@@ -185,6 +185,7 @@ function _initPipelineDrag() {
 
 function abrirModalOportunidade(id) {
   const o = id ? (state.oportunidades || []).find(x => x.id === id) : null;
+  if (id && !o) return toast('Oportunidade indisponível. Atualize a lista.', 'error');
   document.getElementById('oportId').value           = o?.id || '';
   document.getElementById('oportTitulo').value       = o?.titulo || '';
   document.getElementById('oportArea').value         = o?.area || '';

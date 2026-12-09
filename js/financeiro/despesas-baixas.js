@@ -2,6 +2,7 @@
 
 function abrirModalDespesa(id) {
   const d = id ? (state.despesas || []).find(x => x.id === id) : null;
+  if (id && !d) return toast('Despesa indisponível. Atualize a lista.', 'error');
   document.getElementById('despId').value          = d?.id || '';
   document.getElementById('despDescricao').value   = d?.descricao || '';
   document.getElementById('despClienteNome').value = d?.clienteNome || '';

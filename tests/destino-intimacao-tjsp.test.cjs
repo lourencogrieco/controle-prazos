@@ -34,3 +34,13 @@ test('sem destino inequívoco não oferece atalho para outro processo, portal ou
     assert.equal(destino(link), null);
   }
 });
+
+test('o atalho federal segue a publicação da região correta e nunca aponta outra região ou pesquisa de acórdãos', () => {
+  const link = 'https://pje1g.trf3.jus.br/pje/ConsultaPublica/DetalheProcessoConsultaPublica/documentoExemplo';
+  assert.equal(ctx.destinoDaIntimacao({tribunal:'TRF3', processo, link}).url, link);
+  assert.equal(ctx.destinoDaIntimacao({tribunal:'TRF3', processo, link}).rotulo, 'Ver publicação');
+  for (const invalido of [undefined, link.replace('trf3','trf1'), link.replace('jus.br','jus.br.example.invalid')])
+    assert.equal(ctx.destinoDaIntimacao({tribunal:'TRF3', processo, link:invalido}),null);
+  assert.equal(ctx.destinoDaIntimacao({tribunal:'STJ', processo}),null);
+  assert.equal(ctx.destinoDaIntimacao({tribunal:'STJ', processo, link:'https://processo.stj.jus.br/SCON/pesquisar.jsp'}),null);
+});

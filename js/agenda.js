@@ -275,6 +275,7 @@ function corDot(tipo) {
 // ── Abre modal de evento ───────────────────────────────────────────────
 function abrirModalEvento(id) {
   const evento = id ? agendaEventos.find(e => e.id === id) : null;
+  if (id && !evento) return toast('Compromisso indisponível. Atualize a agenda.', 'error');
   const form = document.getElementById('eventoForm');
   if (!document.getElementById('evId')) {
     form.insertAdjacentHTML('afterbegin', '<input type="hidden" id="evId">');

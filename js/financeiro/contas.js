@@ -2,6 +2,7 @@
 
 function abrirModalContaPagar(id) {
   const c = id ? (state.contasPagar || []).find(x => x.id === id) : null;
+  if (id && !c) return toast('Conta indisponível. Atualize a lista.', 'error');
   document.getElementById('contId').value          = c?.id || '';
   document.getElementById('contDescricao').value   = c?.descricao || '';
   document.getElementById('contTipo').value        = c?.tipo || '';

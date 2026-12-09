@@ -23,6 +23,6 @@
 ## Pontos que merecem outra etapa
 
 - **Pastas → Atendimento** foi concluído na etapa seguinte. O cadastro grava na pasta aberta. Busca por cliente ou assunto, tipo e intervalo de datas filtram a lista e o relatório CSV completo. Os testes com PostgreSQL descartável e navegador estão em `tests/atendimento-pasta.sql` e `tests/atendimento-pasta.browser.cjs`.
-- Em **Pastas → Solicitações**, a busca, o filtro e o seletor de usuários são controles estáticos. A consulta e o vínculo dos prazos desta aba foram corrigidos nesta etapa.
+- **Pastas → Solicitações** usa os prazos da pasta aberta. Busca, situação, prazo fatal e responsável filtram juntos os cartões e suas contagens. O teste isolado de duas pastas está em `tests/solicitacoes-pasta.browser.cjs`.
 - No salvamento de pastas, a função legada de busca de sessão também examina chaves de outros projetos presentes na mesma origem. Revisar essa recuperação de sessão e sua relação com renovação e troca de usuário em uma etapa de autenticação.
 - O teste de rotas não mede a disponibilidade atual dos tribunais, a entrega real de avisos, a execução agendada na VPS nem a restauração do banco do escritório. Esses itens exigem evidências operacionais próprias. Nenhum lançamento ou compromisso real foi usado para os ensaios.

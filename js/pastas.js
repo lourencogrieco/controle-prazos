@@ -591,44 +591,7 @@ function renderPrazosNaPasta() {
 }
 
 function renderSolicitacoesNaPasta() {
-  const id = state.currentPastaId;
-  if (!id) return;
-  const {nativos, integrados, advogados} = prazosDaPasta(id);
-  const lista = nativos.concat(integrados.map(t => ({
-    id: t.id, tipoPrazo: t.title, cliente: t.client, prazoFatal: t.final_due,
-    responsavel: t.responsibleLabel || advogados[t.lawyer], status: t.phase
-  })));
-  const pendentes  = lista.filter(p => p.status === 'Pendente' || p.status === 'Atrasado');
-  const andamento  = lista.filter(p => ['Em andamento', 'Em elaboração', 'Aguardando protocolo', 'Baixa em conferência'].includes(p.status));
-  const concluidos = lista.filter(p => p.status === 'Concluído');
-  const empty = label => `<div class="empty-state">${label}</div>`;
-
-  const makeCard = p => {
-    const diff = p.prazoFatal ? daysUntil(p.prazoFatal) : 99;
-    const daysCls = diff < 0 ? 'req-days--vencido' : diff <= 3 ? 'req-days--urgente' : diff <= 10 ? 'req-days--aviso' : 'req-days--ok';
-    return `<article class="req-card${diff <= 3 ? ' req-card--urgent' : ''}" data-id="${escAttr(p.id)}">
-      <div class="req-row-top">
-        <div class="req-tags-inline">
-          <span class="tag tag--area">Prazo</span>
-          <span class="tag tag--type">${escHtml(p.tipoPrazo)}</span>
-        </div>
-        <button type="button" class="btn-link-sm" onclick="navegarParaPrazo('${escAttr(p.id)}')">Abrir prazo</button>
-      </div>
-      <div class="req-row-main"><span class="req-client">${escHtml(p.cliente)}</span></div>
-      <div class="req-row-foot">
-        <span class="req-days ${daysCls}">${p.prazoFatal ? formatDate(p.prazoFatal) : '—'}</span>
-        <div class="req-foot-right">${avatarGroup(p.responsavel)}</div>
-      </div>
-    </article>`;
-  };
-
-  const el = id => document.getElementById(id);
-  if (el('ptabSolPendentes'))  el('ptabSolPendentes').innerHTML  = pendentes.length  ? pendentes.map(makeCard).join('')  : empty('Nenhum prazo pendente.');
-  if (el('ptabSolAndamento'))  el('ptabSolAndamento').innerHTML  = andamento.length  ? andamento.map(makeCard).join('')  : empty('Nenhum em andamento.');
-  if (el('ptabSolConcluido'))  el('ptabSolConcluido').innerHTML  = concluidos.length ? concluidos.map(makeCard).join('') : empty('Nenhum concluído.');
-  if (el('ptabSolCountPend'))  el('ptabSolCountPend').textContent  = pendentes.length;
-  if (el('ptabSolCountAnd'))   el('ptabSolCountAnd').textContent   = andamento.length;
-  if (el('ptabSolCountConc'))  el('ptabSolCountConc').textContent  = concluidos.length;
+  SolicitacoesPasta.atualizar();
 }
 
 function renderTarefasNaPasta() {

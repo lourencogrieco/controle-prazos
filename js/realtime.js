@@ -20,8 +20,8 @@ let _leituraIntimacoes = 0;
 function atualizarIntimacoesEmTempoReal(eid) {
   const seq = ++_leituraIntimacoes;
   _rtRender('intimacoes', async () => {
-    const {data, error} = await db.from('intimacoes_com_pasta').select('*')
-      .eq('empresa_id', eid).order('data_disponibilizacao', {ascending:false}).order('id', {ascending:false}).limit(200);
+    const {data, error} = await lerPaginasPorId(() => db.from('intimacoes_com_pasta').select('*')
+      .eq('empresa_id', eid), 'data_disponibilizacao', true);
     if (error || seq !== _leituraIntimacoes || state.empresaId !== eid) return;
     state.intimacoes = data.map(dbParaIntimacao);
     renderIntimacoesAba(); renderNavBadges(); renderDashboard();

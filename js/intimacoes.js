@@ -97,7 +97,8 @@ function isGrauRecursal(grau) {
 }
 
 function intimacaoPorId(id) {
-  return state.intimacoes.find(i => mesmoIdIntimacao(i.id, id)) || null;
+  const itens = typeof caixaDeIntimacoes === 'function' ? caixaDeIntimacoes() : state.intimacoes;
+  return itens.find(i => mesmoIdIntimacao(i.id, id)) || null;
 }
 
 function resumoUltimaSyncPJe() {
@@ -267,6 +268,11 @@ function textoLegivelIntimacao(texto) {
     .trim();
 }
 
+let paginaDaCaixa = 0, filtroDaCaixa = '';
+function mudarPaginaIntimacoes(delta) {
+  paginaDaCaixa = Math.max(0, paginaDaCaixa + delta);
+  renderIntimacoesAba();
+}
 function renderIntimacoesAba() {
   const busca  = (document.getElementById('buscaIntimacoes')?.value ?? '').toLowerCase();
   const status = document.getElementById('filtroIntimacoesStatus')?.value ?? '';
@@ -274,42 +280,60 @@ function renderIntimacoesAba() {
   const de     = document.getElementById('filtroIntimacoesDe')?.value ?? '';
   const ate    = document.getElementById('filtroIntimacoesAte')?.value ?? '';
 
-  const lista = state.intimacoes.filter(i => {
-    const st = i.status || 'pendente';
-    if (!status && st === 'arquivada') return false;
-    const temPasta = !!pastaDaIntimacao(i);
-    if (vinculo === 'vinculadas' && !temPasta) return false;
-    if (vinculo === 'sem_vinculo' && temPasta) return false;
-    const m = !busca ||
-      String(i.processo || '').toLowerCase().includes(busca) ||
-      String(i.orgao || '').toLowerCase().includes(busca) ||
-      String(i.tribunal || '').toLowerCase().includes(busca) ||
-      String(i.nomeClasse || '').toLowerCase().includes(busca) ||
-      String(i.tipoDocumento || '').toLowerCase().includes(busca);
-    const dataOk = (!de || i.dataPublicacao >= de) && (!ate || i.dataPublicacao <= ate);
-    return m && (!status || st === status) && dataOk;
+  const caixa = typeof caixaDeIntimacoes === 'function' ? caixaDeIntimacoes() : state.intimacoes;
+  const aviso = document.getElementById('avisoFonteIntimacoes');
+  if (aviso) {
+    aviso.textContent = window.NGPrazos?.avisoIntimacoes?.() || '';
+    aviso.hidden = !aviso.textContent;
+  }
+  const base = caixa.filter(i => {
+    if (vinculo === 'vinculadas' && !i.pastaId || vinculo === 'sem_vinculo' && i.pastaId) return false;
+    if (de && i.dataPublicacao < de || ate && i.dataPublicacao > ate) return false;
+    return !busca || [i.processo,i.orgao,i.tribunal,i.nomeClasse,i.tipoDocumento].some(v => String(v || '').toLowerCase().includes(busca));
   });
+  const ativas = base.filter(i => i.status !== 'arquivada' && !i.arquivoPessoal);
+  const conferir = ativas.filter(i => i.conferirPrazo);
+  const opcao = document.querySelector('#filtroIntimacoesStatus option[value="conferir_prazo"]');
+  if (opcao) {
+    opcao.hidden = !window.NGPrazos?.active;
+    opcao.textContent = window.NGPrazos?.avisoIntimacoes?.() ? 'Conferir prazo' : 'Conferir prazo (' + conferir.length + ')';
+  }
+  const pessoal = document.querySelector('#filtroIntimacoesStatus option[value="arquivo_pessoal"]');
+  if (pessoal) pessoal.hidden = !window.NGPrazos?.active;
+  const lista = status === 'conferir_prazo' ? conferir
+    : status === 'arquivada' ? base.filter(i => i.status === 'arquivada')
+    : status === 'arquivo_pessoal' ? base.filter(i => i.arquivoPessoal)
+    : ativas.filter(i => !status || (i.status || 'pendente') === status);
 
   const cfg = state.pjeConfig;
   const ultimaSync = cfg?.ultima_sync
     ? `Última sync: ${new Date(cfg.ultima_sync).toLocaleString('pt-BR')}`
     : 'Nenhuma sincronização realizada';
   const ultimaImportacao = resumoUltimaSyncPJe();
-  const semVinculo = state.intimacoes.filter(i =>
-    (i.status || 'pendente') !== 'arquivada' && !pastaDaIntimacao(i)
-  ).length;
-  const arquivadas = state.intimacoes.filter(i => (i.status || 'pendente') === 'arquivada').length;
+  const semVinculo = lista.filter(i => !i.pastaId).length;
+  const arquivadas = base.filter(i => i.status === 'arquivada').length;
   const btnArquivadas = document.getElementById('btnVerArquivadas');
   if (btnArquivadas) {
     btnArquivadas.textContent = status === 'arquivada' ? 'Voltar ao acompanhamento' : `Arquivadas (${arquivadas})`;
     btnArquivadas.classList.toggle('is-active', status === 'arquivada');
   }
 
+  const chave = JSON.stringify([state.empresaId,busca,status,vinculo,de,ate]);
+  if (chave !== filtroDaCaixa) { paginaDaCaixa = 0; filtroDaCaixa = chave; }
+  const tamanho = 25;
+  paginaDaCaixa = Math.min(paginaDaCaixa, Math.max(0,Math.ceil(lista.length/tamanho)-1));
+  const inicio = paginaDaCaixa*tamanho;
+  const paginacao = document.getElementById('paginacaoIntimacoes');
+  if (paginacao) {
+    paginacao.hidden = lista.length <= tamanho;
+    paginacao.querySelector('[data-anterior]').disabled = inicio === 0;
+    paginacao.querySelector('[data-proxima]').disabled = inicio+tamanho >= lista.length;
+  }
   document.getElementById('intimacoesInfo').textContent =
-    `${lista.length} registro${lista.length !== 1 ? 's' : ''} · ${semVinculo} sem pasta · ${ultimaSync}${ultimaImportacao ? ' · ' + ultimaImportacao : ''}`;
+    `${lista.length > tamanho ? (inicio+1) + '–' + Math.min(inicio+tamanho,lista.length) + ' de ' : ''}${lista.length} registro${lista.length !== 1 ? 's' : ''} · ${semVinculo} sem pasta · ${ultimaSync}${ultimaImportacao ? ' · ' + ultimaImportacao : ''}`;
 
   document.getElementById('tabelaIntimacoes').innerHTML = lista.length
-    ? lista.map(i => {
+    ? lista.slice(inicio,inicio+tamanho).map(i => {
         const st   = i.status || 'pendente';
         const opts = Object.entries(INTIM_STATUS_LABEL)
           .map(([v, t]) => `<option value="${escAttr(v)}"${v === st ? ' selected' : ''}>${escHtml(t)}</option>`)
@@ -334,10 +358,12 @@ function renderIntimacoesAba() {
             <select class="intim-status-sel" data-id="${idAttr}" style="font-size:.72rem;padding:3px 6px;background:var(--bg);border:1px solid var(--br);border-radius:2px;color:inherit;cursor:pointer">
               ${opts}
             </select>
+            ${i.canceladaNaOrigem ? '<span class="intim-motivo">Cancelada na origem</span>' : ''}
+            ${i.conferirPrazo ? '<span class="intim-motivo"><strong>Conferir prazo</strong><br>' + escHtml(i.motivoPrazo) + '</span>' : ''}
           </td>
           <td style="white-space:nowrap">
             <button class="btn-link-sm" data-action="ler" data-id="${idAttr}" title="Ler texto">Ler</button>
-            <button class="btn-link-sm" data-action="criar-prazo" data-id="${idAttr}" title="Criar prazo" style="margin-left:6px">+ Prazo</button>
+            <button class="btn-link-sm" data-action="criar-prazo" data-id="${idAttr}" title="Abrir providência de prazo" style="margin-left:6px">${i.publicacaoVps ? (i.arquivoPessoal ? 'Restaurar / conferir' : i.prazoVinculado ? 'Ver prazo' : 'Analisar prazo') : '+ Prazo'}</button>
             <button class="btn-link-sm" data-action="criar-tarefa" data-id="${idAttr}" title="Criar tarefa" style="margin-left:4px">+ Tarefa</button>
           </td>
           <td>${destino ? `<a href="${escAttr(destino.url)}" target="_blank" rel="noopener noreferrer" class="int-link">${escHtml(destino.rotulo)} ↗</a>` : '<span title="A publicação não traz um link direto confirmado">—</span>'}</td>
@@ -379,6 +405,11 @@ function alternarIntimacoesArquivadas() {
 }
 
 async function alterarStatusIntimacao(id, novoStatus, selectEl) {
+  const origem = intimacaoPorId(id);
+  if (origem?.soVps && !await prepararRegistroDaIntimacao(origem)) {
+    if (selectEl) selectEl.value = origem.status;
+    return;
+  }
   const item = state.intimacoes.find(i => mesmoIdIntimacao(i.id, id));
   const statusAnterior = item?.status || 'pendente';
   const rowEl = document.querySelector(`tr[data-intimacao-id="${CSS.escape(id)}"]`);
@@ -398,7 +429,7 @@ async function alterarStatusIntimacao(id, novoStatus, selectEl) {
   }
 
   if (novoStatus === 'arquivada') {
-    state.intimacoes = state.intimacoes.filter(i => !mesmoIdIntimacao(i.id, id));
+    if (item) item.status = 'arquivada';
   } else if (item) {
     item.status = row.status_lhub || (row.lida ? 'cumprida' : 'pendente');
     item.arquivadaEm = row.arquivada_em || null;
@@ -546,6 +577,7 @@ async function salvarVinculoIntimacao() {
   const btn = document.getElementById('btnSalvarVinculoIntimacao');
   if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
   try {
+    if (_intimacaoVinculoAtual?.soVps && !await prepararRegistroDaIntimacao(_intimacaoVinculoAtual)) return;
     const { data, error } = await db.rpc('vincular_intimacao_pasta', {
       p_intimacao_id: id,
       p_pasta_id: pastaId,
@@ -607,6 +639,14 @@ async function removerVinculoIntimacao() {
 }
 
 function criarPrazoDaIntimacao(intim) {
+  if (window.NGPrazos?.active) {
+    const aviso = window.NGPrazos.avisoIntimacoes?.();
+    if (!window.NGPrazos.fonteIntimacoes?.() || aviso?.includes('indisponíveis') || aviso?.includes('Não foi possível')) {
+      toast('Aguarde a conferência dos prazos já vinculados antes de lançar.', 'error'); return;
+    }
+    const id = intim.publicacaoVps || intimacaoPorId(intim.id)?.publicacaoVps;
+    if (id && window.NGPrazos.abrirPublicacao(id)) return;
+  }
   // Abre o modal via função oficial (configura pickers, permissões, etc.)
   abrirModalNovoPrazo(null);
   popularRespPicker('prazoRespPicker', state.meuPerfil?.nome || '', state.usuarios);
@@ -626,7 +666,8 @@ function criarPrazoDaIntimacao(intim) {
   preencherPrazoSugerido();
 }
 
-function criarTarefaDaIntimacao(intim) {
+async function criarTarefaDaIntimacao(intim) {
+  if (intim.soVps && !await prepararRegistroDaIntimacao(intim)) return;
   // Abre o modal via função oficial (configura pickers, seletores, etc.)
   abrirModalNovaTarefa(null);
   popularSelectResponsaveisTarefa(state.meuPerfil?.nome || '');
@@ -773,12 +814,6 @@ async function sincronizarPJeData() {
 
 async function sincronizarPJe() {
   const hoje = new Date().toISOString().slice(0, 10);
-  // Preenche os campos de data com hoje e dispara a busca
-  const elDe  = document.getElementById('filtroIntimacoesDe');
-  const elAte = document.getElementById('filtroIntimacoesAte');
-  if (elDe)  elDe.value  = hoje;
-  if (elAte) elAte.value = hoje;
-
   const btn = document.getElementById('btnSyncPJe');
   if (btn) { btn.disabled = true; btn.textContent = 'Sincronizando…'; }
   try {

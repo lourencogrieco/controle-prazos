@@ -1,0 +1,21 @@
+--- a/server.py
++++ b/server.py
+@@ -5,6 +5,7 @@
+ from urllib.parse import urlsplit,parse_qs
+ import auth
+ from legalhub import LegalHub
++from recibos import anexar_recibos
+ from folder_distributions import confirmed_folders,reconcile
+ from store import Store,Conflict
+ from sync import Bridge,Synchronizer
+@@ -73,7 +74,9 @@
+      except Exception:
+       logging.warning('Falha ao conferir as distribuições confirmadas nas pastas.')
+       warning='Não foi possível atualizar as distribuições das pastas. A próxima consulta tentará novamente.'
+-    return self.output(200,dict(store.snapshot(),user=user,distribution_warning=warning))
++    snapshot=store.snapshot()
++    if user.get('legalhub'):anexar_recibos(store,snapshot['publications'])
++    return self.output(200,dict(snapshot,user=user,distribution_warning=warning))
+    if route.startswith('/api/originals/'):
+     return self.output(200,{'originals':store.originals(route.split('/')[-1])})
+    if route.startswith('/api/history/'):

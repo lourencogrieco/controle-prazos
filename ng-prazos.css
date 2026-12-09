@@ -15,7 +15,6 @@
 #ng-prazos-preview .chrome{position:static}#ng-prazos-preview[hidden]{display:none!important}
 
 #ng-prazos-preview .summary button:hover{border-color:var(--p-brand);background:var(--p-soft)}
-#lhub-publicacoes-prazos[hidden]{display:none}
 
 /* A lista de prazos acompanha a tipografia e as superfícies das abas de atividades. */
 #ng-prazos-preview {
@@ -49,3 +48,10 @@
   #ng-prazos-preview .workspace.has-detail { grid-template-columns: minmax(0, 1fr); }
   #ng-prazos-preview .workspace.has-detail .detail { grid-row: 1; }
 }
+
+#detalhe-publicacao-djen { width:min(42rem,94vw); max-height:85vh; overflow:auto; border:1px solid var(--br); border-radius:8px; padding:1rem; }
+#detalhe-publicacao-djen::backdrop { background:rgb(0 0 0 / 35%); }
+#detalhe-publicacao-djen #ng-prazos-preview main > :not(#ngp-workspace):not(#feedback),
+#detalhe-publicacao-djen #ngp-workspace > .list { display:none; }
+#detalhe-publicacao-djen #ngp-workspace { display:block; }
+.intim-motivo { display:block; max-width:22rem; white-space:normal; margin-top:.4rem; font-size:.76rem; }

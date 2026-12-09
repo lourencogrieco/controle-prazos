@@ -141,7 +141,7 @@ function montarAndamentosComIntimacoesVinculadas(andamentos, pastaId) {
 
   const cache = _intimacoesCarregadasDaPasta;
   const avisos = cache?.empresaId === state.empresaId && cache?.pastaId === pastaId ? cache.itens : state.intimacoes || [];
-  const vinculadas = avisos
+  const vinculadas = (typeof caixaDeIntimacoes === 'function' ? caixaDeIntimacoes(avisos) : avisos)
     .filter(i => i.pastaId === pastaId && (i.status || 'pendente') !== 'arquivada')
     .map(i => {
       // Classificar o próprio ato: o mesmo CNJ pode ter história em G1 e G2.
@@ -683,7 +683,7 @@ function abrirDetalheAndamento(andamentoId) {
   const prazoIntimBtn = document.getElementById('btnCriarPrazoAndamento');
   if (editBtn)    editBtn.style.display    = isManual ? '' : 'none';
   if (excluirBtn) {
-    excluirBtn.style.display = podeExcluirAndamento(a) || isVirtual ? '' : 'none';
+    excluirBtn.style.display = podeExcluirAndamento(a) || (isVirtual && !intimacao?.soVps) ? '' : 'none';
     excluirBtn.textContent = isVirtual ? 'Remover vínculo' : '✕ Excluir';
   }
   if (uploadBtn)  uploadBtn.style.display  = isVirtual ? 'none' : '';

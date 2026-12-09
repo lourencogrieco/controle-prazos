@@ -352,7 +352,7 @@ async function carregarDados() {
     cachedTipos ? Promise.resolve({ data: null }) : db.from('tipos_pasta').select('*').eq('empresa_id', eid).order('codigo'),
     lerPaginasPorId(() => db.from('clientes_lhub').select('*').eq('empresa_id', eid), 'nome'),
     cachedAreas ? Promise.resolve({ data: null }) : db.from('areas_juridicas').select('*').eq('empresa_id', eid).order('ordem'),
-    db.from('intimacoes_com_pasta').select('*').eq('empresa_id', eid).order('data_disponibilizacao', { ascending: false }).order('id', { ascending: false }).limit(200),
+    lerPaginasPorId(() => db.from('intimacoes_com_pasta').select('*').eq('empresa_id', eid), 'data_disponibilizacao', true),
     db.from('pje_config').select('*').eq('empresa_id', eid).maybeSingle(),
     carregarEventosAgenda(eid),
     db.from('usuarios_empresa').select('id,user_id,nome,email,perfil,area_id').eq('empresa_id', eid).order('nome'),

@@ -334,7 +334,8 @@ function renderDashboardRiscos() {
   const prazosVencidos = _dashboardPrazos()
     .filter(p => p.status !== 'Concluído' && p.prazoFatal && p.prazoFatal < hoje)
     .sort((a, b) => (a.prazoFatal || '').localeCompare(b.prazoFatal || ''));
-  const intimacoesPendentes = state.intimacoes
+  const intimacoesPendentes = (typeof caixaDeIntimacoes === 'function' ? caixaDeIntimacoes() : state.intimacoes)
+    .filter(i => !i.arquivoPessoal)
     .filter(_dashboardIntimacaoDoUsuario)
     .filter(i => (i.status || 'pendente') === 'pendente')
     .sort((a, b) => (b.dataPublicacao || '').localeCompare(a.dataPublicacao || ''));

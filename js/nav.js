@@ -9,14 +9,7 @@ document.querySelectorAll('.subtab[data-subtab]').forEach(btn => {
     document.getElementById(`subtab-${btn.dataset.subtab}`)?.classList.remove('hidden');
     if (btn.dataset.subtab === 'prazos') window.NGPrazos?.showToday();
     if (btn.dataset.subtab === 'tarefas')    { renderTarefasAba(); initMobileKanbanNav(); }
-    if (btn.dataset.subtab === 'intimacoes') {
-      const hoje = new Date().toISOString().slice(0, 10);
-      const elDe  = document.getElementById('filtroIntimacoesDe');
-      const elAte = document.getElementById('filtroIntimacoesAte');
-      if (elDe && !elDe.value)  elDe.value  = hoje;
-      if (elAte && !elAte.value) elAte.value = hoje;
-      renderIntimacoesAba();
-    }
+    if (btn.dataset.subtab === 'intimacoes') renderIntimacoesAba();
   });
 });
 

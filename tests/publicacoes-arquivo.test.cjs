@@ -41,7 +41,7 @@ test('arquivo pessoal persiste após recarga, preserva outro ato no mesmo proces
   await a.click({open:'ato-a'});
   await a.click({arquivarPublicacao:'ato-a'});
   assert.equal(a.count(),'1 registro');
-  assert.match(a.el('#deadline-review').innerHTML,/1 intimação/);
+  assert.equal(a.el('#deadline-review').hidden,true);
   assert.match(a.el('#ngp-rows').innerHTML,/ato-b/);
   const outro = await abrir('lucca');
   assert.equal(outro.count(),'2 registros');

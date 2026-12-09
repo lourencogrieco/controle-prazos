@@ -54,5 +54,5 @@ test('abas de prazos, tarefas e intimações preservam renderizações, filtros 
     const expected = {prazos:['showToday'], tarefas:['renderTarefasAba','initMobileKanbanNav'], intimacoes:['renderIntimacoesAba']}[tab.dataset.subtab];
     assert.deepEqual(s.calls, expected);
   }
-  assert.match(s.filters.get('filtroIntimacoesDe').value, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(s.filters.get('filtroIntimacoesDe').value, '');
 });

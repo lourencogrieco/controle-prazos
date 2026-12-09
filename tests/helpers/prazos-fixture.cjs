@@ -23,7 +23,7 @@ async function setup(user='lourenco', {allowUpdates=false, onWrite, taskOverride
     }
     return {ok:true,json:async()=>path?.startsWith('history/')?{history:[]}:structuredClone(data)};
   },setInterval:fn=>{timers.push(fn);return 1;},clearInterval(){}};
-  vm.createContext(ctx);vm.runInContext(fs.readFileSync('js/produtividade.js','utf8'),ctx);vm.runInContext(filters,ctx);vm.runInContext(fs.readFileSync('js/ng-prazos.js','utf8'),ctx);
+  vm.createContext(ctx);vm.runInContext(fs.readFileSync('js/produtividade.js','utf8'),ctx);vm.runInContext(filters,ctx);vm.runInContext(fs.readFileSync('js/intimacoes-unificadas.js','utf8'),ctx);vm.runInContext(fs.readFileSync('js/ng-prazos.js','utf8'),ctx);
   ctx.window.NGPrazos.mount('12311f74-21af-4a72-9b60-6a06399e7f87');
   const settle=()=>new Promise(resolve=>setImmediate(resolve));await settle();
   const change=(id,value)=>{el(id).value=value;el(id).events.change();};

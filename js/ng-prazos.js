@@ -10,10 +10,13 @@
     showPeriod = null,
     refreshNative = null,
     atualizarDistribuicoes = null;
-  const root = document.getElementById('ng-prazos-preview'),
-    publicacoes = document.getElementById('lhub-publicacoes-prazos');
+  let fonteIntimacoes = null, abrirPublicacao = null, erroIntimacoes = '';
+  const root = document.getElementById('ng-prazos-preview');
   window.NGPrazos = {
     active: false,
+    fonteIntimacoes() { return fonteIntimacoes; },
+    avisoIntimacoes() { return this.active ? erroIntimacoes || (fonteIntimacoes ? '' : 'Carregando publicações da VPS…') : ''; },
+    abrirPublicacao(id) { return abrirPublicacao?.(id); },
     getDashboard() {
       return {
         loaded: !!dashboardData,
@@ -50,7 +53,7 @@
       this.unmount();
       if (!office) return;
       this.active = office === OFFICE;
-      publicacoes.hidden = !this.active;
+
       root.hidden = false;
       root.innerHTML = templatePrazosEscritorio();
       cleanup = initialize(root, this.active);
@@ -68,7 +71,9 @@
       atualizarDistribuicoes = null;
       root.hidden = true;
       root.replaceChildren();
-      publicacoes.hidden = true;
+      fonteIntimacoes = null;
+      abrirPublicacao = null;
+      erroIntimacoes = '';
     },
   };
   function consultaTasks(data, incluirCancelados = false) {
@@ -259,13 +264,8 @@
                 'Teor do ato mudou após o cálculo; conferir prazo existente, sem sobrescrever.',
           ),
       );
-      $('#deadline-review').hidden =
-        !reviews.length && !data.meta.deadlines_error;
-      $('#deadline-review').innerHTML =
-        (data.meta.deadlines_error
-          ? `Falha na rotina de prazos: ${esc(data.meta.deadlines_error)}. `
-          : '') +
-        `${reviews.length} intimação(ões) precisam de conferência de prazo. <button class="secondary" data-review-only>Conferir pendências</button>`;
+      $('#deadline-review').hidden = !data.meta.deadlines_error;
+      $('#deadline-review').textContent = data.meta.deadlines_error ? 'Falha na rotina de prazos: ' + data.meta.deadlines_error : '';
       const agendaReviews = data.agenda_reviews || [];
       $('#agenda-duplicates').hidden = !agendaReviews.length;
       $('#agenda-duplicates').innerHTML = agendaReviews.length
@@ -381,9 +381,12 @@
           matches = data.tasks.filter((t) => t.cnj === r.cnj);
         area.innerHTML =
           header +
-          `${decision ? `<div class="notice">${esc(decision.reason)}${decision.status === 'created' ? ` Meta interna: ${day(JSON.parse(decision.plan_json).due)}. Prazo final: ${JSON.parse(decision.plan_json).final_due ? day(JSON.parse(decision.plan_json).final_due) : 'não inferido; conferir'}. Comarca: ${esc(JSON.parse(decision.plan_json).city)}.` : ''}</div>` : ''}<p class="process">${esc(r.cnj)}</p><p class="small muted">Disponibilização DJEN: ${day(r.published)}</p><p class="pubtext">${esc(r.text)}</p><details><summary>Comunicações originais (${r.communication_count})</summary><div id="originals">Carregando…</div></details>${linked ? `<p class="data">Prazo vinculado: ${esc(linked.title)} · ${day(linked.due)}</p>` : `<form id="link-form"><label class="field">Vincular a prazo existente<select name="task_id" required><option value="">Selecione um prazo do processo</option>${matches.map((t) => `<option value="${t.id}">${esc(t.title)} · ${day(t.due)}</option>`).join('')}</select></label>${r.communication_count > 1 ? '<label class="check"><input name="confirmed_group" type="checkbox" required>Conferi que as comunicações agrupadas correspondem ao mesmo ato.</label>' : ''}<div class="actions"><button class="action" ${matches.length ? '' : 'disabled'}>Confirmar vínculo</button><button class="secondary" type="button" data-create-task>Cadastrar novo prazo</button></div></form><div id="new-task"></div>`}`;
-        if (mostrarArquivadas) {
+          `${decision ? `<div class="notice">${esc(explicarConferenciaPrazo(decision.reason))}${decision.status === 'created' ? ` Meta interna: ${day(JSON.parse(decision.plan_json).due)}. Prazo final: ${JSON.parse(decision.plan_json).final_due ? day(JSON.parse(decision.plan_json).final_due) : 'não inferido; conferir'}. Comarca: ${esc(JSON.parse(decision.plan_json).city)}.` : ''}</div>` : ''}<p class="process">${esc(r.cnj)}</p><p class="small muted">Disponibilização DJEN: ${day(r.published)}</p><p class="pubtext">${esc(r.text)}</p><details><summary>Comunicações originais (${r.communication_count})</summary><div id="originals">Carregando…</div></details>${linked ? `<p class="data">Prazo vinculado: ${esc(linked.title)} · ${day(linked.due)}</p>` : `<form id="link-form"><label class="field">Vincular a prazo existente<select name="task_id" required><option value="">Selecione um prazo do processo</option>${matches.map((t) => `<option value="${t.id}">${esc(t.title)} · ${day(t.due)}</option>`).join('')}</select></label>${r.communication_count > 1 ? '<label class="check"><input name="confirmed_group" type="checkbox" required>Conferi que as comunicações agrupadas correspondem ao mesmo ato.</label>' : ''}<div class="actions"><button class="action" ${matches.length ? '' : 'disabled'}>Confirmar vínculo</button><button class="secondary" type="button" data-create-task>Cadastrar novo prazo</button></div></form><div id="new-task"></div>`}`;
+        const ato = window.caixaDeIntimacoes?.().find(i => i.publicacaoVps === r.id);
+        if (mostrarArquivadas || !r.active || ato?.prazoNativo || ato?.status === 'prazo_agendado' || ato?.status === 'cumprida') {
           area.querySelector('#link-form')?.remove();
+          const prazo = ato?.prazoNativo && state.prazos.find(p => r.recibos.includes(String(p.intimacaoId)));
+          if (prazo && !linked) area.insertAdjacentHTML('beforeend', `<p class="data">Prazo vinculado: ${esc(prazo.descricao || prazo.tipo || 'Prazo')} · ${esc(day(prazo.prazoFatal || prazo.prazo))}</p>`);
         }
         area.insertAdjacentHTML('beforeend', `<button type="button" class="secondary" data-arquivar-publicacao="${esc(r.id)}" ${arquivoDisponivel ? '' : 'disabled'}>${mostrarArquivadas ? 'Restaurar na minha lista' : 'Arquivar na minha lista'}</button>`);
         try {
@@ -519,6 +522,7 @@
       return ids;
     }
     let refreshSequence = 0;
+    let destinosAte = 0;
     async function refresh() {
       const seq = ++refreshSequence;
       try {
@@ -549,8 +553,31 @@
         window.renderDashboard?.();
         if (typeof state !== 'undefined' && state.currentPastaId) window.renderPrazosNaPasta?.();
         window.renderNavBadges?.();
+        if (typeof consultarDestinosDJEN === 'function') {
+          try {
+            const recibos = JSON.stringify(next.publications.map(p => [p.cnj,p.recibos]));
+            const reutilizar = fonteIntimacoes?.recibos === recibos && Date.now() < destinosAte;
+            const destinos = reutilizar ? fonteIntimacoes.destinos : await consultarDestinosDJEN(OFFICE, next.publications);
+            if (disposed || seq !== refreshSequence) return;
+            const marca = JSON.stringify([next.publications.map(p => [p.id,p.updated,p.recibos]), [...destinos], next.deadline_decisions, [...arquivadas],
+              next.tasks.filter(t => t.publication_id).map(t => [t.id,t.version,t.sync])]);
+            const mudou = marca !== fonteIntimacoes?.marca;
+            if (!reutilizar) destinosAte = Date.now() + 60000;
+            fonteIntimacoes = {dados:next, destinos, arquivadas, marca, recibos};
+            erroIntimacoes = erroArquivo ? 'O arquivo pessoal está indisponível. Confira novamente antes de arquivar.' : '';
+            if (mudou) window.renderDashboard?.();
+            if (mudou && state.currentPastaId && document.getElementById('view-pastas')?.classList.contains('is-active'))
+              window.carregarAndamentosCNJ?.(state.currentPastaId);
+          } catch {
+            if (disposed || seq !== refreshSequence) return;
+            erroIntimacoes = 'Não foi possível atualizar as publicações da VPS. Exibindo os dados disponíveis.';
+          }
+          window.renderIntimacoesAba?.();
+        }
       } catch (e) {
         if (!disposed && seq === refreshSequence) {
+          erroIntimacoes = 'Publicações da VPS indisponíveis. Exibindo os dados disponíveis.';
+          window.renderIntimacoesAba?.();
           refreshError = e.message;
           dashboardError = e.message;
           say(e.message, true);
@@ -581,10 +608,34 @@
       page = 0;
       render();
     }
-    publicacoes.addEventListener('click', () => {
-      document.querySelector('.subtab[data-subtab="prazos"]').click();
-      abrirLista('intimacoes');
-    }, {signal:listeners.signal});
+    const modalPublicacao = document.getElementById('detalhe-publicacao-djen');
+    let posicaoDoPainel = null;
+    function devolverPainel() {
+      if (!posicaoDoPainel) return;
+      posicaoDoPainel.replaceWith(root);
+      posicaoDoPainel = null;
+      abrirLista('prazos');
+      window.renderIntimacoesAba?.();
+    }
+    modalPublicacao?.addEventListener('close', devolverPainel, {signal:listeners.signal});
+    abrirPublicacao = id => {
+      if (!data?.publications.some(p => p.id === id) || !modalPublicacao) return false;
+      if (!posicaoDoPainel) {
+        document.body.append(modalPublicacao);
+        posicaoDoPainel = document.createComment('prazos');
+        root.before(posicaoDoPainel);
+        modalPublicacao.append(root);
+      }
+      view = 'intimacoes';
+      mostrarArquivadas = arquivadas.has(id);
+      editing = false;
+      selected = id;
+      root.hidden = false;
+      $('#feedback').hidden = true;
+      detail();
+      if (!modalPublicacao.open) modalPublicacao.showModal();
+      return true;
+    };
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('button, tr[data-open]');
       if (!b || b.disabled) return;
@@ -616,6 +667,9 @@
           selected = null;
           editing = false;
           render();
+          if (fonteIntimacoes) fonteIntimacoes.arquivadas = arquivadas;
+          if (modalPublicacao?.open) modalPublicacao.close();
+          window.renderIntimacoesAba?.();
           say(restaurar ? 'Publicação restaurada na sua lista.' : 'Publicação arquivada na sua lista.');
         } catch {
           if (!disposed) say('Não foi possível salvar a alteração no seu arquivo. Tente novamente.', true);
@@ -665,6 +719,7 @@
         editing = false;
         render();
       } else if (b.hasAttribute('data-close')) {
+        if (modalPublicacao?.open) { modalPublicacao.close(); return; }
         selected = null;
         editing = false;
         render();
@@ -815,6 +870,7 @@
               : 'Registro salvo e incluído no histórico.',
         );
         await refresh();
+        if (modalPublicacao?.open) modalPublicacao.close();
       } catch (e) {
         say(e.message, true);
         let aviso=f.querySelector('[role=alert]');
@@ -902,11 +958,11 @@
     const timer = setInterval(() => {
       if (
         document.visibilityState === 'visible' &&
-        (root.getClientRects().length ||
+        (root.getClientRects().length || document.getElementById('subtab-intimacoes')?.getClientRects().length || document.getElementById('view-pastas')?.classList.contains('is-active') ||
           document
             .getElementById('view-painel')
             ?.classList.contains('is-active')) &&
-        !busy &&
+        !busy && !modalPublicacao?.open &&
         !editing
       )
         refresh();
@@ -915,6 +971,7 @@
       disposed = true;
       listeners.abort();
       clearInterval(timer);
+      if (posicaoDoPainel) { modalPublicacao.close(); devolverPainel(); }
       root.replaceChildren();
     };
   }

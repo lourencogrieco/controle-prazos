@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=77">
+  <link rel="stylesheet" href="style.css?v=78">
   <link rel="stylesheet" href="ng-prazos.css?v=12">
 </head>
 <body>
@@ -719,7 +719,51 @@
       <!-- ── Painel: Visão Geral ─────────────────────────────────── -->
       <div id="fin-panel-visaogeral" class="fin-panel">
         <div id="finAlertas"></div>
-        <p class="fin-section-label">MÊS ATUAL</p>
+        <div class="fin-year-heading">
+          <h3>Panorama anual</h3>
+          <label for="finAnoVisaoGeral">Ano de vencimento</label>
+          <select id="finAnoVisaoGeral" onchange="renderFinVisaoGeral()"></select>
+        </div>
+        <div class="fin-equation fin-equation--annual">
+          <div class="fin-eq-block">
+            <span class="fin-eq-label">RECEITAS DO ANO</span>
+            <span class="fin-eq-value" id="finEqReceber">R$ 0,00</span>
+            <span class="fin-eq-sub" id="finEqReceberSub">recebidas + a receber</span>
+          </div>
+          <span class="fin-eq-op">−</span>
+          <div class="fin-eq-block">
+            <span class="fin-eq-label">DESPESAS DO ANO</span>
+            <span class="fin-eq-value fin-eq-value--red" id="finEqPagar">R$ 0,00</span>
+            <span class="fin-eq-sub" id="finEqPagarSub">pagas + a pagar</span>
+          </div>
+          <span class="fin-eq-op">=</span>
+          <div class="fin-eq-block fin-eq-block--result">
+            <span class="fin-eq-label">RESULTADO ATÉ DEZEMBRO</span>
+            <span class="fin-eq-value" id="finEqResultado">R$ 0,00</span>
+            <span class="fin-eq-sub" id="finEqResultadoSub">panorama anual</span>
+          </div>
+        </div>
+
+        <p class="fin-section-label" style="margin-top:24px">COBRANÇAS EM ABERTO NO ANO</p>
+        <div class="fin-cards fin-cards--3">
+          <div class="fin-card">
+            <span class="fin-card-label">A receber em aberto</span>
+            <span class="fin-card-value" id="finConsolidadoReceber">R$ 0,00</span>
+            <span class="fin-card-sub" id="finConsolidadoReceberSub">0 cobranças</span>
+          </div>
+          <div class="fin-card fin-card--danger">
+            <span class="fin-card-label">Vencidas e não pagas</span>
+            <span class="fin-card-value" id="finConsolidadoVencidas">R$ 0,00</span>
+            <span class="fin-card-sub" id="finConsolidadoVencidasSub">0 cobranças</span>
+          </div>
+          <div class="fin-card fin-card--info">
+            <span class="fin-card-label">A vencer (7 dias)</span>
+            <span class="fin-card-value" id="finConsolidadoAVencer">R$ 0,00</span>
+            <span class="fin-card-sub" id="finConsolidadoAVencerSub">0 cobranças</span>
+          </div>
+        </div>
+
+        <p class="fin-section-label" style="margin-top:24px">MÊS ATUAL</p>
         <div class="fin-cards fin-cards--6">
           <div class="fin-card">
             <span class="fin-card-label">Valor bruto</span>
@@ -750,46 +794,6 @@
             <span class="fin-card-label">Resultado líquido</span>
             <span class="fin-card-value" id="finMesResultado">R$ 0,00</span>
             <span class="fin-card-sub" id="finMesResultadoSub">—</span>
-          </div>
-        </div>
-
-        <p class="fin-section-label" style="margin-top:24px">CONSOLIDADO EM ABERTO</p>
-        <div class="fin-cards fin-cards--3">
-          <div class="fin-card">
-            <span class="fin-card-label">A receber em aberto</span>
-            <span class="fin-card-value" id="finConsolidadoReceber">R$ 0,00</span>
-            <span class="fin-card-sub" id="finConsolidadoReceberSub">0 cobranças</span>
-          </div>
-          <div class="fin-card fin-card--danger">
-            <span class="fin-card-label">Vencidas e não pagas</span>
-            <span class="fin-card-value" id="finConsolidadoVencidas">R$ 0,00</span>
-            <span class="fin-card-sub" id="finConsolidadoVencidasSub">0 cobranças</span>
-          </div>
-          <div class="fin-card fin-card--info">
-            <span class="fin-card-label">A vencer (7 dias)</span>
-            <span class="fin-card-value" id="finConsolidadoAVencer">R$ 0,00</span>
-            <span class="fin-card-sub" id="finConsolidadoAVencerSub">0 cobranças</span>
-          </div>
-        </div>
-
-        <p class="fin-section-label" id="finEqAnoLabel" style="margin-top:24px">CONSOLIDADO ANUAL</p>
-        <div class="fin-equation fin-equation--annual">
-          <div class="fin-eq-block">
-            <span class="fin-eq-label">RECEITAS DO ANO</span>
-            <span class="fin-eq-value" id="finEqReceber">R$ 0,00</span>
-            <span class="fin-eq-sub" id="finEqReceberSub">recebidas + a receber</span>
-          </div>
-          <span class="fin-eq-op">−</span>
-          <div class="fin-eq-block">
-            <span class="fin-eq-label">DESPESAS DO ANO</span>
-            <span class="fin-eq-value fin-eq-value--red" id="finEqPagar">R$ 0,00</span>
-            <span class="fin-eq-sub" id="finEqPagarSub">pagas + a pagar</span>
-          </div>
-          <span class="fin-eq-op">=</span>
-          <div class="fin-eq-block fin-eq-block--result">
-            <span class="fin-eq-label">RESULTADO ATÉ DEZEMBRO</span>
-            <span class="fin-eq-value" id="finEqResultado">R$ 0,00</span>
-            <span class="fin-eq-sub" id="finEqResultadoSub">panorama anual</span>
           </div>
         </div>
 
@@ -3347,7 +3351,7 @@
 <script src="js/financeiro/contas.js?v=2"></script>
 <script src="js/financeiro/despesas-baixas.js?v=2"></script>
 <script src="js/financeiro/relatorios.js?v=2"></script>
-<script src="js/financeiro.js?v=73"></script>
+<script src="js/financeiro.js?v=74"></script>
 <script src="js/realtime.js?v=76"></script>
 <script src="js/ng-prazos/template.js?v=12"></script>
 <script src="js/ng-prazos/filtros.js?v=9"></script>

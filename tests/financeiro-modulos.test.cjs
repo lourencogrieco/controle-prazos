@@ -88,3 +88,35 @@ test('PDF financeiro preserva nomes literais e informa quando a impressão é bl
   c.relFinExportarPDF();
   assert.match(alerta,/impressão/);
 });
+
+test('panorama por ano de vencimento separa receitas, despesas e saldos e preserva o mês atual', () => {
+  const {ctx, state} = setup();
+  const hoje = ctx._isoLocal(new Date());
+  const ano = Number(hoje.slice(0, 4));
+  const el = id => ctx.document.getElementById(id);
+  ctx.daysUntil = () => 0;
+  state.cobrancas = [
+    {vencimento: hoje, valor: 70, status: 'pendente'},
+    {vencimento: (ano + 1) + '-12-30', valor: 100, status: 'pendente'},
+    {vencimento: (ano + 1) + '-12-31', valor: 50, valorPago: 45, status: 'pago'},
+  ];
+  state.contasPagar = [
+    {vencimento: (ano + 1) + '-12-10', valor: 25, status: 'pendente'},
+    {vencimento: (ano - 1) + '-03-10', valor: 80, status: 'pago'},
+  ];
+  ctx.formatCurrency = String;
+  ctx.renderFinVisaoGeral();
+  assert.equal(el('finAnoVisaoGeral').value, String(ano));
+  assert.equal(el('finEqReceber').textContent, '70');
+  el('finAnoVisaoGeral').value = String(ano + 1);
+  ctx.renderFinVisaoGeral();
+  assert.equal(el('finEqReceber').textContent, '145');
+  assert.equal(el('finEqPagar').textContent, '25');
+  assert.equal(el('finEqResultado').textContent, '120');
+  assert.equal(el('finConsolidadoReceber').textContent, '100');
+  assert.equal(el('finMesValorBruto').textContent, '70');
+  el('finAnoVisaoGeral').value = String(ano - 1);
+  ctx.renderFinVisaoGeral();
+  assert.equal(el('finEqReceber').textContent, '0');
+  assert.equal(el('finEqResultado').textContent, '-80');
+});

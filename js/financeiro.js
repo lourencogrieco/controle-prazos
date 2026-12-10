@@ -11,7 +11,7 @@ function formatCurrency(val) {
 function _statusCob(c) {
   if (c.status === 'pago') return 'pago';
   if (c.vencimento) {
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = _isoLocal(new Date());
     if (c.vencimento < hoje) return 'vencido';
   }
   return 'pendente';
@@ -20,7 +20,7 @@ function _statusCob(c) {
 function _statusCont(c) {
   if (c.status === 'pago') return 'pago';
   if (c.vencimento) {
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = _isoLocal(new Date());
     if (c.vencimento < hoje) return 'vencido';
   }
   return 'pendente';
@@ -92,14 +92,26 @@ function renderFinanceiro() {
 // ── Visão Geral ───────────────────────────────────────────────────────
 
 function renderFinVisaoGeral() {
-  const hoje     = new Date().toISOString().slice(0, 10);
+  const hoje     = _isoLocal(new Date());
   const mesAtual = hoje.slice(0, 7);
-  const anoAtual = hoje.slice(0, 4);
-  const em7dias  = new Date(); em7dias.setDate(em7dias.getDate() + 7);
-  const em7iso   = em7dias.toISOString().slice(0, 10);
+  const em7iso = _addDaysISO(hoje, 7);
 
   const cobs = state.cobrancas || [];
   const conts = state.contasPagar || [];
+
+  const anoAtual = hoje.slice(0, 4);
+  const anos = new Set([anoAtual]);
+  for (const item of [...cobs, ...conts]) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(item.vencimento)) anos.add(item.vencimento.slice(0, 4));
+  }
+  const seletor = document.getElementById('finAnoVisaoGeral');
+  const ano = anos.has(seletor?.value) ? seletor.value : anoAtual;
+  if (seletor) {
+    seletor.innerHTML = [...anos].sort().reverse().map(a => `<option value="${a}">${a}</option>`).join('');
+    seletor.value = ano;
+  }
+  const cobsAno = cobs.filter(c => (c.vencimento || '').startsWith(ano + '-'));
+  const contsAno = conts.filter(c => (c.vencimento || '').startsWith(ano + '-'));
 
   // ── Mês atual – Cobranças ──────────────────────────────────────────
   const cobsMes = cobs.filter(c => (c.vencimento || '').startsWith(mesAtual));
@@ -119,26 +131,19 @@ function renderFinVisaoGeral() {
   const resultadoMes = cobsMesPagoVal - contsMesPagoVal;
 
   // ── Consolidado ────────────────────────────────────────────────────
-  const cobsPend    = cobs.filter(c => _statusCob(c) !== 'pago');
-  const cobsVencidas = cobs.filter(c => _statusCob(c) === 'vencido');
-  const cobsAVencer = cobs.filter(c => _statusCob(c) === 'pendente' && c.vencimento > hoje && c.vencimento <= em7iso);
+  const cobsPend    = cobsAno.filter(c => _statusCob(c) !== 'pago');
+  const cobsVencidas = cobsAno.filter(c => _statusCob(c) === 'vencido');
+  const cobsAVencer = cobsAno.filter(c => _statusCob(c) === 'pendente' && c.vencimento > hoje && c.vencimento <= em7iso);
 
   const cobsPendVal    = cobsPend.reduce((s, c) => s + c.valor, 0);
   const cobsVencidasVal = cobsVencidas.reduce((s, c) => s + c.valor, 0);
   const cobsAVencerVal  = cobsAVencer.reduce((s, c) => s + c.valor, 0);
 
-  const contsPend    = conts.filter(c => _statusCont(c) !== 'pago');
-  const contsPendVal = contsPend.reduce((s, c) => s + c.valor, 0);
-
-  // ── Consolidado anual: tudo com vencimento no ano corrente ─────────
-  const cobsAno = cobs.filter(c => (c.vencimento || '').startsWith(anoAtual));
   const cobsAnoPago = cobsAno.filter(c => c.status === 'pago');
-  const cobsAnoPend = cobsAno.filter(c => _statusCob(c) !== 'pago');
   const cobsAnoPagoVal = cobsAnoPago.reduce((s, c) => s + (c.valorPago || c.valor), 0);
-  const cobsAnoPendVal = cobsAnoPend.reduce((s, c) => s + c.valor, 0);
+  const cobsAnoPendVal = cobsPendVal;
   const cobsAnoTotalVal = cobsAnoPagoVal + cobsAnoPendVal;
 
-  const contsAno = conts.filter(c => (c.vencimento || '').startsWith(anoAtual));
   const contsAnoPago = contsAno.filter(c => c.status === 'pago');
   const contsAnoPend = contsAno.filter(c => _statusCont(c) !== 'pago');
   const contsAnoPagoVal = contsAnoPago.reduce((s, c) => s + (c.valorPago || c.valor), 0);
@@ -173,7 +178,6 @@ function renderFinVisaoGeral() {
   _setText('finConsolidadoAVencer',     formatCurrency(cobsAVencerVal));
   _setText('finConsolidadoAVencerSub',  `${cobsAVencer.length} cobranças`);
 
-  _setText('finEqAnoLabel', `CONSOLIDADO ANUAL (${anoAtual})`);
   _setText('finEqReceber',    formatCurrency(cobsAnoTotalVal));
   _setText('finEqReceberSub', `${cobsAno.length} cobrança${cobsAno.length !== 1 ? 's' : ''}: ${formatCurrency(cobsAnoPagoVal)} recebido + ${formatCurrency(cobsAnoPendVal)} a receber`);
   _setText('finEqPagar',      formatCurrency(contsAnoTotalVal));
@@ -183,7 +187,7 @@ function renderFinVisaoGeral() {
     eqEl.textContent = formatCurrency(eqResultado);
     eqEl.style.color = eqResultado >= 0 ? '#00c896' : 'var(--red)';
   }
-  _setText('finEqResultadoSub', `${eqResultado >= 0 ? 'positivo' : 'negativo'} até Dez/${anoAtual}`);
+  _setText('finEqResultadoSub', `${eqResultado >= 0 ? 'positivo' : 'negativo'} até Dez/${ano}`);
 
   // ── Próximos vencimentos — cobranças (7 dias) ─────────────────────
   const proximos = cobs

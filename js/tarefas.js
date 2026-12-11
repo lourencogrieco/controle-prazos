@@ -305,7 +305,7 @@ function renderTarefasAba() {
 function exportarTarefasCSV() {
   atualizarFiltroResponsaveisTarefas();
   const lista = tarefasFiltradas();
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const pastaNr = id => state.pastas.find(p => p.id === id)?.numero || '—';
   exportarCSV(lista.map(t => ({
     titulo:      t.titulo,

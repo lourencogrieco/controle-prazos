@@ -1,17 +1,17 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-function setup() {
-  const elements=new Map(),exports=[];
+function setup(relogio = Date) {
+  const elements=new Map(),exports=[],arquivos=[];
   const el=id=>{if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',events:{},addEventListener(k,fn){this.events[k]=fn;}});return elements.get(id);};
   const task=(id,responsavel,status='Pendente')=>({id,responsavel,status,titulo:'Tarefa '+id,descricao:'Documento de exemplo',tipo:'Outro',prioridade:'Normal',dataLimite:null});
   const state={empresaId:'office',user:{id:'auth-one'},meuPerfil:{id:'member-one',nome:'Pessoa Um',perfil:'socio_fundador'},usuarios:[{id:'member-one',nome:'Pessoa Um'},{id:'member-two',nome:'Pessoa Dois'}],pastas:[],tarefas:[
     task('own','Pessoa Um'),task('shared',' PÉSsoa    Um ; Pessoa Dois ','Em andamento'),task('other','Pessoa Dois','Concluída'),task('unassigned','','Em andamento')
   ]};
   const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-  const ctx={state,document:{getElementById:el,querySelector:()=>null},escAttr:esc,escHtml:esc,avatarGroup:esc,podeEditarRegistro:()=>false,podeExcluirRegistro:()=>false,formatDate:String,registerTouchKanban(){},exportarCSV(rows){exports.push(rows);},db:{from(){throw Error('Filtros não podem gravar dados');}},Date};
+  const ctx={state,document:{getElementById:el,querySelector:()=>null},escAttr:esc,escHtml:esc,avatarGroup:esc,podeEditarRegistro:()=>false,podeExcluirRegistro:()=>false,formatDate:String,registerTouchKanban(){},exportarCSV(rows,campos,nome){exports.push(rows);arquivos.push(nome);},db:{from(){throw Error('Filtros não podem gravar dados');}},Date:relogio};
   vm.createContext(ctx);vm.runInContext(fs.readFileSync('js/tarefas.js','utf8'),ctx);
   const ids=()=>Array.from(ctx.tarefasFiltradas(),t=>t.id);
   const change=value=>{el('filtroTarefasResponsavel').value=value;el('filtroTarefasResponsavel').events.change();};
-  return {ctx,state,el,ids,change,exports};
+  return {ctx,state,el,ids,change,exports,arquivos};
 }
 
 test('abre nas próprias tarefas mesmo para fundador e inclui corresponsabilidade sem duplicar',()=>{
@@ -58,4 +58,19 @@ test('atalho de tarefas em aberto exclui concluídas e respeita o escopo do pain
   assert.deepEqual(s.ids(),['own','shared','unassigned']);
   s.ctx.navegarParaTarefasDoPainel(true);
   assert.deepEqual(s.ids(),['unassigned']);
+});
+
+
+test('exportação usa a data do escritório quando já virou o dia em UTC', () => {
+  for (const [instante, dia] of [
+    ['2026-12-05T02:45:00Z', '2026-12-04'],
+    ['2026-12-05T03:01:00Z', '2026-12-05'],
+  ]) {
+    class Relogio extends Date {
+      constructor() { super(instante); }
+    }
+    const s = setup(Relogio);
+    s.ctx.exportarTarefasCSV();
+    assert.deepEqual(s.arquivos, [`tarefas_${dia}.csv`]);
+  }
 });

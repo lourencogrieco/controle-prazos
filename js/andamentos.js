@@ -207,6 +207,13 @@ function mostrarCadastroInstancias(pasta) {
   }
 }
 
+function formatarDataAndamento(andamento) {
+  if (!andamento.data_hora) return '—';
+  // O formulário manual guarda apenas o dia escolhido, à meia-noite UTC.
+  const opcoes = andamento.tribunal === 'manual' ? { timeZone: 'UTC' } : undefined;
+  return new Date(andamento.data_hora).toLocaleDateString('pt-BR', opcoes);
+}
+
 function renderAndamentosNasInstancias(andamentos) {
   const body1   = document.getElementById('andamentosBody1');
   const body2   = document.getElementById('andamentosBody2');
@@ -242,7 +249,7 @@ function renderAndamentosNasInstancias(andamentos) {
   if (infoEl) infoEl.textContent = sinc ? `Sync: ${sinc}` : '';
 
   const rowHtml = a => {
-    const data = a.data_hora ? new Date(a.data_hora).toLocaleDateString('pt-BR') : '—';
+    const data = formatarDataAndamento(a);
     const isManual = a.tribunal === 'manual';
     const isVirtual = !!a._virtualIntimacao;
     const tipoBadge = a.is_intimacao
@@ -271,7 +278,7 @@ function renderAndamentosNasInstancias(andamentos) {
 
   // Versão compacta para cards colapsáveis: sem repetir processo em cada linha, mostra nome + descrição
   const rowHtmlCompacto = a => {
-    const data = a.data_hora ? new Date(a.data_hora).toLocaleDateString('pt-BR') : '—';
+    const data = formatarDataAndamento(a);
     const isManual = a.tribunal === 'manual';
     const isVirtual = !!a._virtualIntimacao;
     const tipoBadge = a.is_intimacao
@@ -606,7 +613,7 @@ function abrirAndamentoManual(grau) {
   if (!pasta) { toast('Abra uma pasta primeiro.', 'error'); return; }
   document.getElementById('andManualId').value      = '';
   document.getElementById('andManualPastaId').value = pasta.id;
-  document.getElementById('andManualData').value    = new Date().toISOString().slice(0, 10);
+  document.getElementById('andManualData').value    = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   document.getElementById('andManualTipo').value    = '';
   document.getElementById('andManualDesc').value    = '';
   document.getElementById('andManualNovoProcesso').value = '';
@@ -647,7 +654,7 @@ document.getElementById('formAndamentoManual').addEventListener('submit', async 
 
     if (isEdit) {
       const { error } = await db.from('andamentos_processo').update({
-        data_hora:       data + 'T00:00:00',
+        data_hora:       data + 'T00:00:00Z',
         nome:            tipo,
         complemento:     desc,
         grau,
@@ -661,7 +668,7 @@ document.getElementById('formAndamentoManual').addEventListener('submit', async 
         empresa_id:      state.empresaId,
         pasta_id:        pastaId,
         numero_processo: numeroProcesso,
-        data_hora:       data + 'T00:00:00',
+        data_hora:       data + 'T00:00:00Z',
         nome:            tipo,
         complemento:     desc,
         codigo:          null,
@@ -708,7 +715,7 @@ function abrirDetalheAndamento(andamentoId) {
     ? (a._intimacao || state.intimacoes.find(i => String(i.id) === String(a.intimacao_id)))
     : null;
   const grauMap  = { G1: '1ª Instância', G2: '2ª Instância', STJ: 'Superior Tribunal de Justiça', STF: 'Supremo Tribunal Federal', SUP: 'Superior Tribunal de Justiça', JE: 'Juizado Especial' };
-  const data     = a.data_hora ? new Date(a.data_hora).toLocaleDateString('pt-BR') : '—';
+  const data     = formatarDataAndamento(a);
 
   document.getElementById('detalheAndTitulo').textContent = a.nome || 'Andamento';
   document.getElementById('detalheAndInfo').innerHTML = `

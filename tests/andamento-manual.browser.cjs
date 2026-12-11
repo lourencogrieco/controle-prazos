@@ -48,24 +48,32 @@ testarPasta(() => {
       ]);
       await destino.selectOption('STJ|' + numeros.STJ);
     }
+    await modal.locator('#andManualData').fill('2099-12-04');
     await modal.locator('#andManualTipo').selectOption('Decisão');
     await modal.locator('#andManualDesc').fill('Andamento fictício ' + grau);
     await modal.getByRole('button', {name:'Salvar',exact:true}).click();
     await modal.waitFor({state:'hidden'});
   }
   assert.deepEqual(await page.evaluate(()=>lancamentos.map(r=>[r.pasta_id,r.grau,r.numero_processo])), Object.keys(secoes).map(g=>['A',g,numeros[g]]));
+  assert.ok(await page.evaluate(() => lancamentos.every(r => r.data_hora === '2099-12-04T00:00:00Z')));
   await page.evaluate(()=>abrirTeste('B','andamentos'));
   await page.waitForFunction(()=>state.andamentosCNJ.length === 0);
   assert.doesNotMatch(await page.locator('#ptab-andamentos').textContent(), /Andamento fictício/);
   await page.evaluate(()=>abrirTeste('A','andamentos'));
   await page.waitForFunction(()=>state.andamentosCNJ.length === 4);
   for (const [grau, secao] of Object.entries(secoes)) {
+    assert.match(await page.locator(secao).textContent(), /04\/12\/2099/);
     assert.deepEqual(await page.locator(secao).getByText(/^Andamento fictício /).allTextContents(), ['Andamento fictício ' + grau]);
   }
   await page.evaluate(() => {
-    state.currentAndamento = {...lancamentos[2], grau:'SUP'};
+    abrirDetalheAndamento(lancamentos[2].id);
+  });
+  assert.match(await page.locator('#detalheAndInfo').textContent(), /04\/12\/2099/);
+  await page.evaluate(() => {
+    state.currentAndamento = {...state.currentAndamento, grau:'SUP'};
     editarAndamentoAtual();
   });
+  assert.equal(await modal.locator('#andManualData').inputValue(), '2099-12-04');
   assert.equal(await modal.getByLabel('Processo de destino').inputValue(), 'SUP|' + numeros.STJ);
   console.log('Lançamento contextual nas quatro instâncias, seleção entre dois recursos, isolamento e reabertura aprovados.');
 }, {carregarAndamentos:true}).catch(e => {console.error(e); process.exitCode = 1;});

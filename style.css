@@ -1652,6 +1652,7 @@ tbody td {
 /* ─── BREADCRUMB ──────────────────────────────────────────────── */
 .pasta-breadcrumb {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-bottom: 20px;
@@ -1670,6 +1671,10 @@ tbody td {
 .breadcrumb-sep { color: var(--mu); }
 
 .pasta-breadcrumb strong { font-weight: 700; color: var(--tx-strong); }
+#pastaArquivoBtn { margin-left: auto; }
+#pastaArquivoBtn[hidden] { display: none; }
+#filtroSituacaoPasta { min-width: 9rem; }
+.pasta-table .pasta-situacao { margin-top: 4px; }
 
 /* ─── PASTA LAYOUT ────────────────────────────────────────────── */
 .pasta-layout {

@@ -422,6 +422,8 @@ document.getElementById('novaPastaForm').addEventListener('submit', async e => {
         toast('Já existe uma distribuição com outra data ou outro advogado para este processo. Confira o registro.', 'error'); return;
       }
     }
+    // A edição comum não pode reativar uma pasta, mesmo se outra pessoa a arquivou.
+    if (pastaId) delete obj.status;
     obj.codigo_tipo = codigoTipo ? Number(codigoTipo) : null;
     obj.area_id     = areaId || null;
     obj.cliente_id  = clientePrinc?.id || null;
@@ -498,6 +500,52 @@ async function excluirPasta(id) {
 // ──────────────────────────────────────────────────────────────────────
 // PASTA DETAIL
 // ──────────────────────────────────────────────────────────────────────
+function exibirSituacaoPasta(p) {
+  const status = document.getElementById('pastaSituacaoDetalhe');
+  const botao = document.getElementById('pastaArquivoBtn');
+  if (!status || !botao) return;
+  const arquivada = p.status === 'arquivado';
+  status.textContent = situacaoDaPasta(p.status);
+  status.className = 'status-pill ' + (p.status === 'ativo' ? 'status-pill--done' : 'status-pill--muted');
+  botao.hidden = !['ativo', 'arquivado', 'suspenso'].includes(p.status);
+  botao.textContent = arquivada ? 'Reativar pasta' : 'Arquivar pasta';
+  botao.disabled = false;
+  botao.onclick = () => alterarArquivoPasta(p, botao);
+}
+
+async function alterarArquivoPasta(p, botao) {
+  const empresa = state.empresaId;
+  const anterior = p.status;
+  if (!empresa || state.currentPastaId !== p.id || botao.disabled) return;
+  const reativar = anterior === 'arquivado';
+  const destino = reativar ? 'ativo' : 'arquivado';
+  const pergunta = reativar ? 'Reativar' : 'Arquivar';
+  if (!confirm(`${pergunta} a pasta ${p.numero} — ${p.cliente}?\n\nO histórico será mantido. Prazos e tarefas não serão alterados.`)) return;
+  botao.disabled = true;
+  try {
+    const { data, error } = await db.from('pastas').update({ status: destino })
+      .eq('empresa_id', empresa).eq('id', p.id).eq('status', anterior)
+      .select('*').maybeSingle();
+    if (state.empresaId !== empresa) return;
+    if (error) throw error;
+    if (!data || data.id !== p.id || data.status !== destino) {
+      throw new Error('A pasta mudou ou está indisponível. Atualize a lista e abra a pasta novamente.');
+    }
+    const atual = dbParaPasta(data);
+    _stateUpsert(state.pastas, atual);
+    _reconstruirIndicePastas();
+    if (state.currentPastaId === p.id) exibirSituacaoPasta(atual);
+    const mensagem = `Pasta ${atual.numero} ${reativar ? 'reativada' : 'arquivada'}`;
+    logAuditoria('editar', 'pastas', p.id, mensagem);
+    toast(mensagem);
+    await renderPastaList();
+  } catch (err) {
+    if (state.empresaId === empresa) toast('Erro ao atualizar a pasta: ' + err.message, 'error');
+  } finally {
+    if (state.empresaId === empresa && state.currentPastaId === p.id) botao.disabled = false;
+  }
+}
+
 function abrirPasta(numero, pastaId) {
   const p = state.pastas.find(x => pastaId ? x.id === pastaId : x.numero === numero);
   if (!p) return;
@@ -509,6 +557,7 @@ function abrirPasta(numero, pastaId) {
   document.getElementById('pastas-list').classList.add('hidden');
   document.getElementById('pastas-detail').classList.remove('hidden');
   document.getElementById('pastaNumeroDetalhe').textContent = p.numero;
+  exibirSituacaoPasta(p);
 
   const d = id => document.getElementById(id);
   d('dtlClassificacaoPasta').textContent = classificacaoDaPasta(p) || '—';

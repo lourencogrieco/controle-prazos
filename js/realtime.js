@@ -89,7 +89,9 @@ function _iniciarRealtime() {
       filter: `empresa_id=eq.${eid}`,
     }, ({ eventType, new: novo, old: antigo }) => {
       if (eventType === 'INSERT' || eventType === 'UPDATE') {
-        _stateUpsert(state.pastas, dbParaPasta(novo));
+        const pasta = dbParaPasta(novo);
+        _stateUpsert(state.pastas, pasta);
+        if (state.currentPastaId === pasta.id) exibirSituacaoPasta(pasta);
       } else if (eventType === 'DELETE') {
         _stateRemove(state.pastas, antigo.id);
       }

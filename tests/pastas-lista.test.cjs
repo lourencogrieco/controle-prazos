@@ -186,3 +186,24 @@ test('relatório percorre lotes e não baixa um arquivo parcial se uma consulta 
     assert.equal(s.el('btnRelatorioPastas').disabled,false);
   }
 });
+
+test('situação, busca e classificação valem para a lista e o relatório de todas as páginas',async()=>{
+  const s=setup(()=>({data:[{...row('A'),status:'arquivado'}],count:1}));
+  s.el('buscaPasta').value='exemplo';
+  s.el('filtroClassificacaoPasta').value='10';
+  s.el('filtroSituacaoPasta').value='arquivado';
+  s.set('pastaPagAtual=3');
+  await s.el('filtroSituacaoPasta').events.change();
+  assert.equal(s.set('pastaPagAtual'),1);
+  assert.deepEqual(s.calls[0].eq,['status','arquivado']);
+  assert.match(s.el('tabelaPastasBody').innerHTML,/Arquivada/);
+  let csv;
+  s.ctx.exportarCSV=linhas=>{csv=linhas;};
+  await s.ctx.gerarRelatorioPastas();
+  assert.deepEqual(s.calls.at(-1).eq,['status','arquivado']);
+  assert.deepEqual(s.calls.at(-1).filters,s.calls[0].filters);
+  assert.equal(csv[0].situacao,'Arquivada');
+  await s.el('limparFiltrosPastas').events.click();
+  assert.equal(s.el('filtroSituacaoPasta').value,'');
+  assert.deepEqual(s.calls.at(-1).eq,['empresa_id','office']);
+});

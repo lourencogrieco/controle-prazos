@@ -46,24 +46,29 @@ function filtroClassificacaoPastas(valor, tipos) {
 
 function pastasVisiveis() {
   const busca = (document.getElementById('buscaPasta')?.value ?? '').trim().toLowerCase();
-  if (!busca) return state.pastas;
-  return state.pastas.filter(p =>
-    p.numero.toLowerCase().includes(busca) ||
-    p.cliente.toLowerCase().includes(busca) ||
-    (p.servico || '').toLowerCase().includes(busca) ||
-    (p.parteContraria || '').toLowerCase().includes(busca)
-  );
+  const situacao = document.getElementById('filtroSituacaoPasta')?.value;
+  return state.pastas.filter(p => (!situacao || p.status === situacao) && (!busca ||
+    [p.numero, p.cliente, p.servico, p.parteContraria, p.processo].some(v => (v || '').toLowerCase().includes(busca))
+  ));
+}
+
+function situacaoDaPasta(status) {
+  if (status === 'arquivado') return 'Arquivada';
+  if (status === 'suspenso') return 'Suspensa';
+  return 'Ativa';
 }
 
 function consultaPastasFiltradas() {
   const busca = postgrestIlikeTerm(document.getElementById('buscaPasta')?.value ?? '');
   const classificacao = document.getElementById('filtroClassificacaoPasta').value.trim();
+  const situacao = document.getElementById('filtroSituacaoPasta').value;
   let query = db.from('pastas')
     .select('*', { count: 'exact' })
     .eq('empresa_id', state.empresaId)
     .order('created_at', { ascending: false })
     .order('id', { ascending: true });
 
+  if (situacao) query = query.eq('status', situacao);
   if (classificacao) {
     const condicoes = filtroClassificacaoPastas(classificacao, state.tiposPasta || []);
     if (!condicoes.length) return null;
@@ -129,7 +134,9 @@ async function renderPastaList() {
   body.innerHTML = lista.map(p => `
     <tr data-pasta="${escAttr(p.numero)}" data-pasta-id="${escAttr(p.id)}">
       <td><input type="checkbox" onclick="event.stopPropagation()"></td>
-      <td><span class="pasta-link">${escHtml(p.numero)}</span><small class="pasta-classificacao">${escHtml(classificacaoDaPasta(p))}</small></td>
+      <td><span class="pasta-link">${escHtml(p.numero)}</span><small class="pasta-classificacao">${escHtml(classificacaoDaPasta(p))}</small>
+        ${p.status && p.status !== 'ativo' ? `<span class="status-pill status-pill--muted pasta-situacao">${situacaoDaPasta(p.status)}</span>` : ''}
+      </td>
       <td class="pasta-client">${escHtml(p.cliente)}</td>
       <td>${escHtml(p.parteContraria)}</td>
       <td style="font-family:'IBM Plex Mono',monospace;font-size:.72rem">${escHtml(p.processo || '—')}</td>
@@ -176,9 +183,15 @@ document.getElementById('filtroClassificacaoPasta').addEventListener('input', ()
   pastaPagAtual = 1; renderPastaList();
 });
 
+document.getElementById('filtroSituacaoPasta').addEventListener('change', () => {
+  pastaPagAtual = 1;
+  return renderPastaList();
+});
+
 document.getElementById('limparFiltrosPastas').addEventListener('click', () => {
   document.getElementById('buscaPasta').value = '';
   document.getElementById('filtroClassificacaoPasta').value = '';
+  document.getElementById('filtroSituacaoPasta').value = '';
   pastaPagAtual = 1;
   return renderPastaList();
 });
@@ -209,7 +222,7 @@ async function gerarRelatorioPastas() {
         const pasta = dbParaPasta(row);
         if (ids.has(pasta.id)) throw new Error('A lista mudou durante a leitura. Gere o relatório novamente.');
         ids.add(pasta.id);
-        linhas.push({ ...pasta, classificacao: classificacaoDaPasta(pasta) });
+        linhas.push({ ...pasta, classificacao: classificacaoDaPasta(pasta), situacao: situacaoDaPasta(pasta.status) });
       }
     }
     if (!linhas.length) {
@@ -223,7 +236,8 @@ async function gerarRelatorioPastas() {
       { key: 'parteContraria', label: 'Parte contrária' },
       { key: 'processo', label: 'Nº do processo' },
       { key: 'tipoServico', label: 'Categoria' },
-      { key: 'servico', label: 'Tipo de ação / Serviço' }
+      { key: 'servico', label: 'Tipo de ação / Serviço' },
+      { key: 'situacao', label: 'Situação' }
     ];
     // O Excel interpreta certos prefixos como fórmulas mesmo em campos CSV entre aspas.
     for (const linha of linhas) {

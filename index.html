@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=78">
+  <link rel="stylesheet" href="style.css?v=79">
   <link rel="stylesheet" href="ng-prazos.css?v=12">
 </head>
 <body>
@@ -1762,6 +1762,12 @@
                      aria-label="Filtrar pastas por código ou nome da classificação" autocomplete="off">
             </label>
             <datalist id="classificacoesPasta"></datalist>
+            <select id="filtroSituacaoPasta" class="btn-outline" aria-label="Situação das pastas">
+              <option value="ativo" selected>Ativas</option>
+              <option value="suspenso">Suspensas</option>
+              <option value="arquivado">Arquivadas</option>
+              <option value="">Todas as pastas</option>
+            </select>
             <button type="button" class="btn-outline" id="limparFiltrosPastas">Limpar filtros</button>
             <button type="button" class="btn-outline" id="btnRelatorioPastas">↓ Gerar Relatório</button>
             <button class="btn-primary" id="btnNovaPasta">+ Nova Pasta</button>
@@ -1815,6 +1821,8 @@
           <button class="breadcrumb-link" id="btnVoltarPastas">Pastas</button>
           <span class="breadcrumb-sep">›</span>
           <strong id="pastaNumeroDetalhe">—</strong>
+          <span id="pastaSituacaoDetalhe" role="status"></span>
+          <button type="button" class="btn-outline" id="pastaArquivoBtn" hidden>Arquivar pasta</button>
         </div>
 
         <div class="pasta-layout">
@@ -3337,10 +3345,10 @@
 <script src="js/intimacoes.js?v=83"></script>
 <script src="js/prazos.js?v=72"></script>
 <script src="js/tarefas.js?v=71"></script>
-<script src="js/pastas/lista.js?v=6"></script>
+<script src="js/pastas/lista.js?v=7"></script>
 <script src="js/pastas/atendimento.js?v=1"></script>
 <script src="js/pastas/solicitacoes.js?v=1"></script>
-<script src="js/pastas.js?v=85"></script>
+<script src="js/pastas.js?v=86"></script>
 <script src="js/relatorio.js?v=53"></script>
 <script src="js/andamentos.js?v=86"></script>
 <script src="js/andamentos/vinculos.js?v=2"></script>
@@ -3352,7 +3360,7 @@
 <script src="js/financeiro/despesas-baixas.js?v=2"></script>
 <script src="js/financeiro/relatorios.js?v=2"></script>
 <script src="js/financeiro.js?v=74"></script>
-<script src="js/realtime.js?v=76"></script>
+<script src="js/realtime.js?v=77"></script>
 <script src="js/ng-prazos/template.js?v=13"></script>
 <script src="js/ng-prazos/filtros.js?v=10"></script>
 <script src="js/ng-prazos.js?v=29"></script>

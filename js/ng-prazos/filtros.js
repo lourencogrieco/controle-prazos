@@ -29,6 +29,20 @@ function dataNoFiltroPrazos(data, intervalo) {
   return !!data && (!intervalo.inicio || data >= intervalo.inicio) && data <= intervalo.fim;
 }
 
+// Ordem padrão: data interna crescente (comportamento anterior). Por vencimento, usa o prazo final;
+// empates mantêm a ordem padrão e os registros sem prazo final ficam no fim, nos dois sentidos.
+function ordenarPrazosPorVencimento(registros, ordem = '') {
+  const padrao = (a, b) => String(a.due || '').localeCompare(String(b.due || ''));
+  const lista = [...registros];
+  if (ordem !== 'vencimento-proximo' && ordem !== 'vencimento-distante') return lista.sort(padrao);
+  const sentido = ordem === 'vencimento-distante' ? -1 : 1;
+  return lista.sort((a, b) => {
+    const fa = String(a.final_due || ''), fb = String(b.final_due || '');
+    if (!fa !== !fb) return fa ? -1 : 1;
+    return (fa ? sentido * fa.localeCompare(fb) : 0) || padrao(a, b);
+  });
+}
+
 function correspondeResponsavelPrazo(registro, filtro, usuarioId, publicacao=false) {
   if (!filtro) return true;
   const responsavel = filtro === 'meu' ? usuarioId : filtro;

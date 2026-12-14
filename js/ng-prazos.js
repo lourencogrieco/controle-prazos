@@ -305,9 +305,11 @@
       const listaPrazos = ['prazos','concluidos','cancelados'].includes(view);
       if (listaPrazos) {
         const fase = {concluidos:'Concluído', cancelados:'Cancelado'}[view];
-        rows = tasks.filter(r => fase ? r.phase === fase : !['Concluído','Cancelado'].includes(r.phase))
-          .sort((a,b) => (a.due || '').localeCompare(b.due || ''));
+        rows = ordenarPrazosPorVencimento(
+          tasks.filter(r => fase ? r.phase === fase : !['Concluído','Cancelado'].includes(r.phase)),
+          $('#ngp-order').value);
       }
+      $('#ngp-order-field').hidden = !listaPrazos;
       const botaoArquivo = $('#ngp-archive-filter');
       botaoArquivo.hidden = view !== 'intimacoes';
       botaoArquivo.disabled = !arquivoDisponivel;
@@ -958,6 +960,11 @@
       }
     }, {signal:listeners.signal});
     $('#ngp-search').addEventListener('input', () => {
+      page = 0;
+      render();
+    });
+    // Ordenação é só apresentação: volta à primeira página e mantém filtros, seleção e dados.
+    $('#ngp-order').addEventListener('change', () => {
       page = 0;
       render();
     });

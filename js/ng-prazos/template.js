@@ -38,6 +38,11 @@ function templatePrazosEscritorio() {
           <option value="lourenco">Lourenço</option><option value="lucca">Lucca</option>
           <option value="jeronimo">Jerônimo</option><option value="nao-informado">Responsável não informado</option>
         </select></label>
+        <label class="select-field" id="ngp-order-field"><select id="ngp-order" aria-label="Ordenar prazos">
+          <option value="" selected>Ordem padrão (data interna)</option>
+          <option value="vencimento-proximo">Vencimento mais próximo</option>
+          <option value="vencimento-distante">Vencimento mais distante</option>
+        </select></label>
         <div class="ngp-commands">
           <button type="button" class="btn-outline" data-view="cancelados" hidden>Consultar cancelados</button>
           <button class="btn-outline" id="export-tasks" disabled>Exportar CSV</button>

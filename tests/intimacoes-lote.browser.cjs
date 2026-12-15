@@ -9,17 +9,20 @@ testar(() => {
     status_lhub:['cumprida','arquivada','prazo_agendado'][n] || 'pendente'
   }));
   window.supabase = {createClient:()=>({
-    from: table => {
-      let id;
-      const q = {select:()=>q,eq:(k,x)=>{ if(k==='id') id=x; return q; },
-        single:async()=>({data:window.registros.find(x=>x.id===id)})};
-      return q;
-    },
+    from: () => { throw Error('Não consultar registros um a um'); },
     rpc:async (op,args)=>{
-      if(op==='garantir_recibo_intimacao') {
-        window.registros.push({id:args.p_item.id,numero_processo:args.p_item.cnj,
-          data_disponibilizacao:args.p_item.data,texto:args.p_item.texto,status_lhub:'pendente'});
-        return {error:null};
+      if(op==='baixar_intimacoes_lote') {
+        const itens=args.p_itens;
+        gravacoes.push([op,itens.map(i=>i.id)]);
+        if(window.offline) throw Error('Sem conexão');
+        if(window.esperar) await new Promise(resolve=>window.libera=resolve);
+        return {data:itens.map(i=>{
+          const r=registros.find(x=>x.id===i.id);
+          if(r?.status_lhub==='prazo_agendado') return {recibo:i.id,situacao:r.status_lhub,resultado:'conferir'};
+          if(i.id==='6') return {recibo:i.id,resultado:'erro'};
+          if(i.so_vps) window.ultimoVps=i;
+          return {recibo:i.id,situacao:'cumprida',resultado:'baixada'};
+        }).reverse()};
       }
       const id=args.p_intimacao_id;
       window.gravacoes.push([op,id,args.p_status]);
@@ -35,6 +38,7 @@ testar(() => {
     state.tarefas=[{id:'tarefa',status:'pendente'}];
     navegarPara('atividades',{aba:'intimacoes'});
   });
+  await page.evaluate(()=>{atualizarIntimacoesEmTempoReal=()=>{};});
   const ver = () => page.evaluate(()=>window.gravacoes);
   const marcar=id=>page.locator('[data-lote="'+id+'"]').check();
   const todos=page.locator('#selecionarIntimacoes'), acao=page.locator('#baixarIntimacoes');
@@ -59,7 +63,7 @@ testar(() => {
   await page.evaluate(()=>{registros[6].status_lhub='prazo_agendado';});
   await modal.locator('[data-confirmar]').click();
   await modal.getByText(/2 de 4 baixadas/).waitFor();
-  assert.deepEqual(await ver(),['4','5','6'].map(id=>['atualizar_status_intimacao',id,'cumprida']));
+  assert.deepEqual(await ver(),[['baixar_intimacoes_lote',['4','5','6','7']]]);
   assert.equal(await modal.locator('li:visible').count(),2);
   await modal.locator('[data-cancelar]').click();
   assert.equal(await page.locator('[data-intimacao-id="7"] select').inputValue(),'prazo_agendado');
@@ -74,8 +78,37 @@ testar(() => {
   await acao.click();
   await modal.locator('[data-confirmar]').click();
   await modal.waitFor({state:'hidden'});
-  assert.deepEqual((await ver()).slice(3),[['atualizar_status_intimacao','99','cumprida']]);
+  assert.deepEqual((await ver()).at(-1),['baixar_intimacoes_lote',['99']]);
+  assert.deepEqual(await page.evaluate(()=>ultimoVps.recibos),['99','98']);
   await page.selectOption('[data-intimacao-id="99"] select','pendente');
   assert.deepEqual((await ver()).at(-1),['atualizar_status_intimacao','99','pendente']);
-  console.log('OK: seleção, páginas, filtros, cancelamento, falha parcial, status concorrente, VPS e baixa individual.');
+  await page.evaluate(()=>{
+    window.esperar=true;
+    state.intimacoes=Array.from({length:25},(_,n)=>({id:String(101+n),status:'pendente',texto:'Exemplo',
+      processo:'Processo '+n,dataPublicacao:'2099-05-05',soVps:true}));
+    NGPrazos={};
+    renderIntimacoesAba();
+  });
+  await todos.check();
+  await acao.click();
+  await modal.locator('[data-confirmar]').evaluate(b=>{b.click();b.click();});
+  await page.waitForFunction(()=>!!window.libera);
+  assert.equal(await modal.locator('[data-confirmar]').isDisabled(),true);
+  assert.equal((await ver()).length,4);
+  assert.deepEqual((await ver()).at(-1),['baixar_intimacoes_lote',Array.from({length:25},(_,n)=>String(101+n))]);
+  await page.evaluate(()=>libera());
+  await modal.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>state.intimacoes.filter(x=>x.status==='cumprida').length),25);
+  await page.evaluate(()=>{
+    window.offline=true;
+    state.intimacoes[0].status='pendente';
+    renderIntimacoesAba();
+  });
+  await todos.check();
+  await acao.click();
+  await modal.locator('[data-confirmar]').click();
+  await modal.getByText(/não confirmou/).waitFor();
+  assert.equal(await page.evaluate(()=>state.intimacoes[0].status),'pendente');
+  assert.equal((await ver()).length,5);
+  console.log('OK: 25 em uma chamada, clique repetido, filtros, cancelamento, falha parcial, VPS, baixa individual e conexão perdida.');
 }).catch(e=>{console.error(e);process.exitCode=1;});

@@ -91,24 +91,40 @@ const loteIntimacoes = (() => {
     modal.showModal();
   };
 
-  async function baixar(i, sessao) {
-    const id = String(i.id);
-    const atual = intimacaoPorId(id);
-    if (!pendente(atual) || atual.texto !== i.texto || atual.processo !== i.processo) return false;
-    if (atual.soVps && !await prepararRegistroDaIntimacao(atual)) return false;
-    if (sessao !== sessaoAtual()) return false;
-    // Outro usuário pode ter tratado o ato enquanto o diálogo estava aberto.
-    const {data, error} = await db.from('intimacoes_da_caixa').select('*')
-      .eq('empresa_id',state.empresaId).eq('id',id).single();
-    if (error || !data || !mesmoIdIntimacao(data.id,id) || sessao !== sessaoAtual()) return false;
-    const recebido = dbParaIntimacao(data);
-    _stateUpsert(state.intimacoes, recebido);
-    if (!pendente(recebido) || !pendente(intimacaoPorId(id)) || (recebido.texto || '') !== (i.texto || '')) return false;
-    await gravarStatusIntimacao(id, 'cumprida');
-    if (sessao !== sessaoAtual()) return false;
-    const item = state.intimacoes.find(x => mesmoIdIntimacao(x.id,id));
-    if (item) item.status = 'cumprida';
-    return true;
+  async function baixar(lote, sessao) {
+    const caixa = new Map(caixaDeIntimacoes().map(i => [String(i.id),i]));
+    const itens = [];
+    for (const i of lote) {
+      const id = String(i.id), atual = caixa.get(id);
+      if (!pendente(atual) || atual.texto !== i.texto || atual.processo !== i.processo ||
+          atual.dataPublicacao !== i.dataPublicacao || atual.pastaId !== i.pastaId ||
+          atual.publicacaoVps !== i.publicacaoVps) continue;
+      const item = {id,cnj:i.processo || '',data:i.dataPublicacao,texto:i.texto || '',
+        recibos:atual.recibosDoAto || [],so_vps:!!atual.soVps};
+      if (atual.soVps) Object.assign(item,{tribunal:i.tribunal,tipo:i.tipoComunicacao,
+        orgao:i.orgao,documento:i.tipoDocumento,classe:i.nomeClasse,link:i.link});
+      itens.push(item);
+    }
+    if (!itens.length) return lote;
+    const {data,error} = await db.rpc('baixar_intimacoes_lote',{p_empresa:state.empresaId,p_itens:itens});
+    if (sessao !== sessaoAtual()) return lote;
+    if (error || !Array.isArray(data)) throw Error('Lote sem confirmação.');
+    const respostas = new Map(data.map(r=>[String(r.recibo),r]));
+    if (respostas.size !== itens.length || data.length !== itens.length ||
+        itens.some(i=>!respostas.has(i.id))) throw Error('Resposta incompleta.');
+    return lote.filter(i=>{
+      const r = respostas.get(String(i.id));
+      if (!r) return true;
+      const sucesso = r.resultado === 'baixada' && r.situacao === 'cumprida';
+      const local = state.intimacoes.find(x=>mesmoIdIntimacao(x.id,i.id));
+      if (local && r.situacao && local.status === 'pendente') local.status = r.situacao;
+      if (!local && sucesso && i.soVps) {
+        // A mensagem do Realtime pode chegar depois da confirmação do lote.
+        const id = Number.isSafeInteger(Number(i.id)) ? Number(i.id) : i.id;
+        state.intimacoes.unshift({...i,id,soVps:false,status:'cumprida',conferirPrazo:false});
+      }
+      return !sucesso;
+    });
   }
 
   function sessaoAtual() { return JSON.stringify([state.empresaId,state.user?.id]); }
@@ -123,15 +139,14 @@ const loteIntimacoes = (() => {
       return;
     }
     ocupado = confirmar.disabled = cancelar.disabled = true;
-    const falhas = [];
+    confirmar.textContent = 'Processando…';
+    aviso.textContent = 'Enviando ' + lote.length + (lote.length === 1 ? ' intimação…' : ' intimações em lote…');
+    let falhas = lote, semResposta = false;
     try {
-      for (const [pos,i] of lote.entries()) {
-        aviso.textContent = 'Conferindo ' + (pos + 1) + ' de ' + lote.length + '…';
-        if (sessao !== sessaoAtual()) break;
-        try {
-          if (!await baixar(i, sessao)) falhas.push(i);
-        } catch { falhas.push(i); }
-      }
+      falhas = await baixar(lote,sessao);
+    } catch {
+      // Uma perda de conexão não comprova que o lote falhou. Nunca reenviar sozinho.
+      semResposta = true;
     } finally {
       ocupado = confirmar.disabled = cancelar.disabled = false;
       revisao = [];
@@ -141,8 +156,11 @@ const loteIntimacoes = (() => {
     if (falhas.length) {
       confirmar.hidden = true;
       cancelar.textContent = 'Fechar';
-      aviso.textContent = (lote.length - falhas.length) + ' de ' + lote.length +
+      aviso.textContent = semResposta
+        ? 'O servidor não confirmou o resultado. Confira a lista atualizada antes de tentar novamente.'
+        : (lote.length - falhas.length) + ' de ' + lote.length +
         ' baixadas. Confira os itens acima antes de tentar novamente. O status mudou ou a baixa não foi confirmada.';
+      if (typeof atualizarIntimacoesEmTempoReal === 'function') atualizarIntimacoesEmTempoReal(state.empresaId);
       [...modal.querySelectorAll('li')].forEach((li,pos) => { li.hidden = !falhas.includes(lote[pos]); });
     } else {
       modal.close();
@@ -150,7 +168,8 @@ const loteIntimacoes = (() => {
     }
     renderIntimacoesAba();
     renderDashboard();
-    if (state.currentPastaId) carregarAndamentosCNJ(state.currentPastaId);
+    if (state.currentPastaId && document.getElementById('view-pastas')?.classList.contains('is-active'))
+      carregarAndamentosCNJ(state.currentPastaId);
   };
   return {campo, montar};
 })();

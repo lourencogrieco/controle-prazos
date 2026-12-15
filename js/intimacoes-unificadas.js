@@ -149,7 +149,7 @@ function unificarIntimacoes(nativas, fonte, prazosNativos = []) {
       for (const id of grupo) itens.delete(id);
       const status = linha.status === 'pendente' && (t || temPrazoNativo) ? 'prazo_agendado' : linha.status;
       const oabsDestinatarias = [...new Set([...(p.oabs_destinatarias || []),...(linha.oabsDestinatarias || [])])];
-      itens.set(String(linha.id), {...linha,...meta,status,oabsDestinatarias,destinatariosConferidos:linha.destinatariosConferidos || Array.isArray(p.oabs_destinatarias), conferirPrazo:meta.conferirPrazo && linha.status !== 'cumprida'});
+      itens.set(String(linha.id), {...linha,...meta,recibosDoAto:grupo,status,oabsDestinatarias,destinatariosConferidos:linha.destinatariosConferidos || Array.isArray(p.oabs_destinatarias), conferirPrazo:meta.conferirPrazo && linha.status !== 'cumprida'});
     }
   }
   return [...itens.values()].sort((a,b) => String(b.dataPublicacao).localeCompare(String(a.dataPublicacao)));

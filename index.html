@@ -1903,7 +1903,9 @@
                 </button>
                 <button type="button" id="btnNovaInstancia" class="btn-primary">+ Nova instância</button>
                 <button class="btn-outline" id="btnSyncCNJ" title="Consulta apenas o DataJud. Confira eventos recentes no sistema do tribunal." onclick="sincronizarAndamentos()">↻ Sincronizar CNJ</button>
+                <button type="button" class="btn-outline" id="btnSyncEproc" hidden style="display:none" title="Consultar os processos elegíveis desta pasta no eproc do TJSP" onclick="solicitarEproc()">↻ Sincronizar eproc</button>
               </div>
+              <div id="eprocSyncInfo" role="status" hidden style="font-size:12px;color:var(--mu);margin:0 0 10px;overflow-wrap:anywhere"></div>
               <label class="check-label">
                 <input type="checkbox"> Mostrar instâncias inativas
               </label>
@@ -3368,9 +3370,9 @@
 <script src="js/pastas/solicitacoes.js?v=1"></script>
 <script src="js/pastas.js?v=87"></script>
 <script src="js/relatorio.js?v=53"></script>
-<script src="js/andamentos.js?v=87"></script>
+<script src="js/andamentos.js?v=eproc-87"></script>
 <script src="js/andamentos/vinculos.js?v=2"></script>
-<script src="js/andamentos/datajud.js?v=3"></script>
+<script src="js/andamentos/datajud.js?v=4"></script>
 <script src="js/documentos.js?v=59"></script>
 <script src="js/financeiro/parcelas.js?v=2"></script>
 <script src="js/financeiro/cobrancas.js?v=2"></script>

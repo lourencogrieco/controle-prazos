@@ -31,6 +31,7 @@ async function consultarIntimacoesDaPasta(empresaId, pastaId) {
 
 async function carregarAndamentosCNJ(pastaId) {
   const seq = ++_andamentosLoadSeq;
+  if (typeof prepararEproc === "function") prepararEproc(pastaId);
   const empresaId = state.empresaId;
   const [movimentos, intimacoes] = await Promise.all([consultarMovimentosDaPasta(state.empresaId, pastaId), consultarIntimacoesDaPasta(empresaId, pastaId)]);
   const {data, error} = movimentos;

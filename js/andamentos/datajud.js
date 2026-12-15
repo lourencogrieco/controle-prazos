@@ -66,3 +66,81 @@ async function carregarStatusDatajud(pastaId) {
   }
 }
 
+
+// Consulta direta independente do botão CNJ. A fila valida a empresa, o CNJ e o grau.
+let painelEproc;
+function prepararEproc(pastaId) {
+  clearTimeout(painelEproc?.timer);
+  const btn = document.getElementById('btnSyncEproc');
+  const info = document.getElementById('eprocSyncInfo');
+  painelEproc = null;
+  if (!btn || !info) return;
+  btn.hidden = true;
+  btn.style.display = 'none';
+  info.textContent = '';
+  info.hidden = true;
+  const pasta = state.pastas.find(p=>p.id===pastaId);
+  if (!pasta || pasta.status === 'arquivado' || typeof db.rpc !== 'function') return;
+  const numeros = [pasta.processo,...(pasta.processosVinculados||[]).map(v=>v.numero)];
+  if (!numeros.some(n=>/^\d{13}826\d{4}$/.test(String(n||'').replace(/\D/g,'')))) return;
+  painelEproc = {pastaId,empresa:state.empresaId,btn,info,esperando:false};
+  conferirEproc(painelEproc,false);
+}
+
+function solicitarEproc() {
+  if (painelEproc && !painelEproc.btn.disabled) return conferirEproc(painelEproc,true);
+}
+
+async function conferirEproc(ctx,pedir) {
+  const {btn,info,pastaId,empresa} = ctx;
+  const atual = () => painelEproc===ctx && pastaId===state.currentPastaId && empresa===state.empresaId;
+  if (!atual() || ctx.ocupado) return;
+  ctx.ocupado = true;
+  btn.disabled = true;
+  clearTimeout(ctx.timer);
+  try {
+    const {data,error} = await db.rpc('eproc_solicitacao',{p_pasta:pastaId,p_pedir:pedir});
+    if (!atual()) return;
+    if (error || !data) throw Error('fila');
+    btn.hidden = !data.total;
+    btn.style.display = data.total ? '' : 'none';
+    info.hidden = false;
+    if (!data.total) {
+      info.textContent = 'eproc · Confira o número e o vínculo desta pasta antes de sincronizar.';
+      return;
+    }
+    btn.disabled = !!data.pendentes;
+    btn.textContent = data.pendentes ? 'Aguardando eproc…' : '↻ Sincronizar eproc';
+    if (data.pendentes) {
+      ctx.esperando = true;
+      info.textContent = 'Consulta solicitada ao eproc. A lista será atualizada ao terminar.';
+      ctx.timer = setTimeout(()=>conferirEproc(ctx,false),10000);
+      return;
+    }
+    const hora = data.ultimo ? new Date(data.ultimo).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}) : '';
+    const motivo = {acesso:'Sessão do tribunal indisponível.',ocupado:'Navegador em uso.',limite:'Consultas temporariamente suspensas.',
+      parcial:'Consulta parcial.',revisar:'Resultado para conferência.',restrito:'Consulta restrita.',invalido:'Número inválido.'};
+    const alerta = data.falhas ? (motivo[data.estado] || 'Não foi possível concluir a consulta.') :
+      data.ultimo && data.ok<data.total ? 'Cobertura parcial.' : '';
+    info.textContent = ['eproc TJSP',hora ? 'Última verificação em '+hora : 'Coleta diária às 6h',alerta].filter(Boolean).join(' · ');
+    if (ctx.esperando || pedir) {
+      ctx.esperando = false;
+      const res = await consultarMovimentosDaPasta(empresa,pastaId);
+      if (!atual()) return;
+      if (res.error || !Array.isArray(res.data)) {
+        info.textContent += ' Atualize a pasta para conferir os andamentos.';
+        return;
+      }
+      state.andamentosCNJ = montarAndamentosComIntimacoesVinculadas(res.data,pastaId);
+      renderAndamentosNasInstancias(state.andamentosCNJ);
+    }
+  } catch {
+    if (!atual()) return;
+    info.hidden = false;
+    info.textContent = 'Não foi possível confirmar a consulta do eproc. O histórico foi preservado.';
+    btn.disabled = false;
+    btn.textContent = '↻ Sincronizar eproc';
+    btn.style.display = '';
+    btn.hidden = false;
+  } finally { ctx.ocupado = false; }
+}

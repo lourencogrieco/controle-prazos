@@ -40,6 +40,53 @@ function explicarConferenciaPrazo(motivo) {
   return motivo || '';
 }
 
+// Equivale a destinos_recibos_djen na carga inicial. Não usar _pastaPorProcesso:
+// ela devolve uma pasta mesmo quando há mais de uma para o mesmo número.
+function indiceInicialDJEN(pastas, andamentos, nativas, arquivadas) {
+  const donos = new Map(), ids = new Set(pastas.map(p=>p.id));
+  const porId = new Map(nativas.map(i=>[String(i.id),i]));
+  function incluir(numero, pasta) {
+    const cnj = String(numero || '').replace(/\D/g,'');
+    if (cnj.length !== 20 || !ids.has(pasta)) return;
+    if (!donos.has(cnj)) donos.set(cnj,pasta);
+    else if (donos.get(cnj) !== pasta) donos.set(cnj,null);
+  }
+  for (const pasta of pastas) {
+    incluir(pasta.processo,pasta.id);
+    for (const v of pasta.processosVinculados || [])
+      if (v?.tipo === 'Incidente' || v?.tipo === 'Recurso') incluir(v.numero,pasta.id);
+  }
+  for (const a of andamentos) incluir(a.numero_processo,a.pasta_id);
+  return publicacoes => {
+    const destinos = new Map();
+    for (const p of publicacoes) {
+      const cnj = String(p.cnj || '').replace(/\D/g,'');
+      for (const id of p.recibos || []) {
+        const nativa = porId.get(id);
+        // Uma linha nativa sem pasta também pode ser um desvínculo manual.
+        destinos.set(id, {id,pasta_id:nativa ? nativa.pastaId : donos.get(cnj) || null,
+          arquivado:arquivadas.has(id) || nativa?.status === 'arquivada'});
+      }
+    }
+    return destinos;
+  };
+}
+
+async function lerIdsArquivadosDJEN(empresa) {
+  const ids = new Set();
+  let ultimo;
+  for (;;) {
+    let q = db.from('intimacoes_pje_arquivadas_log').select('intimacao_id')
+      .eq('empresa_id',empresa).order('intimacao_id').limit(500);
+    if (ultimo) q = q.gt('intimacao_id',ultimo);
+    const {data,error} = await q;
+    if (error || !data) return null;
+    for (const r of data) ids.add(r.intimacao_id);
+    if (data.length < 500) return ids;
+    ultimo = data.at(-1).intimacao_id;
+  }
+}
+
 // Um grupo do DJEN pode ter recibos para vários advogados. O CNJ identifica
 // a pasta, enquanto os IDs oficiais identificam a publicação entre as fontes.
 async function consultarDestinosDJEN(empresa, publicacoes) {

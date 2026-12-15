@@ -45,3 +45,18 @@ test('cada OAB vê só os seus atos; o ato de dois advogados aparece uma vez na 
     {advogado:{numero_oab:'487968',uf_oab:'RJ'}}]})),['SP487968']);
   assert.equal(ctx.oabsDoAtoOficial({}),null);
 });
+
+test('índice inicial preserva vínculo manual, bloqueio, arquivos, incidentes e ambiguidades',()=>{
+  const principal='0000000-00.2099.0.00.0001', recurso='0000000-00.2099.0.00.0002',
+    incidente='0000000-00.2099.0.00.0003', outro='0000000-00.2099.0.00.0004';
+  const pastas=[{id:'a',processo:principal,processosVinculados:[
+    {tipo:'Recurso',numero:recurso},{tipo:'Incidente',numero:incidente}]},{id:'b',processo:recurso}];
+  const ler=ctx.indiceInicialDJEN(pastas,[
+    {pasta_id:'a',numero_processo:principal},{pasta_id:'a',numero_processo:principal},
+    {pasta_id:'b',numero_processo:outro},{pasta_id:'ausente',numero_processo:outro}],
+    [{id:5,pastaId:null},{id:6,pastaId:'b'},{id:7,status:'arquivada'}],new Set(['8']));
+  const mapa=ler([principal,recurso,incidente,outro,principal,principal,principal,principal,'PAD 12']
+    .map((cnj,i)=>({cnj,recibos:[String(i+1)]})));
+  assert.deepEqual(Array.from(mapa.values(),r=>r.pasta_id),['a',null,'a','b',null,'b',undefined,'a',null]);
+  assert.deepEqual(Array.from(mapa.values()).filter(r=>r.arquivado).map(r=>r.id),['7','8']);
+});

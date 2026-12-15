@@ -56,5 +56,13 @@ testar(() => {
   assert.deepEqual(await page.evaluate(()=>chamadas),[35,564]);
   await page.selectOption('#filtroDestinatarioIntimacoes','todos');
   assert.match(await page.textContent('#intimacoesInfo'),/de 599 registros/);
+  await page.evaluate(()=>{
+    _reconstruirIndicePastas([]);
+    NGPrazos.mount(state.empresaId,Promise.resolve(true));
+    document.getElementById('filtroDestinatarioIntimacoes').value='meu';
+  });
+  await page.waitForFunction(()=>NGPrazos.fonteIntimacoes()?.destinos.size===599 && !NGPrazos.avisoIntimacoes());
+  assert.equal(await total(),'74');
+  assert.deepEqual(await page.evaluate(()=>chamadas),[35,564],'a primeira carga reaproveita o índice sem repetir consultas');
   console.log('OK: consulta lenta, hoje antes do histórico, 74 pessoais, 599 da equipe, falha e recuperação.');
 }).catch(e=>{console.error(e);process.exitCode=1;});

@@ -431,6 +431,8 @@ async function carregarDados() {
   renderFinanceiro();
   popularSelectsPastas();
   carregarDadosSecundarios(eid, seq);
+  // Somente a leitura inicial completa pode servir de base para os recibos.
+  return !pr.error && !it.error && !andProc.error && !pz.error;
 }
 
 async function carregarDadosSecundarios(eid, seq = _carregarDadosSeq) {

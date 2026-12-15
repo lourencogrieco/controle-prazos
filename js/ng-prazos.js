@@ -592,8 +592,13 @@
       leiturasEmCurso++;
       ultimaLeitura = Date.now();
       try {
-        const [next] = await Promise.all([api('/api/state'), base]);
+        const primeira = seq === 1 && base && typeof lerIdsArquivadosDJEN === 'function';
+        const [next, completa, arquivoGeral] = await Promise.all([api('/api/state'), base,
+          primeira ? lerIdsArquivadosDJEN(OFFICE).catch(() => null) : null]);
         if (disposed || seq !== refreshSequence) return;
+        const indice = completa && arquivoGeral && _indiceRecursal.empresaId === OFFICE
+          ? indiceInicialDJEN(state.pastas, _indiceRecursal.linhas, state.intimacoes, arquivoGeral) : null;
+        const consultar = async publicacoes => indice ? indice(publicacoes) : consultarDestinosDJEN(OFFICE,publicacoes);
         // Pasta e arquivo pessoal são consultas independentes. Uma falha nunca
         // entrega um mapa de destinos parcial nem apaga a última leitura válida.
         const recibos = JSON.stringify(next.publications.map(p => [p.cnj,p.recibos]));
@@ -602,7 +607,7 @@
         const recentes = !fonteIntimacoes ? next.publications.filter(p => p.published === dia) : [];
         const porEtapas = recentes.length > 0 && recentes.length < next.publications.length;
         const consulta = typeof consultarDestinosDJEN !== 'function' || reutilizar ? null
-          : consultarDestinosDJEN(OFFICE, porEtapas ? recentes : next.publications).catch(() => null);
+          : consultar(porEtapas ? recentes : next.publications).catch(() => null);
         let erroArquivo = false;
         try {
           const ids = next.publications.length || next.deadline_decisions?.length ? await lerArquivo() : new Set();
@@ -642,7 +647,9 @@
               erroIntimacoes = 'Carregando intimações anteriores… Mostrando as de hoje.';
               window.renderDashboard?.();
               window.renderIntimacoesAba?.();
-              const anteriores = await consultarDestinosDJEN(OFFICE, next.publications.filter(p => p.published !== dia));
+              if (indice) await new Promise(resolve => setTimeout(resolve, 0));
+              if (disposed || seq !== refreshSequence) return;
+              const anteriores = await consultar(next.publications.filter(p => p.published !== dia));
               if (disposed || seq !== refreshSequence) return;
               for (const [id, destino] of anteriores) destinos.set(id, destino);
             }

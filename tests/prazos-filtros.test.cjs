@@ -174,8 +174,12 @@ test('consulta lenta anterior não reabre no painel uma baixa mais recente',asyn
   const resolvers=[];
   s.ctx.fetch=()=>new Promise(resolve=>resolvers.push(resolve));
   s.timers[0]();s.timers[0]();await s.settle();
+  assert.equal(resolvers.length,1,'o temporizador não descarta uma consulta ainda em curso');
+  // Uma atualização explícita após uma alteração deve continuar tendo prioridade.
+  const atualizacao=s.ctx.window.NGPrazos.atualizarDistribuicoes();await s.settle();
+  assert.equal(resolvers.length,2);
   const novo=structuredClone(s.data);novo.tasks[0].phase='Concluído';
-  resolvers[1]({ok:true,json:async()=>novo});await s.settle();
+  resolvers[1]({ok:true,json:async()=>novo});await atualizacao;await s.settle();
   resolvers[0]({ok:true,json:async()=>s.data});await s.settle();
   assert.equal(s.el('#ngp-open').textContent,0);
   assert.equal(s.el('#ngp-done').textContent,2);

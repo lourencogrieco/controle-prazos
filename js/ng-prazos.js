@@ -54,14 +54,15 @@
     },
     atualizarDistribuicoes() { return atualizarDistribuicoes?.(); },
     refreshNative() { refreshNative?.(); },
-    mount(office) {
+    integra(office) { return office === OFFICE; },
+    mount(office, base) {
       this.unmount();
       if (!office) return;
-      this.active = office === OFFICE;
+      this.active = this.integra(office);
 
       root.hidden = false;
       root.innerHTML = templatePrazosEscritorio();
-      cleanup = initialize(root, this.active);
+      cleanup = initialize(root, this.active, base);
     },
     unmount() {
       if (cleanup) cleanup();
@@ -90,7 +91,7 @@
     return prazosComPastaParaConsulta([...data.tasks, ...native], typeof state === 'undefined' ? [] : state.pastas);
   }
 
-  function initialize(root, integrado) {
+  function initialize(root, integrado, base) {
     let disposed = false;
     const listeners = new AbortController();
     const $ = (s) => root.querySelector(s),
@@ -583,12 +584,23 @@
       return ids;
     }
     let refreshSequence = 0;
-    let destinosAte = 0;
+    let destinosAte = 0, leiturasEmCurso = 0, ultimaLeitura = 0;
     async function refresh() {
       const seq = ++refreshSequence;
+      leiturasEmCurso++;
+      ultimaLeitura = Date.now();
       try {
-        const next = await api('/api/state');
+        const [next] = await Promise.all([api('/api/state'), base]);
         if (disposed || seq !== refreshSequence) return;
+        // Pasta e arquivo pessoal são consultas independentes. Uma falha nunca
+        // entrega um mapa de destinos parcial nem apaga a última leitura válida.
+        const recibos = JSON.stringify(next.publications.map(p => [p.cnj,p.recibos]));
+        const reutilizar = fonteIntimacoes?.recibos === recibos && Date.now() < destinosAte;
+        const dia = actualToday();
+        const recentes = !fonteIntimacoes ? next.publications.filter(p => p.published === dia) : [];
+        const porEtapas = recentes.length > 0 && recentes.length < next.publications.length;
+        const consulta = typeof consultarDestinosDJEN !== 'function' || reutilizar ? null
+          : consultarDestinosDJEN(OFFICE, porEtapas ? recentes : next.publications).catch(() => null);
         let erroArquivo = false;
         try {
           const ids = next.publications.length || next.deadline_decisions?.length ? await lerArquivo() : new Set();
@@ -619,22 +631,33 @@
         window.renderNavBadges?.();
         if (typeof consultarDestinosDJEN === 'function') {
           try {
-            const recibos = JSON.stringify(next.publications.map(p => [p.cnj,p.recibos]));
-            const reutilizar = fonteIntimacoes?.recibos === recibos && Date.now() < destinosAte;
-            const destinos = reutilizar ? fonteIntimacoes.destinos : await consultarDestinosDJEN(OFFICE, next.publications);
+            const destinos = reutilizar ? fonteIntimacoes.destinos : await consulta;
+            if (!destinos) throw Error('Consulta incompleta dos destinos.');
             if (disposed || seq !== refreshSequence) return;
+            if (porEtapas) {
+              // Nunca substitui uma caixa completa por uma parcial em atualizações.
+              fonteIntimacoes = {dados:{...next, publications:recentes}, destinos, arquivadas, diaParcial:dia};
+              erroIntimacoes = 'Carregando intimações anteriores… Mostrando as de hoje.';
+              window.renderDashboard?.();
+              window.renderIntimacoesAba?.();
+              const anteriores = await consultarDestinosDJEN(OFFICE, next.publications.filter(p => p.published !== dia));
+              if (disposed || seq !== refreshSequence) return;
+              for (const [id, destino] of anteriores) destinos.set(id, destino);
+            }
             const marca = JSON.stringify([next.publications.map(p => [p.id,p.updated,p.recibos]), [...destinos], next.deadline_decisions, [...arquivadas],
               next.tasks.filter(t => t.publication_id).map(t => [t.id,t.version,t.sync])]);
             const mudou = marca !== fonteIntimacoes?.marca;
+            const avisoAnterior = erroIntimacoes;
             if (!reutilizar) destinosAte = Date.now() + 60000;
             fonteIntimacoes = {dados:next, destinos, arquivadas, marca, recibos};
             erroIntimacoes = erroArquivo ? 'O arquivo pessoal está indisponível. Confira novamente antes de arquivar.' : '';
-            if (mudou) window.renderDashboard?.();
+            if (mudou || avisoAnterior !== erroIntimacoes) window.renderDashboard?.();
             if (mudou && state.currentPastaId && document.getElementById('view-pastas')?.classList.contains('is-active'))
               window.carregarAndamentosCNJ?.(state.currentPastaId);
           } catch {
             if (disposed || seq !== refreshSequence) return;
             erroIntimacoes = 'Não foi possível atualizar as publicações da VPS. Exibindo os dados disponíveis.';
+            window.renderDashboard?.();
           }
           window.renderIntimacoesAba?.();
         }
@@ -647,6 +670,8 @@
           say(e.message, true);
           window.renderDashboard?.();
         }
+      } finally {
+        leiturasEmCurso--;
       }
     }
     root.addEventListener('input', (e) => {
@@ -1057,7 +1082,10 @@
           document
             .getElementById('view-painel')
             ?.classList.contains('is-active')) &&
-        !busy && !modalPublicacao?.open &&
+        !busy && !leiturasEmCurso && !modalPublicacao?.open &&
+        // A caixa não precisa baixar o histórico da VPS a cada 15 segundos.
+        (root.getClientRects().length || !document.getElementById('subtab-intimacoes')?.getClientRects().length ||
+          !!erroIntimacoes || Date.now() - ultimaLeitura >= 60000) &&
         !editing
       )
         refresh();

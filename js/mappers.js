@@ -401,6 +401,7 @@ async function carregarDados() {
     state.areas = ar.data.map(dbParaArea);
     _cacheSet(cacheKeyAreas, state.areas);
   }
+  state.erroCaixaNativa = !!it.error;
   if (it.error) toast('Não foi possível carregar as intimações do escritório.', 'error');
   else state.intimacoes = it.data.map(dbParaIntimacao);
   if (!cfg.error) state.pjeConfig = cfg.data || null;

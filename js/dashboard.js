@@ -321,7 +321,11 @@ function renderDashboardRiscos() {
 
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   set('riskPrazosVencidos', prazosVencidos.length);
-  set('riskIntimacoesPendentes', intimacoesPendentes.length);
+  const avisoCaixa = typeof avisoDaCaixa === 'function' ? avisoDaCaixa() : '';
+  const hojeParcial = window.NGPrazos?.fonteIntimacoes?.()?.diaParcial;
+  set('riskIntimacoesPendentes', avisoCaixa && !(hojeParcial && intimacoesPendentes.length) ? '—' : intimacoesPendentes.length);
+  set('riskIntimacoesLabel', !avisoCaixa ? 'Intimações pendentes'
+    : hojeParcial ? 'Intimações de hoje · parcial' : avisoCaixa.startsWith('Carregando') ? 'Consultando intimações…' : 'Intimações · consulta incompleta');
   set('riskTarefasSemResponsavel', tarefasSemResp.length);
   set('riskFinanceiroVencido', cobrancasVencidas.length);
 
@@ -362,7 +366,7 @@ function renderDashboardRiscos() {
           <small>${escHtml(r.meta)}</small>
         </span>
       </button>`).join('')
-    : '<div class="dash-empty">Nenhum risco crítico encontrado agora.</div>';
+    : '<div class="dash-empty">' + (avisoCaixa ? escHtml(avisoCaixa) : 'Nenhum risco crítico encontrado agora.') + '</div>';
 }
 
 // ──────────────────────────────────────────────────────────────────────

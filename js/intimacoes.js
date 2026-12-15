@@ -298,9 +298,10 @@ function renderIntimacoesAba() {
   const ate    = document.getElementById('filtroIntimacoesAte')?.value ?? '';
 
   const caixa = typeof caixaDeIntimacoes === 'function' ? caixaDeIntimacoes() : state.intimacoes;
+  const pendencia = avisoDaCaixa();
   const aviso = document.getElementById('avisoFonteIntimacoes');
   if (aviso) {
-    aviso.textContent = window.NGPrazos?.avisoIntimacoes?.() || '';
+    aviso.textContent = pendencia;
     aviso.hidden = !aviso.textContent;
   }
   const escopo = filtroDaCaixaPorAdvogado();
@@ -322,7 +323,7 @@ function renderIntimacoesAba() {
   const opcao = document.querySelector('#filtroIntimacoesStatus option[value="conferir_prazo"]');
   if (opcao) {
     opcao.hidden = !window.NGPrazos?.active;
-    opcao.textContent = window.NGPrazos?.avisoIntimacoes?.() ? 'Conferir prazo' : 'Conferir prazo (' + conferir.length + ')';
+    opcao.textContent = pendencia ? 'Conferir prazo' : 'Conferir prazo (' + conferir.length + ')';
   }
   const pessoal = document.querySelector('#filtroIntimacoesStatus option[value="arquivo_pessoal"]');
   if (pessoal) pessoal.hidden = !window.NGPrazos?.active;
@@ -355,7 +356,8 @@ function renderIntimacoesAba() {
     paginacao.querySelector('[data-anterior]').disabled = inicio === 0;
     paginacao.querySelector('[data-proxima]').disabled = inicio+tamanho >= lista.length;
   }
-  document.getElementById('intimacoesInfo').textContent =
+  document.getElementById('intimacoesInfo').textContent = pendencia
+    ? (lista.length ? 'Lista parcial · ' + lista.length + ' no filtro' : '') :
     `${lista.length > tamanho ? (inicio+1) + '–' + Math.min(inicio+tamanho,lista.length) + ' de ' : ''}${lista.length} registro${lista.length !== 1 ? 's' : ''} · ${semVinculo} sem pasta · ${ultimaSync}${ultimaImportacao ? ' · ' + ultimaImportacao : ''}`;
 
   const visiveis = lista.slice(inicio, inicio + tamanho);
@@ -373,7 +375,7 @@ function renderIntimacoesAba() {
           : `<button class="btn-link-sm" data-action="vincular" data-id="${idAttr}" title="Vincular esta intimação a uma pasta">Vincular</button>`;
         const destino = destinoDaIntimacao(i);
         return `<tr data-intimacao-id="${idAttr}" style="cursor:default">
-          <td class="int-selecao">${loteIntimacoes.campo(i)}</td>
+          <td class="int-selecao">${pendencia ? '' : loteIntimacoes.campo(i)}</td>
           <td style="font-family:'IBM Plex Mono',monospace;font-size:.7rem;white-space:nowrap">
             <button class="btn-link-sm" data-action="ler" data-id="${idAttr}" title="Ler intimação" style="font-family:inherit;text-align:left">${escHtml(i.processo || '—')}</button>
             ${window.NGPrazos?.active ? '<small class="intim-destinatarios">' + escHtml(destinatarios.join(', ') || (i.destinatariosConferidos ? 'Outros destinatários' : 'Destinatário a identificar')) + '</small>' : ''}
@@ -399,9 +401,9 @@ function renderIntimacoesAba() {
           <td>${destino ? `<a href="${escAttr(destino.url)}" target="_blank" rel="noopener noreferrer" class="int-link">${escHtml(destino.rotulo)} ↗</a>` : '<span title="A publicação não traz um link direto confirmado">—</span>'}</td>
         </tr>`;
       }).join('')
-    : `<tr><td colspan="11" class="tbl-empty">Nenhuma intimação encontrada para o período selecionado.</td></tr>`;
+    : `<tr><td colspan="11" class="tbl-empty">${pendencia ? 'Aguardando a confirmação da lista de intimações.' : 'Nenhuma intimação encontrada para o período selecionado.'}</td></tr>`;
 
-  loteIntimacoes.montar(visiveis, chave, paginaDaCaixa);
+  loteIntimacoes.montar(pendencia ? [] : visiveis, chave, paginaDaCaixa);
 
   // Bind status dropdowns
   document.querySelectorAll('.intim-status-sel').forEach(sel => {

@@ -252,9 +252,13 @@ async function abrirSessaoDoUsuario(user) {
 
   aplicarPermissoes();
   esconderLogin();
-  await carregarDados();
+  // A consulta da VPS não depende dos cadastros. A exibição combinada aguarda ambos.
+  const base = carregarDados();
+  const integrado = window.NGPrazos?.integra?.(state.empresaId);
+  if (integrado) window.NGPrazos.mount(state.empresaId, base);
+  await base;
   if (state.user?.id !== user.id || state.empresaId !== data.empresa_id) return;
-  window.NGPrazos?.mount(state.empresaId);
+  if (!integrado) window.NGPrazos?.mount(state.empresaId);
   aplicarPermissoes();
   _iniciarRealtime();
   _iniciarIdleTimer();
@@ -296,6 +300,7 @@ async function fazerLogout() {
   state.tarefas = [];
   state.clientes = [];
   state.intimacoes = [];
+  state.erroCaixaNativa = false;
   agendaEventos.length = 0;
   mostrarLogin();
   toast('Sessão encerrada.');

@@ -47,13 +47,20 @@ async function consultarDestinosDJEN(empresa, publicacoes) {
     id, cnj: String(p.cnj || '').replace(/\D/g, '')
   })));
   const destinos = new Map();
-  for (let i = 0; i < recibos.length; i += 250) {
-    const lote = recibos.slice(i, i + 250);
+  // Cada chamada cruza toda a base de pastas. Agrupa abaixo do limite da API
+  // e recua para lotes pequenos se o servidor limitar ou interromper a consulta.
+  async function consultar(lote) {
     const {data, error} = await db.rpc('destinos_recibos_djen', {p_empresa:empresa, p_recibos:lote});
+    if (lote.length > 250 && (error?.code === '57014' || (!error && data?.length < lote.length))) {
+      for (let i = 0; i < lote.length; i += 250) await consultar(lote.slice(i, i + 250));
+      return;
+    }
     if (error) throw error;
-    if (data.length !== lote.length) throw new Error('Consulta incompleta dos destinos das publicações.');
+    if (data?.length !== lote.length) throw new Error('Consulta incompleta dos destinos das publicações.');
     for (const linha of data) destinos.set(linha.id, linha);
+    if (lote.some(r => !destinos.has(String(r.id)))) throw new Error('Recibo ausente na consulta.');
   }
+  for (let i = 0; i < recibos.length; i += 800) await consultar(recibos.slice(i, i + 800));
   return destinos;
 }
 
@@ -101,8 +108,15 @@ function unificarIntimacoes(nativas, fonte, prazosNativos = []) {
   return [...itens.values()].sort((a,b) => String(b.dataPublicacao).localeCompare(String(a.dataPublicacao)));
 }
 
+function avisoDaCaixa() {
+  if (state.erroCaixaNativa) return 'Não foi possível atualizar as intimações do escritório. A lista pode estar incompleta.';
+  return window.NGPrazos?.avisoIntimacoes?.() || '';
+}
+
 function caixaDeIntimacoes(nativas = state.intimacoes) {
-  return unificarIntimacoes(nativas || [], window.NGPrazos?.fonteIntimacoes?.(), state.prazos || []);
+  const fonte = window.NGPrazos?.fonteIntimacoes?.();
+  const linhas = fonte?.diaParcial ? (nativas || []).filter(i => i.dataPublicacao === fonte.diaParcial) : nativas;
+  return unificarIntimacoes(linhas || [], fonte, state.prazos || []);
 }
 
 // Somente ações explícitas de status, vínculo e tarefa precisam de uma linha

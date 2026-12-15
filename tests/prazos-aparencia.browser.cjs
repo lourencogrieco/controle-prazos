@@ -21,7 +21,7 @@ testar(() => {
     if (rota === 'history/teste') return Response.json({history:[]});
     if (rota === 'originals/publicacao') return Response.json({originals:[]});
     if (rota !== 'state') throw Error('Consulta inesperada');
-    return Response.json({meta, user:{id:'lucca'}, lawyers:{lucca:'Lucca'}, tasks:[prazo,
+    return Response.json({meta, user:{id:'lucca'}, lawyers:{lucca:'Lucca',co:'Advogada de teste'}, tasks:[prazo,
       {...prazo, id:'segundo', title:'Apresentar manifestação'}, {...prazo, id:'terceiro', phase:'Concluído'}],
       distributions:[{id:'distribuicao', lawyer:'lucca', client:'Cliente de exemplo', filed_on:hoje}],
       filings:[], publications:[{id:'publicacao', active:true, cnj:prazo.cnj, text:'Publicação de exemplo', published:hoje,
@@ -31,12 +31,14 @@ testar(() => {
   await page.evaluate(() => {
     state.empresaId = '12311f74-21af-4a72-9b60-6a06399e7f87';
     state.meuPerfil.nome = 'Lucca';
+    state.pastas.push({id:'pasta-longa',cliente:'Cliente fictício com nome longo para cadastro de prazo',numero:'10/2099-123',
+      servico:'Ação ordinária com descrição extensa para verificar as margens do painel', processo:'0000000-00.2099.0.00.0000',status:'ativo'});
     NGPrazos.mount(state.empresaId);
     navegarPara('atividades');
   });
   const painel = page.locator('#ng-prazos-preview');
   await page.waitForFunction(() => document.querySelector('#ngp-open')?.textContent === '2');
-  for (const [width,height] of [[1440,900],[390,844]]) {
+  for (const [width,height] of [[1440,900],[1100,820],[768,900],[390,844],[320,690]]) {
     await page.setViewportSize({width,height});
     await page.emulateMedia({colorScheme:width < 600 ? 'dark' : 'light'});
     await painel.locator('[data-view=prazos]').click();
@@ -64,7 +66,26 @@ testar(() => {
     await painel.locator('[data-view=iniciais]').click();
     assert.equal(await painel.locator('#ngp-rows [data-open=distribuicao]').isVisible(), true);
     await painel.locator('#add-task').click();
-    assert.equal(await painel.locator('#manual-task-form').isVisible(), true);
+    const form = painel.locator('#manual-task-form');
+    await form.locator('[name=client]').fill('Cliente fictício');
+    await form.locator('[name=folder_id]').selectOption('pasta-longa');
+    assert.equal(await form.locator('[name=cnj]').inputValue(),'0000000-00.2099.0.00.0000');
+    await form.locator('[name=contagem]').selectOption('outro');
+    await form.locator('[name=co_lawyer]:visible').check();
+    const fora = await form.evaluate(el => {
+      const card = el.closest('.detail');
+      const bounds = card.getBoundingClientRect();
+      const margem = parseFloat(getComputedStyle(card).paddingRight);
+      const erros = [];
+      if (bounds.x < -1 || bounds.right > innerWidth + 1) erros.push('painel');
+      for (const c of el.querySelectorAll('input,select,textarea,fieldset,button')) {
+        const r = c.getBoundingClientRect();
+        if (r.width && (r.right > bounds.right - margem + 1 || r.left < bounds.left + margem - 1))
+          erros.push(c.name || c.tagName);
+      }
+      return erros;
+    });
+    assert.deepEqual(fora, [], 'Campos fora da margem em ' + width + 'px: ' + fora.join(', '));
     await painel.locator('[data-close]').click();
     await painel.locator('#ngp-week').selectOption('dia');
     assert.equal(await painel.locator('#ngp-day').isVisible(), true);

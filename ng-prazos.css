@@ -137,7 +137,16 @@
   gap: 10px;
   min-width: 0;
 }
-.ngp-content .detail :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+/* O texto da opção mais longa não deve definir a largura da coluna. */
+.ngp-content .detail, .ngp-content .detail :is(form, fieldset, .history) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ngp-content .detail :is(.field, input, select, textarea, legend) {
+  min-width: 0;
+  max-width: 100%;
+}
+.ngp-content .detail .field :is(input, select, textarea) { width: 100%; }
+.ngp-content .detail select { text-overflow: ellipsis; }
 .ngp-content .detail .field, .ngp-content .detail legend { font-size: var(--text-sm); }
 .ngp-content .detail textarea { min-height: 4.5rem; }
 .ngp-content .detail fieldset { padding: 8px 12px 12px; border: 1px solid var(--br); border-radius: var(--r-sm); }

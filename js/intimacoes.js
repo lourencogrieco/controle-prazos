@@ -344,7 +344,7 @@ function renderIntimacoesAba() {
     btnArquivadas.classList.toggle('is-active', status === 'arquivada');
   }
 
-  const chave = JSON.stringify([state.empresaId,busca,status,vinculo,de,ate,escopo]);
+  const chave = JSON.stringify([sessaoDaCaixa,busca,status,vinculo,de,ate,escopo,meuId]);
   if (chave !== filtroDaCaixa) { paginaDaCaixa = 0; filtroDaCaixa = chave; }
   const tamanho = 25;
   paginaDaCaixa = Math.min(paginaDaCaixa, Math.max(0,Math.ceil(lista.length/tamanho)-1));
@@ -358,8 +358,9 @@ function renderIntimacoesAba() {
   document.getElementById('intimacoesInfo').textContent =
     `${lista.length > tamanho ? (inicio+1) + '–' + Math.min(inicio+tamanho,lista.length) + ' de ' : ''}${lista.length} registro${lista.length !== 1 ? 's' : ''} · ${semVinculo} sem pasta · ${ultimaSync}${ultimaImportacao ? ' · ' + ultimaImportacao : ''}`;
 
+  const visiveis = lista.slice(inicio, inicio + tamanho);
   document.getElementById('tabelaIntimacoes').innerHTML = lista.length
-    ? lista.slice(inicio,inicio+tamanho).map(i => {
+    ? visiveis.map(i => {
         const st   = i.status || 'pendente';
         const opts = Object.entries(INTIM_STATUS_LABEL)
           .map(([v, t]) => `<option value="${escAttr(v)}"${v === st ? ' selected' : ''}>${escHtml(t)}</option>`)
@@ -372,6 +373,7 @@ function renderIntimacoesAba() {
           : `<button class="btn-link-sm" data-action="vincular" data-id="${idAttr}" title="Vincular esta intimação a uma pasta">Vincular</button>`;
         const destino = destinoDaIntimacao(i);
         return `<tr data-intimacao-id="${idAttr}" style="cursor:default">
+          <td class="int-selecao">${loteIntimacoes.campo(i)}</td>
           <td style="font-family:'IBM Plex Mono',monospace;font-size:.7rem;white-space:nowrap">
             <button class="btn-link-sm" data-action="ler" data-id="${idAttr}" title="Ler intimação" style="font-family:inherit;text-align:left">${escHtml(i.processo || '—')}</button>
             ${window.NGPrazos?.active ? '<small class="intim-destinatarios">' + escHtml(destinatarios.join(', ') || (i.destinatariosConferidos ? 'Outros destinatários' : 'Destinatário a identificar')) + '</small>' : ''}
@@ -397,7 +399,9 @@ function renderIntimacoesAba() {
           <td>${destino ? `<a href="${escAttr(destino.url)}" target="_blank" rel="noopener noreferrer" class="int-link">${escHtml(destino.rotulo)} ↗</a>` : '<span title="A publicação não traz um link direto confirmado">—</span>'}</td>
         </tr>`;
       }).join('')
-    : `<tr><td colspan="10" class="tbl-empty">Nenhuma intimação encontrada para o período selecionado.</td></tr>`;
+    : `<tr><td colspan="11" class="tbl-empty">Nenhuma intimação encontrada para o período selecionado.</td></tr>`;
+
+  loteIntimacoes.montar(visiveis, chave, paginaDaCaixa);
 
   // Bind status dropdowns
   document.querySelectorAll('.intim-status-sel').forEach(sel => {
@@ -442,17 +446,15 @@ async function alterarStatusIntimacao(id, novoStatus, selectEl) {
   const rowEl = document.querySelector(`tr[data-intimacao-id="${CSS.escape(id)}"]`);
   if (selectEl) selectEl.disabled = true;
 
-  const { data, error } = await db.rpc('atualizar_status_intimacao', {
-    p_intimacao_id: id,
-    p_status: novoStatus,
-  });
-  const row = Array.isArray(data) ? data[0] : data;
-
-  if (selectEl) selectEl.disabled = false;
-  if (error || !row) {
+  let row;
+  try {
+    row = await gravarStatusIntimacao(id, novoStatus);
+  } catch (error) {
     if (selectEl) selectEl.value = statusAnterior;
-    toast('Erro ao atualizar status: ' + (error?.message || 'registro não encontrado'), 'error');
+    toast('Erro ao atualizar status: ' + error.message, 'error');
     return;
+  } finally {
+    if (selectEl) selectEl.disabled = false;
   }
 
   if (novoStatus === 'arquivada') {

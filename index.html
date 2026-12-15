@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=79">
+  <link rel="stylesheet" href="style.css?v=80">
   <link rel="stylesheet" href="ng-prazos.css?v=12">
 </head>
 <body>
@@ -347,12 +347,28 @@
 
         <details id="recibosColetaIntimacoes" hidden><summary>Coleta automática do DJEN</summary><p></p></details>
         <p id="avisoFonteIntimacoes" role="status" hidden></p>
+        <div id="acoesLoteIntimacoes" hidden>
+          <button type="button" class="btn-primary" id="baixarIntimacoes" disabled>Dar baixa em lote</button>
+          <span id="contagemIntimacoes" aria-live="polite"></span>
+          <button type="button" class="btn-link-sm" id="limparLoteIntimacoes" hidden>Limpar seleção</button>
+        </div>
+        <dialog id="confirmarLoteIntimacoes" aria-labelledby="tituloLoteIntimacoes">
+          <h2 id="tituloLoteIntimacoes">Confirmar baixa</h2>
+          <p>As intimações selecionadas ficarão como <strong>Cumprida</strong> para toda a equipe. Os prazos e as tarefas vinculados continuarão como estão.</p>
+          <ol></ol>
+          <p role="status"></p>
+          <div>
+            <button type="button" class="btn-outline" data-cancelar autofocus>Cancelar</button>
+            <button type="button" class="btn-primary" data-confirmar>Confirmar baixa</button>
+          </div>
+        </dialog>
         <dialog id="detalhe-publicacao-djen" aria-label="Conferir publicação"></dialog>
         <div class="panel" style="padding:0;overflow:hidden">
           <div class="table-scroll">
             <table class="intimacoes-table">
               <thead>
                 <tr>
+                  <th class="int-selecao"><input type="checkbox" id="selecionarIntimacoes" aria-label="Selecionar pendentes desta página" title="Selecionar pendentes desta página"></th>
                   <th>N° do Processo</th>
                   <th>Pasta</th>
                   <th>Tribunal</th>
@@ -3342,7 +3358,8 @@
 <script src="js/prazo-calculo.js?v=3"></script>
 <script src="js/grau-processual.js?v=1"></script>
 <script src="js/intimacoes-unificadas.js?v=2"></script>
-<script src="js/intimacoes.js?v=83"></script>
+<script src="js/intimacoes-lote.js?v=1"></script>
+<script src="js/intimacoes.js?v=84"></script>
 <script src="js/prazos.js?v=72"></script>
 <script src="js/tarefas.js?v=71"></script>
 <script src="js/pastas/lista.js?v=7"></script>

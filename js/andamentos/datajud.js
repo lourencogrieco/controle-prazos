@@ -54,14 +54,15 @@ async function sincronizarAndamentos(silencioso = false) {
 
 
 async function carregarStatusDatajud(pastaId) {
+  const empresaId=state.empresaId;
   const {data,error}=await db.from('datajud_sync_state').select('*').eq('pasta_id',pastaId).eq('empresa_id',state.empresaId).maybeSingle();
-  if(error || !data || state.currentPastaId!==pastaId)return;
+  if(error || !data || state.currentPastaId!==pastaId || state.empresaId!==empresaId)return;
   const el=document.getElementById('cnjSyncInfo');
   if(el){
     const checked=new Date(data.checked_at).toLocaleString('pt-BR');
-    const labels={partial:'Consulta parcial; cobertura pendente',success:'Consulta concluída',not_found:'Processo não localizado na base pública',error:'Consulta indisponível; registros preservados'};
-    el.textContent=`CNJ/DataJud · ${labels[data.status] || data.status} · ${checked} · Coleta diária às 7h`;
-    el.title=data.message || 'Fonte: Conselho Nacional de Justiça / DataJud. Prazos dependem da intimação oficial e da conferência do termo inicial.';
+    const labels={partial:'Consulta parcial; cobertura pendente',success:'Consulta ao CNJ',not_found:'Processo não localizado na base pública',error:'Consulta indisponível; registros preservados'};
+    el.textContent=`${labels[data.status] || data.status} · ${checked} · Coleta às 7h`;
+    el.title='A consulta ao DataJud não acessa o eproc. '+(data.message || 'Fonte: Conselho Nacional de Justiça / DataJud. Prazos dependem da intimação oficial e da conferência do termo inicial.');
   }
 }
 

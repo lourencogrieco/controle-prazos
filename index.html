@@ -1902,7 +1902,7 @@
                   </svg>
                 </button>
                 <button type="button" id="btnNovaInstancia" class="btn-primary">+ Nova instância</button>
-                <button class="btn-outline" id="btnSyncCNJ" onclick="sincronizarAndamentos()">↻ Sincronizar CNJ</button>
+                <button class="btn-outline" id="btnSyncCNJ" title="Consulta apenas o DataJud. Confira eventos recentes no sistema do tribunal." onclick="sincronizarAndamentos()">↻ Sincronizar CNJ</button>
               </div>
               <label class="check-label">
                 <input type="checkbox"> Mostrar instâncias inativas
@@ -1928,6 +1928,7 @@
                     </div>
                     <p class="instancia-num" id="instanciaNumero1">—</p>
                     <p class="instancia-comarca" id="instanciaComarca1">Comarca: —</p>
+                    <p id="fontesAndamentosG1" class="instancia-comarca" style="white-space:pre-wrap;line-height:1.5" hidden></p>
 
                     <div class="andamento-table-wrap">
                       <table class="andamento-table">
@@ -3367,9 +3368,9 @@
 <script src="js/pastas/solicitacoes.js?v=1"></script>
 <script src="js/pastas.js?v=87"></script>
 <script src="js/relatorio.js?v=53"></script>
-<script src="js/andamentos.js?v=86"></script>
+<script src="js/andamentos.js?v=87"></script>
 <script src="js/andamentos/vinculos.js?v=2"></script>
-<script src="js/andamentos/datajud.js?v=2"></script>
+<script src="js/andamentos/datajud.js?v=3"></script>
 <script src="js/documentos.js?v=59"></script>
 <script src="js/financeiro/parcelas.js?v=2"></script>
 <script src="js/financeiro/cobrancas.js?v=2"></script>

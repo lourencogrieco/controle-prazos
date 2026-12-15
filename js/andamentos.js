@@ -171,8 +171,14 @@ function montarAndamentosComIntimacoesVinculadas(andamentos, pastaId) {
       };
     });
 
-  return [...base, ...vinculadas]
-    .sort((a, b) => String(b.data_hora || '').localeCompare(String(a.data_hora || '')));
+  // Dois eventos distintos podem ocorrer no mesmo segundo. Só ocultar um
+  // espelho do CNJ se processo, grau, instante e descrição forem idênticos.
+  const evento = a => a.tribunal === 'eproc_tjsp' ? Number(a.complemento?.match(/^eproc · Evento (\d+)/)?.[1] || 0) : 0;
+  const chave = a => [normalizarNumeroProcesso(a.numero_processo),a.grau,Date.parse(a.data_hora),String(a.nome).trim().toLowerCase()].join('|');
+  const eproc = new Set(base.filter(a => evento(a) && a.numero_processo && Number.isFinite(Date.parse(a.data_hora))).map(chave));
+  const visiveis = base.filter(a => a.tribunal !== 'api_publica_tjsp' || a.complemento || !eproc.has(chave(a)));
+  return [...visiveis, ...vinculadas]
+    .sort((a,b) => (Date.parse(b.data_hora)||0)-(Date.parse(a.data_hora)||0) || evento(b)-evento(a));
 }
 
 function grauDoVinculo(v) {
@@ -210,7 +216,7 @@ function mostrarCadastroInstancias(pasta) {
 function formatarDataAndamento(andamento) {
   if (!andamento.data_hora) return '—';
   // O formulário manual guarda apenas o dia escolhido, à meia-noite UTC.
-  const opcoes = andamento.tribunal === 'manual' ? { timeZone: 'UTC' } : undefined;
+  const opcoes = andamento.tribunal === 'manual' ? { timeZone: 'UTC' } : andamento.tribunal === 'eproc_tjsp' ? {timeZone:'America/Sao_Paulo'} : undefined;
   return new Date(andamento.data_hora).toLocaleDateString('pt-BR', opcoes);
 }
 
@@ -241,12 +247,33 @@ function renderAndamentosNasInstancias(andamentos) {
   const stf = andamentos.filter(a => a.grau === 'STF');
 
   const tribunalG1 = g1.find(a => a.tribunal && a.tribunal !== 'manual' && a.tribunal !== 'intimacoes_pje')?.tribunal || '';
-  if (badgeEl) badgeEl.textContent = tribunalG1 ? tribunalG1.replace('api_publica_', '').toUpperCase() : '';
+  if (badgeEl) badgeEl.textContent = tribunalG1 ? tribunalG1.replace(/^(api_publica_|eproc_)/, '').toUpperCase() : '';
 
-  const sinc = andamentos[0]?.sincronizado_em
-    ? new Date(andamentos[0].sincronizado_em).toLocaleString('pt-BR')
-    : '';
-  if (infoEl) infoEl.textContent = sinc ? `Sync: ${sinc}` : '';
+  // Não confundir a data da última consulta com o movimento mais recente.
+  if (infoEl) {
+    infoEl.textContent = '';
+    infoEl.title = '';
+  }
+  const painel = document.getElementById('fontesAndamentosG1');
+  if (painel) {
+    const principal = normalizarNumeroProcesso(pastaPrincipal?.processo);
+    const datas = new Map();
+    const diaSP = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo'});
+    for (const a of g1) {
+      if (!principal || normalizarNumeroProcesso(a.numero_processo)!==principal || !a.data_hora) continue;
+      const origem = a._virtualIntimacao ? 'Intimação' : a.tribunal === 'eproc_tjsp' ? 'eproc' :
+        a.tribunal?.startsWith('api_publica_') ? 'DataJud' : '';
+      const data = Date.parse(a._virtualIntimacao ? a.data_hora.slice(0,10)+'T12:00:00-03:00' : a.data_hora);
+      if (origem && Number.isFinite(data) && data > (datas.get(origem)||0)) datas.set(origem,data);
+    }
+    const linhas = [...datas].sort((a,b)=>b[1]-a[1]).map(([fonte,data])=>fonte+' · '+diaSP.format(data));
+    const externa = Math.max(datas.get('Intimação')||0,datas.get('eproc')||0);
+    const cnj = datas.get('DataJud');
+    const atraso = externa && (!cnj || (externa>cnj && diaSP.format(externa)!==diaSP.format(cnj)));
+    painel.textContent = linhas.length ? 'Último registro por fonte   '+linhas.join('   |   ')+
+      (atraso ? '   —   Há registros mais recentes fora do DataJud. Confira o tribunal.' : '') : '';
+    painel.hidden = !linhas.length;
+  }
 
   const rowHtml = a => {
     const data = formatarDataAndamento(a);
@@ -733,7 +760,7 @@ function abrirDetalheAndamento(andamentoId) {
     </div>
     <div>
       <div class="field-label">Origem</div>
-      <div style="font-size:.85rem;margin-top:4px">${escAndamento(isVirtual ? 'Intimações' : (isManual ? 'Manual' : (a.tribunal || '—').replace('api_publica_', '').toUpperCase()))}</div>
+      <div style="font-size:.85rem;margin-top:4px">${escAndamento(isVirtual ? 'Intimações' : (isManual ? 'Manual' : a.tribunal === 'eproc_tjsp' ? 'eproc · TJSP' : (a.tribunal || '—').replace('api_publica_', '').toUpperCase()))}</div>
     </div>
     <div style="grid-column:1 / -1">
       <div class="field-label">Processo</div>

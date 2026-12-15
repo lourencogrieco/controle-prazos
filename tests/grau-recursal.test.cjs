@@ -133,3 +133,28 @@ test('vínculos cadastrais aparecem sem inventar atos nem repetir recursos com a
   assert.equal(el('incidentesDaPasta').hidden,true);
   assert.equal(el('incidentesDaPasta').innerHTML,'');
 });
+
+test('eproc mantém eventos simultâneos em ordem e separa as datas de cada fonte da origem',()=>{
+  const c=setup(), elements = new Map();
+  const el = id => {
+    if (!elements.has(id)) elements.set(id,{innerHTML:'',textContent:'',style:{},attributes:{},querySelector:()=>null,setAttribute(k,v){this.attributes[k]=v;}});
+    return elements.get(id);
+  };
+  c.document={getElementById:el}; c.escAndamento=String; c._renderInstanciaSuperior=()=>{};
+  const s=fs.readFileSync('js/andamentos.js','utf8');
+  vm.runInContext(s.slice(s.indexOf('function renderAndamentosNasInstancias('),s.indexOf('function _renderInstanciaSuperior(')),c);
+  const x={numero_processo:c.state.pastas[0].processo,grau:'G1',tribunal:'eproc_tjsp',data_hora:'2026-10-11T01:00:00Z'};
+  const rows=[{...x,id:'a',nome:'Embargos',complemento:'eproc · Evento 12'},
+    {...x,id:'b',nome:'Conclusos',complemento:'eproc · Evento 13'},
+    {...x,id:'c',nome:'Distribuição',tribunal:'api_publica_tjsp',data_hora:'2026-02-03T12:00:00Z'},
+    {...x,id:'d',nome:'Embargos',tribunal:'api_publica_tjsp'},
+    {...x,id:'e',nome:'Remessa',grau:'G2',tribunal:'api_publica_tjsp',data_hora:'2026-11-01T12:00:00Z'}];
+  const result=c.montarAndamentosComIntimacoesVinculadas(rows,'case');
+  assert.equal(result.map(a=>a.id).join(','),'e,b,a,c');
+  c.renderAndamentosNasInstancias(result);
+  const painel=el('fontesAndamentosG1');
+  assert.match(painel.textContent,/eproc · 10\/10\/2026.*DataJud · 03\/02\/2026.*mais recentes/);
+  assert.equal(rows.length,5);
+  c.renderAndamentosNasInstancias([]);
+  assert.equal(painel.textContent,'');assert.equal(painel.hidden,true);
+});

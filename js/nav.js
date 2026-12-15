@@ -25,6 +25,7 @@ document.querySelectorAll('.subtab[data-subtab]').forEach(btn => {
 function navegarPara(view, contexto = null) {
   const el = document.getElementById('view-' + view);
   if (!el || !podeAcessar(view)) return false;
+  window.historicoHub?.antes();
   document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
   document.querySelector(`.nav-tab[data-view="${view}"]`)?.classList.add('active');
   document.querySelectorAll('.view').forEach(v => v.classList.remove('is-active'));

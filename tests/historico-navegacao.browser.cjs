@@ -1,0 +1,62 @@
+const assert = require('node:assert/strict');
+const testar = require('./pasta-laboratorio.cjs');
+
+testar(() => {
+  const lista=Array.from({length:23},(_,n)=>({id:'f'+n,numero:'13/2099-'+n,cliente:'Cliente de teste',status:'ativo'}));
+  window.supabase={createClient:()=>({from: nome=>{
+    if(nome!=='pastas') throw Error('Tabela inesperada '+nome);
+    const q={select:()=>q,eq:()=>q,order:()=>q,or:()=>q,range:async(a,b)=>({data:lista.slice(a,b+1),count:lista.length})};
+    return q;
+  }})};
+}, async page=>{
+  page.setDefaultTimeout(3500);
+  const ir=view=>page.click('.nav-tab[data-view="'+view+'"]');
+  const voltar=async seletor=>{await page.goBack();await page.locator(seletor).first().waitFor();};
+  const avancar=async seletor=>{await page.goForward();await page.locator(seletor).first().waitFor();};
+  await ir('pastas');
+  await page.fill('#buscaPasta','Cliente de teste');
+  await page.fill('#filtroClassificacaoPasta','13');
+  await page.click('#pastaPgProxima');
+  const linha='#tabelaPastasBody tr[data-pasta-id=f10]';
+  await page.click(linha);
+  await page.click('[data-ptab=tarefas]');
+  await voltar('#ptab-andamentos');
+  await voltar(linha);
+  assert.equal(await page.inputValue('#buscaPasta'),'Cliente de teste');
+  assert.equal(await page.inputValue('#filtroClassificacaoPasta'),'13');
+  await avancar('#ptab-andamentos');
+  await avancar('#ptab-tarefas');
+  assert.equal(await page.evaluate(()=>state.currentPastaId),'f10');
+  await ir('pastas');
+  await page.click('#limparFiltrosPastas');
+  await voltar('#ptab-tarefas');
+  await voltar('#ptab-andamentos');
+  await voltar(linha);
+  assert.equal(await page.inputValue('#filtroClassificacaoPasta'),'13');
+  await voltar('#view-painel');
+  await page.evaluate(()=>{
+    state.intimacoes=Array.from({length:28},(_,n)=>({id:String(n),processo:'Teste '+n,pastaId:'A',status:'pendente'}));
+  });
+  await ir('atividades');
+  await page.click('[data-subtab=tarefas]');
+  await page.click('[data-subtab=intimacoes]');
+  await page.fill('#buscaIntimacoes','Teste');
+  await page.click('#paginacaoIntimacoes [data-proxima]');
+  await page.locator('#tabelaIntimacoes [data-action=abrir-pasta]').first().click();
+  await voltar('#subtab-intimacoes');
+  assert.equal(await page.inputValue('#buscaIntimacoes'),'Teste');
+  assert.match(await page.textContent('#intimacoesInfo'),/26–28 de 28/);
+  await voltar('#subtab-tarefas');
+  await avancar('#subtab-intimacoes');
+  await avancar('#pastas-detail');
+  assert.equal(await page.evaluate(()=>state.currentPastaId),'A');
+  assert.equal(page.url(),'https://legalhub.test/');
+  assert.deepEqual(await page.evaluate(()=>Object.keys(history.state)),['legalHub']);
+  await page.evaluate(()=>{state.meuPerfil.perfil='socio_fundador';});
+  await ir('financeiro');
+  await ir('painel');
+  await page.evaluate(()=>{state.meuPerfil.perfil='advogado';});
+  await voltar('#view-painel');
+  assert.equal(await page.isVisible('#view-financeiro'),false);
+  console.log('OK: Voltar/Avançar, abas e pasta, página, buscas, filtros, atalho direto e permissões.');
+}).catch(e=>{console.error(e);process.exitCode=1;});

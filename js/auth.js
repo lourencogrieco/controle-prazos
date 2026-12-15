@@ -265,6 +265,7 @@ async function abrirSessaoDoUsuario(user) {
 }
 
 function mostrarLogin() {
+  window.historicoHub?.limpar();
   state.user = null;
   state.meuPerfil = null;
   state.empresaId = null;

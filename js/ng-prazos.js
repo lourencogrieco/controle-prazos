@@ -10,11 +10,13 @@
     openTask = null,
     showPeriod = null,
     refreshNative = null,
-    atualizarDistribuicoes = null;
+    atualizarDistribuicoes = null, posicao = null, restaurarPosicao = null;
   let fonteIntimacoes = null, abrirPublicacao = null, erroIntimacoes = '';
   const root = document.getElementById('ng-prazos-preview');
   window.NGPrazos = {
     active: false,
+    posicao() { return posicao?.(); },
+    restaurarPosicao(p) { restaurarPosicao?.(p); },
     fonteIntimacoes() { return fonteIntimacoes; },
     avisoIntimacoes() { return this.active ? erroIntimacoes || (fonteIntimacoes ? '' : 'Carregando publicações da VPS…') : ''; },
     abrirPublicacao(id) { return abrirPublicacao?.(id); },
@@ -75,7 +77,7 @@
       abrirNovoPrazo = null;
       showPeriod = null;
       refreshNative = null;
-      atualizarDistribuicoes = null;
+      atualizarDistribuicoes = posicao = restaurarPosicao = null;
       root.hidden = true;
       root.replaceChildren();
       fonteIntimacoes = null;
@@ -805,6 +807,7 @@
         agendaReviewForm(b.dataset.agendaReview);
       else if (b.id === 'add-task') window.NGPrazos.novoPrazo();
       else if (b.dataset.view) {
+        window.historicoHub?.antes();
         abrirLista(b.dataset.view);
       } else if (b.dataset.folder) {
         navegarPara('pastas');
@@ -1027,6 +1030,17 @@
       } else manualTaskForm(pasta);
     };
     refreshNative = () => { if (!disposed && !editing) render(); };
+    const filtrosLista = ['#ngp-week','#ngp-day','#ngp-lawyer','#ngp-search','#ngp-order'];
+    posicao = () => ({view,page,filtros:filtrosLista.map(id=>$(id).value)});
+    restaurarPosicao = p => {
+      if (disposed || p.view === 'intimacoes') return;
+      filtrosLista.forEach((id,i)=>{ $(id).value = p.filtros[i]; });
+      view = p.view;
+      page = p.page;
+      selected = null;
+      editing = reviewOnly = mostrarArquivadas = false;
+      render();
+    };
     showPeriod = (period, todos) => {
       view = 'prazos';
       selected = null;

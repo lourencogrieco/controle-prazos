@@ -55,6 +55,7 @@ function togglePeriodoRecorrencia(prefix) {
 // ── Tab switching ─────────────────────────────────────────────────────
 
 function finMudarAba(tab) {
+  window.historicoHub?.antes();
   document.querySelectorAll('[data-fin-tab]').forEach(btn => {
     btn.classList.toggle('is-active', btn.dataset.finTab === tab);
   });

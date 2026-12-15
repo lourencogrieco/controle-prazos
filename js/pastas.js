@@ -549,6 +549,7 @@ async function alterarArquivoPasta(p, botao) {
 function abrirPasta(numero, pastaId) {
   const p = state.pastas.find(x => pastaId ? x.id === pastaId : x.numero === numero);
   if (!p) return;
+  window.historicoHub?.antes();
 
   AtendimentoPasta.limpar();
   state.currentPastaId = p.id;
@@ -705,6 +706,7 @@ function abrirModalNovaTarefaNaPasta(pastaId = state.currentPastaId) {
 }
 
 function mostrarListaDePastas() {
+  window.historicoHub?.antes();
   state.currentPastaId = null;
   AtendimentoPasta.limpar();
   document.getElementById('pastas-detail').classList.add('hidden');
@@ -715,6 +717,7 @@ document.getElementById('btnVoltarPastas').addEventListener('click', mostrarList
 
 document.querySelectorAll('.pasta-tab[data-ptab]').forEach(btn => {
   btn.addEventListener('click', () => {
+    window.historicoHub?.antes();
     document.querySelectorAll('.pasta-tab').forEach(b => b.classList.remove('is-active'));
     document.querySelectorAll('.pasta-pane').forEach(pn => pn.classList.remove('is-active'));
     btn.classList.add('is-active');

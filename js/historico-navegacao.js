@@ -10,6 +10,8 @@ window.historicoHub = (() => {
     intimacoes: ['buscaIntimacoes','filtroIntimacoesStatus','filtroIntimacoesVinculo',
       'filtroIntimacoesDe','filtroIntimacoesAte','filtroDestinatarioIntimacoes'],
     tarefas: ['buscaTarefas','filtroTarefasTipo','filtroTarefasStatus','filtroTarefasResponsavel'],
+    cobrancas: ['filtroFinCobMes'],
+    contaspagar: ['filtroFinContMes'],
     agenda: ['agendaBusca']
   };
 
@@ -88,7 +90,7 @@ window.historicoHub = (() => {
       return navegarPara(r.view,r.agenda.periodoSemanaAgenda);
     }
     if (!navegarPara(r.view)) return;
-    if (r.view === 'financeiro' && r.aba) finMudarAba(r.aba);
+    if (r.view === 'financeiro' && r.aba) finMudarAba(r.aba, null);
     if (r.view !== 'pastas') return;
     if (mudou || pastaPagAtual !== r.pagina) {
       pastaPagAtual = r.pagina;

@@ -154,3 +154,27 @@ test('conta e fundo partem do corte e atravessam dezembro sem repetir posição 
   state.empresaId='office';c.podeAcessar=()=>false;
   assert.equal(c._posicaoFinanceira(),null);
 });
+
+test('abas financeiras abrem no mês local e preservam o filtro durante atualizações',()=>{
+  const {ctx:c,state}=setup();
+  c.window={};c.formatDate=String;
+  c.Date=class extends Date { constructor(){super(2030,11,31,23,55);} };
+  const el=c.document.getElementById;
+  const items=[{id:'a',vencimento:'2030-12-01',status:'pendente',valor:50},
+    {id:'b',vencimento:'2030-12-31',status:'pago',valor:100,valorPago:90},
+    {id:'c',vencimento:'2031-01-01',status:'pendente',valor:35}];
+  state.cobrancas=items;state.contasPagar=items;
+  for(const [tab,prefix,render] of [['cobrancas','Cob',c.renderFinCobrancas],['contaspagar','Cont',c.renderFinContasPagar]]){
+    const mes=el('filtroFin'+prefix+'Mes');
+    c.finMudarAba(tab);
+    assert.equal(mes.value,'2030-12');
+    assert.equal(el('fin'+prefix+'Pendente').textContent,c.formatCurrency(50));
+    assert.equal(el('fin'+prefix+'Pago').textContent,c.formatCurrency(90));
+    mes.value='2031-01';render();
+    assert.equal(el('fin'+prefix+'Pendente').textContent,c.formatCurrency(35));
+    c.finMudarAba(tab,null);assert.equal(mes.value,'2031-01');
+    c.finMudarAba(tab,'');render();
+    assert.equal(el('fin'+prefix+'Pendente').textContent,c.formatCurrency(85));
+    c.finMudarAba(tab);assert.equal(mes.value,'2030-12');
+  }
+});

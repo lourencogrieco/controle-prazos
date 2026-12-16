@@ -54,8 +54,12 @@ function togglePeriodoRecorrencia(prefix) {
 
 // ── Tab switching ─────────────────────────────────────────────────────
 
-function finMudarAba(tab) {
+// Mês local ao abrir. Vazio mostra todos os meses e null preserva o filtro restaurado.
+function finMudarAba(tab, mes = _isoLocal(new Date()).slice(0, 7)) {
   window.historicoHub?.antes();
+  const campoMes = tab === 'cobrancas' ? 'filtroFinCobMes' :
+    tab === 'contaspagar' ? 'filtroFinContMes' : null;
+  if (campoMes && mes !== null) document.getElementById(campoMes).value = mes;
   document.querySelectorAll('[data-fin-tab]').forEach(btn => {
     btn.classList.toggle('is-active', btn.dataset.finTab === tab);
   });
@@ -297,7 +301,7 @@ function renderFinVisaoGeral() {
           const dias = daysUntil(c.vencimento);
           const urgente = dias <= 3;
           const label = dias === 0 ? 'Hoje' : dias === 1 ? 'Amanhã' : `${dias}d`;
-          return `<div class="prox-item" onclick="finMudarAba('cobrancas')">
+          return `<div class="prox-item" data-mes="${escAttr(c.vencimento.slice(0, 7))}" onclick="finMudarAba('cobrancas', this.dataset.mes)">
             <div class="prox-info">
               <span class="prox-desc">${escHtml(c.descricao || '—')}</span>
               <span class="prox-cliente">${escHtml(c.clienteNome || '—')}</span>
@@ -324,7 +328,7 @@ function renderFinVisaoGeral() {
           const dias = daysUntil(c.vencimento);
           const urgente = dias <= 3;
           const label = dias === 0 ? 'Hoje' : dias === 1 ? 'Amanhã' : `${dias}d`;
-          return `<div class="prox-item" onclick="finMudarAba('contaspagar')">
+          return `<div class="prox-item" data-mes="${escAttr(c.vencimento.slice(0, 7))}" onclick="finMudarAba('contaspagar', this.dataset.mes)">
             <div class="prox-info">
               <span class="prox-desc">${escHtml(c.descricao || '—')}</span>
               <span class="prox-cliente">${escHtml(c.tipo || '—')}</span>
@@ -368,7 +372,7 @@ function renderFinVisaoGeral() {
   if (alertasEl) {
     const vencidasHoje = cobs.filter(c => _statusCob(c) === 'vencido' && daysUntil(c.vencimento) >= -3);
     alertasEl.innerHTML = vencidasHoje.length
-      ? `<div class="fin-alerta">⚠ ${vencidasHoje.length} cobrança${vencidasHoje.length > 1 ? 's' : ''} vencida${vencidasHoje.length > 1 ? 's' : ''} nos últimos 3 dias — <button class="btn-link-sm" onclick="finMudarAba('cobrancas')">ver cobranças</button></div>`
+      ? `<div class="fin-alerta">⚠ ${vencidasHoje.length} cobrança${vencidasHoje.length > 1 ? 's' : ''} vencida${vencidasHoje.length > 1 ? 's' : ''} nos últimos 3 dias — <button class="btn-link-sm" onclick="finMudarAba('cobrancas', '')">ver cobranças</button></div>`
       : '';
   }
 }

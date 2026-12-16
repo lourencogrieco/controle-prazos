@@ -120,3 +120,37 @@ test('panorama por ano de vencimento separa receitas, despesas e saldos e preser
   assert.equal(el('finEqReceber').textContent, '0');
   assert.equal(el('finEqResultado').textContent, '-80');
 });
+
+test('conta e fundo partem do corte e atravessam dezembro sem repetir posição ou resgate',()=>{
+  const {ctx:c,state}=setup();
+  const pos={empresa_id:'office',corrente:10000,fundo:20000,corte:'2025-12-15',fora:{fundo:'posição histórica'},aportes:[],come_cotas:[],diferenca:0,abertura:0};
+  state.posicaoFinanceira=pos;
+  const entradas=[
+    {id:'recebido',status:'pago',vencimento:'2025-12-20',dataPagamento:pos.corte,valor:30},
+    {id:'aberto',status:'pendente',vencimento:'2025-12-30',valor:50},
+    {id:'fundo',status:'pago',vencimento:'2025-12-28',valor:100},
+    {id:'pago',status:'pago',dataPagamento:'2026-01-03',vencimento:'2025-12-18',valor:55,valorPago:45.21}
+  ];
+  const saidas=[{id:'a',status:'pendente',vencimento:'2026-01-30',valor:25.21},
+    {id:'b',status:'pendente',vencimento:'2026-02-28',valor:80},
+    {id:'c',status:'pendente',vencimento:'2027-02-28',valor:500}];
+  assert.equal(c._noFluxoFinanceiro(entradas[2]),false);
+  const atual=c._fluxoDeCaixa(pos,'2025',entradas,saidas);
+  assert.equal(atual.saldo,35000);
+  assert.equal(atual.meses[10].saldo,null);
+  assert.equal(atual.meses[11].entradas,8000);
+  const ano=c._fluxoDeCaixa(pos,'2026',entradas,saidas);
+  assert.equal(ano.meses[0].saldo,37000);
+  assert.equal(ano.meses[1].acumulado,10521);
+  assert.equal(ano.saldo,29000);
+  state.cobrancas=entradas;state.contasPagar=saidas;
+  c._renderPosicaoFinanceira('2026');
+  assert.match(c.document.getElementById('finPosicao').textContent,/incompleta/);
+  state.origemParcelasConfirmada='office';
+  c._renderPosicaoFinanceira('2026');
+  assert.match(c.document.getElementById('finPosicao').innerHTML,/290,00/);
+  state.empresaId='other';
+  assert.equal(c._posicaoFinanceira(),null);
+  state.empresaId='office';c.podeAcessar=()=>false;
+  assert.equal(c._posicaoFinanceira(),null);
+});

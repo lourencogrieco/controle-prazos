@@ -92,13 +92,106 @@ function renderFinanceiro() {
 
 // ── Visão Geral ───────────────────────────────────────────────────────
 
+function _posicaoFinanceira() {
+  const p = state.posicaoFinanceira;
+  return p && p.empresa_id === state.empresaId && podeAcessar('financeiro') ? p : null;
+}
+
+function _noFluxoFinanceiro(item) {
+  const fora = _posicaoFinanceira()?.fora;
+  return !fora || !Object.prototype.hasOwnProperty.call(fora, item.id);
+}
+
+function _valorFinanceiro(item) {
+  return item.status === 'pago' ? (item.valorPago || item.valor) : item.valor;
+}
+
+// A posição já inclui movimentos liquidados até o corte, transferências e rendimento líquido.
+function _fluxoDeCaixa(pos, ano, entradas, saidas) {
+  const base = pos.corrente + pos.fundo;
+  let saldo = base;
+  const meses = Array.from({length:12}, (_, i) => ({
+    mes: ano + '-' + String(i + 1).padStart(2, '0'), entradas:0, saidas:0, variacao:0, pendente:false
+  }));
+  for (const [tipo, lista] of [['entradas', entradas], ['saidas', saidas]]) {
+    for (const item of lista) {
+      const pago = item.status === 'pago';
+      const dia = (pago && item.dataPagamento) || item.vencimento;
+      if (!dia || dia > ano + '-12-31' || Object.hasOwn(pos.fora, item.id)) continue;
+      const valor = Math.round(_valorFinanceiro(item) * 100);
+      const efeito = tipo === 'entradas' ? valor : -valor;
+      if (dia.slice(0, 4) < ano) {
+        if (dia > pos.corte) saldo += efeito;
+        continue;
+      }
+      const m = meses[Number(dia.slice(5,7))-1];
+      if (!m) continue;
+      m[tipo] += valor;
+      if (!pago) m.pendente = true;
+      if (dia > pos.corte) m.variacao += efeito;
+    }
+  }
+  let acumulado = 0;
+  for (const m of meses) {
+    acumulado += m.saidas;
+    m.acumulado = acumulado;
+    saldo += m.variacao;
+    m.saldo = m.mes < pos.corte.slice(0,7) ? null : saldo;
+  }
+  return {base, meses, saldo};
+}
+
+function _renderPosicaoFinanceira(ano) {
+  const el = document.getElementById('finPosicao');
+  if (!el) return;
+  const pos = _posicaoFinanceira();
+  const aberto = el.querySelector?.('details')?.open;
+  el.innerHTML = '';
+  if (state.erroPosicaoFinanceira || (pos && state.origemParcelasConfirmada !== state.empresaId)) {
+    el.textContent = 'Leitura incompleta. Atualize a página antes de usar os totais.';
+    return;
+  }
+  if (!pos || ano < pos.corte.slice(0,4)) return;
+  const itens = [...state.cobrancas, ...state.contasPagar];
+  const {base, meses, saldo} = _fluxoDeCaixa(pos, ano, state.cobrancas, state.contasPagar);
+  const moeda = n => formatCurrency(n/100);
+  const data = iso => escHtml(iso.split('-').reverse().join('/'));
+  const labels = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const linhas = meses.map((m,i) => {
+    const liquido = m.entradas - m.saidas;
+    return `<tr><th scope="row">${labels[i]}${m.pendente?' *':''}</th>
+      <td>${moeda(m.entradas)}</td><td>${moeda(m.saidas)}</td>
+      <td class="${liquido < 0 ? 'fin-eq-value--red':''}">${moeda(liquido)}</td>
+      <td>${moeda(m.acumulado)}</td><td>${m.saldo == null?'—':moeda(m.saldo)}</td></tr>`;
+  }).join('');
+  const detalhe = lista => lista.map(x => data(x.data)+' · '+moeda(x.centavos)).join(' / ');
+  const fora = itens.filter(x => !_noFluxoFinanceiro(x)).map(x =>
+    `<li>${escHtml(x.clienteNome || x.descricao)} · ${formatCurrency(_valorFinanceiro(x))} — ${escHtml(pos.fora[x.id])}</li>`).join('');
+  el.innerHTML = `<div class="fin-equation fin-equation--annual">
+    <div class="fin-eq-block"><span class="fin-eq-label">Conta + fundo em ${data(pos.corte)}</span>
+      <span class="fin-eq-value">${moeda(base)}</span>
+      <span class="fin-eq-sub">Corrente ${moeda(pos.corrente)} · Fundo líquido ${moeda(pos.fundo)}</span></div>
+    <div class="fin-eq-block fin-eq-block--result"><span class="fin-eq-label">Saldo projetado em 31/12/${ano}</span>
+      <span class="fin-eq-value">${moeda(saldo)}</span>
+      <span class="fin-eq-sub">Considera os lançamentos após o corte, sem novos rendimentos ou despesas não cadastradas.</span></div>
+    </div>
+    <details class="fin-fluxo" ${aberto?'open':''}><summary>Fluxo mensal e conciliação</summary>
+    <div class="fin-fluxo-scroll"><table><thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th><th>Resultado</th><th>Gastos acumulados</th><th>Conta + fundo</th></tr></thead><tbody>${linhas}</tbody></table></div>
+    <p>* Inclui valores em aberto. O fluxo usa a data de pagamento ou, se pendente, o vencimento. A projeção parte do saldo em ${data(pos.corte)}. Meses anteriores ao corte não têm posição consolidada.</p>
+    <p>Saldo inicial da conta em ${pos.corte.slice(0,4)} · ${moeda(pos.abertura)}. Diferença entre extrato e movimentos · ${moeda(pos.diferenca)}. Já incluída no saldo bancário.</p>
+    <p>Transferências para o fundo · ${detalhe(pos.aportes)}</p>
+    <p>Come-cotas já refletido no fundo líquido · ${detalhe(pos.come_cotas)}</p>
+    ${fora?'<strong>Registros preservados fora dos totais</strong><ul>'+fora+'</ul>':''}
+    </details>`;
+}
+
 function renderFinVisaoGeral() {
   const hoje     = _isoLocal(new Date());
   const mesAtual = hoje.slice(0, 7);
   const em7iso = _addDaysISO(hoje, 7);
 
-  const cobs = state.cobrancas || [];
-  const conts = state.contasPagar || [];
+  const cobs = (state.cobrancas || []).filter(_noFluxoFinanceiro);
+  const conts = (state.contasPagar || []).filter(_noFluxoFinanceiro);
 
   const anoAtual = hoje.slice(0, 4);
   const anos = new Set([anoAtual]);
@@ -111,12 +204,13 @@ function renderFinVisaoGeral() {
     seletor.innerHTML = [...anos].sort().reverse().map(a => `<option value="${a}">${a}</option>`).join('');
     seletor.value = ano;
   }
+  _renderPosicaoFinanceira(ano);
   const cobsAno = cobs.filter(c => (c.vencimento || '').startsWith(ano + '-'));
   const contsAno = conts.filter(c => (c.vencimento || '').startsWith(ano + '-'));
 
   // ── Mês atual – Cobranças ──────────────────────────────────────────
   const cobsMes = cobs.filter(c => (c.vencimento || '').startsWith(mesAtual));
-  const cobsMesBruto     = cobsMes.reduce((s, c) => s + c.valor, 0);
+  const cobsMesBruto     = cobsMes.reduce((s, c) => s + _valorFinanceiro(c), 0);
   const cobsMesPend      = cobsMes.filter(c => _statusCob(c) !== 'pago');
   const cobsMesPago      = cobsMes.filter(c => c.status === 'pago');
   const cobsMesPendVal   = cobsMesPend.reduce((s, c) => s + c.valor, 0);
@@ -313,7 +407,7 @@ function renderFinCobrancas() {
   }).sort((a, b) => (a.vencimento || '').localeCompare(b.vencimento || ''));
 
   const pendentes = lista.filter(c => _statusCob(c) !== 'pago');
-  const pagos     = lista.filter(c => c.status === 'pago');
+  const pagos     = lista.filter(c => c.status === 'pago' && _noFluxoFinanceiro(c));
 
   _setText('finCobPendente',      formatCurrency(pendentes.reduce((s, c) => s + c.valor, 0)));
   _setText('finCobPendenteCount', `${pendentes.length} cobrança${pendentes.length !== 1 ? 's' : ''} pendente${pendentes.length !== 1 ? 's' : ''}`);
@@ -344,7 +438,7 @@ function renderFinCobrancas() {
         ${st === 'pago' && c.dataPagamento ? `<span class="fin-row-sub fin-row-sub--pago" style="display:block;margin-top:2px">Pago em ${formatDate(c.dataPagamento)}</span>` : ''}
       </td>
       <td class="fin-cell-date">${c.vencimento ? formatDate(c.vencimento) : '—'}</td>
-      <td class="fin-cell-mono">${formatCurrency(c.valor)}</td>
+      <td class="fin-cell-mono">${formatCurrency(_valorFinanceiro(c))}${_noFluxoFinanceiro(c)?'':'<span class="fin-row-sub">Fora do fluxo</span>'}</td>
       <td>${_badgeRecorrencia(c.recorrencia, c.parcelaNum, c.parcelaTotal)}</td>
       <td>${_badgeStatus(st)}</td>
       <td class="fin-actions"><div class="fin-actions-inner">
@@ -389,7 +483,7 @@ function renderFinContasPagar() {
   }).sort((a, b) => (a.vencimento || '').localeCompare(b.vencimento || ''));
 
   const pendentes = lista.filter(c => _statusCont(c) !== 'pago');
-  const pagos     = lista.filter(c => c.status === 'pago');
+  const pagos     = lista.filter(c => c.status === 'pago' && _noFluxoFinanceiro(c));
 
   _setText('finContPendente',      formatCurrency(pendentes.reduce((s, c) => s + c.valor, 0)));
   _setText('finContPendenteCount', `${pendentes.length} conta${pendentes.length !== 1 ? 's' : ''} pendente${pendentes.length !== 1 ? 's' : ''}`);
@@ -419,7 +513,7 @@ function renderFinContasPagar() {
         ${st === 'pago' && c.dataPagamento ? `<span class="fin-row-sub fin-row-sub--pago" style="display:block;margin-top:2px">Pago em ${formatDate(c.dataPagamento)}</span>` : ''}
       </td>
       <td class="fin-cell-date">${c.vencimento ? formatDate(c.vencimento) : '—'}</td>
-      <td class="fin-cell-mono">${formatCurrency(c.valor)}</td>
+      <td class="fin-cell-mono">${formatCurrency(_valorFinanceiro(c))}${_noFluxoFinanceiro(c)?'':'<span class="fin-row-sub">Fora do fluxo</span>'}</td>
       <td>${_badgeRecorrencia(c.recorrencia, c.parcelaNum, c.parcelaTotal)}</td>
       <td>${_badgeStatus(st)}</td>
       <td class="fin-actions"><div class="fin-actions-inner">

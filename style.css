@@ -4458,3 +4458,12 @@ tbody td {
 #confirmarLoteIntimacoes ol { max-height:38dvh; overflow:auto; padding:0 0 0 24px; margin:14px 0; }
 #confirmarLoteIntimacoes li { padding:7px 0; border-bottom:1px solid var(--br); overflow-wrap:anywhere; }
 #confirmarLoteIntimacoes > div { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-top:14px; }
+
+.fin-fluxo { padding: 12px 18px; font-size: .8rem; background: var(--s1); border: 1px solid var(--br); border-radius: 8px; margin-top: 6px; }
+.fin-fluxo summary { font-weight: 600; cursor: pointer; color: var(--fg); }
+.fin-fluxo-scroll { overflow-x: auto; margin: 12px 0; }
+.fin-fluxo table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.fin-fluxo :is(th,td) { text-align: right; white-space: nowrap; padding: 8px; border-bottom: 1px solid var(--br); }
+.fin-fluxo th:first-child { text-align: left; }
+.fin-fluxo p, .fin-fluxo ul { color:var(--mu); line-height: 1.55; margin: 8px 0; }
+.fin-fluxo ul { padding-left: 18px; }

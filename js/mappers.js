@@ -330,6 +330,8 @@ async function carregarDados() {
   const eid = state.empresaId;
   const seq = ++_carregarDadosSeq;
   state.origemParcelasConfirmada = null;
+  state.posicaoFinanceira = null;
+  state.erroPosicaoFinanceira = false;
 
   if (eid) {
     await db.rpc('limpar_intimacoes_arquivadas', { p_dias: 14 })
@@ -439,18 +441,22 @@ async function carregarDadosSecundarios(eid, seq = _carregarDadosSeq) {
   if (!eid) return;
   try {
     const financeiro = podeAcessar('financeiro');
-    const [hon, cob, ctp, dep, mod] = await Promise.all([
+    const [hon, cob, ctp, dep, mod, pos] = await Promise.all([
       financeiro ? lerPaginasPorId(() => db.from('honorarios').select('*').eq('empresa_id', eid), 'vencimento') : {data:[]},
       financeiro ? lerPaginasPorId(() => db.from('cobrancas').select('*').eq('empresa_id', eid), 'data_vencimento') : {data:[]},
       financeiro ? lerPaginasPorId(() => db.from('contas_pagar').select('*').eq('empresa_id', eid), 'data_vencimento') : {data:[]},
       financeiro ? lerPaginasPorId(() => db.from('despesas').select('*').eq('empresa_id', eid), 'data', true) : {data:[]},
       db.from('modelos_documentos').select('*').eq('empresa_id', eid).order('created_at', { ascending: false }),
+      financeiro ? Promise.resolve().then(() => db.from('financeiro_posicoes').select('*')
+        .eq('empresa_id', eid).order('corte', { ascending:false }).limit(1)).catch(error => ({error})) : {data:[]},
     ]);
 
     const erros = [hon.error, cob.error, ctp.error, dep.error, mod.error].filter(Boolean);
     if (erros.length) console.warn('Carga secundária incompleta:', erros.map(e => e.message).join(' | '));
     if (seq !== _carregarDadosSeq || eid !== state.empresaId) return;
 
+    state.erroPosicaoFinanceira = !!pos.error;
+    state.posicaoFinanceira = pos.data?.[0] || null;
     state.origemParcelasConfirmada = financeiro && !cob.error && !ctp.error ? eid : null;
     if (!hon.error) state.honorarios = (hon.data || []).map(dbParaHonorario);
     if (!cob.error) state.cobrancas = (cob.data || []).map(dbParaCobranca);

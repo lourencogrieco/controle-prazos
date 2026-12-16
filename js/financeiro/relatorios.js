@@ -66,6 +66,7 @@ function renderFinRelatorio() {
 
   if (tipo === 'cobrancas') {
     lista = (state.cobrancas || []).filter(c => {
+      if (!_noFluxoFinanceiro(c)) return false;
       const st = _statusCob(c);
       const stMap = { pago: 'pago', vencido: 'vencido', pendente: 'pendente' };
       if (fStatus) {
@@ -92,7 +93,7 @@ function renderFinRelatorio() {
         <td><span class="fin-row-sub" style="color:var(--fg)">${escHtml(c.clienteNome || '—')}</span></td>
         <td>${_catBadge(c.categoria)}</td>
         <td class="fin-cell-date">${c.vencimento ? formatDate(c.vencimento) : '—'}</td>
-        <td class="fin-cell-mono">${formatCurrency(c.valor)}</td>
+        <td class="fin-cell-mono">${formatCurrency(_valorFinanceiro(c))}</td>
         <td>${_badgeRecorrencia(c.recorrencia, c.parcelaNum, c.parcelaTotal)}</td>
         <td>${_badgeStatus(st)}</td>
         <td class="fin-cell-date">${c.dataPagamento ? formatDate(c.dataPagamento) : '—'}</td>
@@ -101,6 +102,7 @@ function renderFinRelatorio() {
 
   } else if (tipo === 'contaspagar') {
     lista = (state.contasPagar || []).filter(c => {
+      if (!_noFluxoFinanceiro(c)) return false;
       const st = _statusCont(c);
       if (fStatus && st !== fStatus) return false;
       if (fCat && c.tipo !== fCat) return false;
@@ -122,7 +124,7 @@ function renderFinRelatorio() {
         <td><span class="fin-row-title">${escHtml(c.descricao || '—')}</span></td>
         <td>${escHtml(c.tipo || '—')}</td>
         <td class="fin-cell-date">${c.vencimento ? formatDate(c.vencimento) : '—'}</td>
-        <td class="fin-cell-mono">${formatCurrency(c.valor)}</td>
+        <td class="fin-cell-mono">${formatCurrency(_valorFinanceiro(c))}</td>
         <td>${_badgeRecorrencia(c.recorrencia, c.parcelaNum, c.parcelaTotal)}</td>
         <td>${_badgeStatus(st)}</td>
         <td class="fin-cell-date">${c.dataPagamento ? formatDate(c.dataPagamento) : '—'}</td>
@@ -158,7 +160,7 @@ function renderFinRelatorio() {
   }
 
   // Totalizadores
-  const total    = lista.reduce((s, r) => s + (r.valor || 0), 0);
+  const total    = lista.reduce((s, r) => s + (_valorFinanceiro(r) || 0), 0);
   const pagos    = lista.filter(r => r.status === 'pago' || r.status === 'reembolsado');
   const pendentes = lista.filter(r => r.status !== 'pago' && r.status !== 'reembolsado');
   const totEl = document.getElementById('relFinTotais');
@@ -176,7 +178,7 @@ function renderFinRelatorio() {
       </div>
       <div class="fin-bar-block" style="flex:none;min-width:200px;border-left:3px solid var(--mu)">
         <span class="fin-bar-label">PENDENTE</span>
-        <span class="fin-bar-value" style="color:var(--mu)">${formatCurrency(pendentes.reduce((s,r) => s + (r.valor || 0), 0))}</span>
+        <span class="fin-bar-value" style="color:var(--mu)">${formatCurrency(pendentes.reduce((s,r) => s + (_valorFinanceiro(r) || 0), 0))}</span>
         <span class="fin-bar-count">${pendentes.length} pendente${pendentes.length !== 1 ? 's' : ''}</span>
       </div>`;
   }
@@ -237,6 +239,7 @@ function relFinExportarPDF() {
 
   if (tipo === 'cobrancas') {
     lista = (state.cobrancas || []).filter(c => {
+      if (!_noFluxoFinanceiro(c)) return false;
       const st = _statusCob(c);
       if (fStatus && st !== fStatus) return false;
       if (fCat && c.categoria !== fCat) return false;
@@ -256,7 +259,7 @@ function relFinExportarPDF() {
         c.clienteNome || '—',
         c.categoria || '—',
         c.vencimento ? formatDate(c.vencimento) : '—',
-        formatCurrency(c.valor),
+        formatCurrency(_valorFinanceiro(c)),
         { label: stLabel, color: stColor },
         c.dataPagamento ? formatDate(c.dataPagamento) : '—',
       ];
@@ -264,6 +267,7 @@ function relFinExportarPDF() {
 
   } else if (tipo === 'contaspagar') {
     lista = (state.contasPagar || []).filter(c => {
+      if (!_noFluxoFinanceiro(c)) return false;
       const st = _statusCont(c);
       if (fStatus && st !== fStatus) return false;
       if (fCat && c.tipo !== fCat) return false;
@@ -282,7 +286,7 @@ function relFinExportarPDF() {
         c.descricao,
         c.tipo || '—',
         c.vencimento ? formatDate(c.vencimento) : '—',
-        formatCurrency(c.valor),
+        formatCurrency(_valorFinanceiro(c)),
         { label: stLabel, color: stColor },
         c.dataPagamento ? formatDate(c.dataPagamento) : '—',
       ];
@@ -316,11 +320,11 @@ function relFinExportarPDF() {
   if (!lista.length) { toast('Nenhum dado para exportar.', 'error'); return; }
 
   // Totalizadores
-  const totalVal   = lista.reduce((s, r) => s + (r.valor || 0), 0);
+  const totalVal   = lista.reduce((s, r) => s + (_valorFinanceiro(r) || 0), 0);
   const pagosList  = lista.filter(r => r.status === 'pago' || r.status === 'reembolsado');
   const pendList   = lista.filter(r => r.status !== 'pago' && r.status !== 'reembolsado');
   const pagoVal    = pagosList.reduce((s, r) => s + (r.valorPago || r.valor || 0), 0);
-  const pendVal    = pendList.reduce((s, r) => s + (r.valor || 0), 0);
+  const pendVal    = pendList.reduce((s, r) => s + (_valorFinanceiro(r) || 0), 0);
 
   // Contexto dos filtros aplicados
   const filtros = [

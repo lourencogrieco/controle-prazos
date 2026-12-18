@@ -11,7 +11,8 @@ from pathlib import Path
 import psycopg
 
 URL = sys.argv[1]
-MIG = Path(__file__).resolve().parent.parent / "supabase/migrations/20261218120000_aia_lancar_inicial_outras_acoes.sql"
+MIGS = [Path(__file__).resolve().parent.parent / "supabase/migrations" / n for n in (
+    "20261218120000_aia_lancar_inicial_outras_acoes.sql", "20261218170000_aia_lancar_inicial_comarca_informada.sql")]
 CHAVE = "a" * 64
 EMP = "12311f74-21af-4a72-9b60-6a06399e7f87"
 
@@ -50,7 +51,8 @@ def main():
         # gatilho real de distribuição (copiado da produção) para provar compatibilidade
         c.execute(Path(__file__).with_name("aia-lancar-inicial.trigger.sql").read_text())
         c.execute("insert into aia_iniciais_priv.acesso values (true, sha256(convert_to(%s,'UTF8')))", (CHAVE,))
-        c.execute(MIG.read_text())
+        for m in MIGS:
+            c.execute(m.read_text())
         c.execute("alter function public.aia_lancar_inicial(jsonb, boolean) owner to postgres")  # como em produção
 
         def chamar(d, gravar, chave=CHAVE):
@@ -95,6 +97,24 @@ def main():
                 check(f"recusa: {nome}", True, type(e).__name__)
         total = c.execute("select count(*) from public.pastas").fetchone()[0]
         check("recusas não gravaram nada", total == 5, str(total))
+        # comarca informada pela Aia (foro sem pasta anterior, ex.: Jaboticabal 0291)
+        n = cnj(3001, 2026, "0291")
+        d = dados("abono", n, "CLIENTE FICTICIO JABOTICABAL", "ESTADO DE SAO PAULO")
+        r = chamar(d, False)
+        check("sem comarca e foro desconhecido continua pedindo revisão", r["status"] == "revisar_comarca", str(r))
+        try:
+            chamar({**d, "comarca": "Jaboticabal; drop table"}, False)
+            check("comarca com caracteres inválidos é recusada", False, "aceita")
+        except psycopg.Error as e:
+            check("comarca com caracteres inválidos é recusada", True, type(e).__name__)
+        r = chamar({**d, "comarca": "  jaboticabal "}, False)
+        check("comarca informada libera a prévia (normalizada em maiúsculas)", r["status"] == "pronta" and r["comarca"] == "JABOTICABAL", str(r))
+        r = chamar({**d, "comarca": "Jaboticabal"}, True)
+        p = c.execute("select comarca, numero from public.pastas where numero_processo=%s", (n,)).fetchone()
+        check("grava a pasta com a comarca informada", r["status"] == "criada" and p[0] == "JABOTICABAL", f"{r} {p}")
+        n2 = cnj(3002, 2026, "0053")
+        r = chamar({**dados("abono", n2, "CLIENTE FICTICIO CAPITAL", "ESTADO DE SAO PAULO"), "comarca": "São Paulo - Foro Central"}, False)
+        check("comarca informada tem prioridade sobre a automática", r["comarca"] == "SÃO PAULO - FORO CENTRAL", str(r))
     print("\nRESULTADO:", "tudo certo" if not falhas else f"{len(falhas)} falha(s): {falhas}")
     sys.exit(1 if falhas else 0)
 
